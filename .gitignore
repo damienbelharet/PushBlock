@@ -14,3 +14,6 @@
 .cxx
 local.properties
 _legacy_v1/
+keystore.properties
+*.jks
+*.keystore

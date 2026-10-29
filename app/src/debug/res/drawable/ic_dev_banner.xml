@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bandeau « DEV » (zone sûre de l'icône adaptative : 18..90 sur 108) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#B71C1C" android:pathData="M24,62h60v20h-60z" />
+    <path
+        android:pathData="M33,66H36A6,6 0 0 1 36,78H33Z M50,66H58M50,66V78M50,72H56M50,78H58M62,66L66,78L70,66"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

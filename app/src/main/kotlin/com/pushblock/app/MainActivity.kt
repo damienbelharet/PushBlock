@@ -37,6 +37,9 @@ enum class Screen(val parent: Screen?) {
     DEV_TOOLS(HOME), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST),
 }
 
+/** Écrans réservés à la version debug. */
+private val DEV_SCREENS = setOf(Screen.DEV_TOOLS, Screen.DETECTOR_TEST, Screen.HISTORY)
+
 class MainActivity : ComponentActivity() {
     private val settingsVm: SettingsViewModel by viewModels()
 
@@ -64,7 +67,8 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(onboardingDone) {
                         if (screen == null && onboardingDone != null) screen = if (onboardingDone == true) Screen.HOME else Screen.PERMISSIONS
                     }
-                    val current = screen
+                    // Release : les écrans développeur sont inaccessibles (même si un état sauvegardé les mentionnait).
+                    val current = screen?.let { if (!BuildConfig.DEBUG && it in DEV_SCREENS) Screen.HOME else it }
                     if (current != null) {
                         val firstRun = current == Screen.PERMISSIONS && onboardingDone != true
                         current.parent?.let { parent -> BackHandler(enabled = !firstRun) { screen = parent } }

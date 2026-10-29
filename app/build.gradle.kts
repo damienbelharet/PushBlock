@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
@@ -15,13 +17,39 @@ android {
     applicationId = "com.pushblock.app"
     minSdk = 31
     targetSdk = 37
+    // Incrément manuel à chaque nouvelle version installée : versionCode +1 (entier), versionName selon le changement.
     versionCode = 1
-    versionName = "1.0"
+    versionName = "1.0.0"
+  }
+
+  // Signature release : lue dans keystore.properties (racine du projet, hors git).
+  // Absent => le build debug marche, le build release échoue avec un message clair (voir tâche de garde plus bas).
+  val keystoreFile = rootProject.file("keystore.properties")
+  val keystoreProps = Properties().apply {
+    if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) }
+  }
+  signingConfigs {
+    create("release") {
+      if (keystoreFile.exists()) {
+        storeFile = rootProject.file(keystoreProps.getProperty("storeFile", ""))
+        storePassword = keystoreProps.getProperty("storePassword")
+        keyAlias = keystoreProps.getProperty("keyAlias")
+        keyPassword = keystoreProps.getProperty("keyPassword")
+      }
+    }
   }
 
   buildTypes {
+    debug {
+      // Coexiste avec la release : autre package (com.pushblock.app.debug), nom et icône « DEV » (src/debug/res).
+      applicationIdSuffix = ".debug"
+      versionNameSuffix = "-dev"
+    }
     release {
+      signingConfig = signingConfigs.getByName("release")
+      // Première release sans R8 (risque avec ML Kit) ; voir « À faire plus tard » dans docs/PROJECT_STATE.md.
       isMinifyEnabled = false
+      isShrinkResources = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }
@@ -108,3 +136,19 @@ dependencies {
   implementation(libs.androidx.lifecycle.service)
 }
 
+
+// Garde : un build release sans keystore.properties échoue tout de suite avec un message clair.
+// (Le build debug n'est pas concerné.) Valeur capturée localement : compatible cache de configuration.
+run {
+  val keystorePresent = rootProject.file("keystore.properties").exists()
+  tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+      if (!keystorePresent) {
+        throw GradleException(
+          "keystore.properties introuvable à la racine du projet : impossible de signer la release. " +
+            "Voir « Procédure de release » dans docs/PROJECT_STATE.md (le build debug reste possible)."
+        )
+      }
+    }
+  }
+}

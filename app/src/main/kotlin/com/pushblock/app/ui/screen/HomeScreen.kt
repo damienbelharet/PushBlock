@@ -1,5 +1,6 @@
 package com.pushblock.app.ui.screen
 
+import com.pushblock.app.BuildConfig
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ fun HomeScreen(
             "PushBlock",
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                if (!BuildConfig.DEBUG) return@clickable // release : pas d'outils développeur
                 val now = System.currentTimeMillis()
                 taps = if (now - lastTapMs > 2_000L) 1 else taps + 1
                 lastTapMs = now
