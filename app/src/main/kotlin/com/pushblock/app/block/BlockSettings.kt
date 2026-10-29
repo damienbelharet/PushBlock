@@ -1,0 +1,73 @@
+package com.pushblock.app.block
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.pushblock.app.pushup.ViewMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+private val Context.blockDataStore by preferencesDataStore(name = "block")
+
+/** Réglages du blocage : pompes requises, durée de grâce, dernier mode du défi (FACE par défaut). */
+data class BlockConfig(
+    val requiredPushUps: Int = DEFAULT_PUSHUPS,
+    val graceMs: Long = DEFAULT_GRACE_MS,
+    val lastMode: ViewMode = ViewMode.FRONT,
+) {
+    companion object {
+        const val DEFAULT_PUSHUPS = 10
+        const val DEFAULT_GRACE_MS = 5 * 60 * 1000L
+    }
+}
+
+object BlockSettings {
+    private val REQUIRED = intPreferencesKey("required_pushups")
+    private val GRACE_MS = longPreferencesKey("grace_ms")
+    private val MODE = stringPreferencesKey("last_mode")
+
+    private val _config = MutableStateFlow(BlockConfig())
+    val config: StateFlow<BlockConfig> = _config.asStateFlow()
+
+    private var loaded = false
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /** Recharge les réglages sauvegardés (idempotent). */
+    suspend fun ensureLoaded(context: Context) {
+        if (loaded) return
+        val p = context.applicationContext.blockDataStore.data.first()
+        if (loaded) return
+        loaded = true
+        _config.value = BlockConfig(
+            requiredPushUps = p[REQUIRED] ?: BlockConfig.DEFAULT_PUSHUPS,
+            graceMs = p[GRACE_MS] ?: BlockConfig.DEFAULT_GRACE_MS,
+            lastMode = p[MODE]?.let { runCatching { ViewMode.valueOf(it) }.getOrNull() } ?: ViewMode.FRONT,
+        )
+    }
+
+    fun update(context: Context, transform: (BlockConfig) -> BlockConfig) {
+        _config.update(transform)
+        val ctx = context.applicationContext
+        val c = _config.value
+        ioScope.launch {
+            ctx.blockDataStore.edit {
+                it[REQUIRED] = c.requiredPushUps
+                it[GRACE_MS] = c.graceMs
+                it[MODE] = c.lastMode.name
+            }
+        }
+    }
+}

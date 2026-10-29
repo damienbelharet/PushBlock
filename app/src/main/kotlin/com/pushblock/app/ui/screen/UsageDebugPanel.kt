@@ -13,6 +13,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.pushblock.app.block.BlockConfig
+import com.pushblock.app.block.BlockSettings
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,7 +37,20 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
     val state by UsageTracker.state.collectAsStateWithLifecycle()
     val events by UsageTracker.events.collectAsStateWithLifecycle()
     var showEvents by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { UsageTracker.ensureLoaded(context) }
+    val block by BlockSettings.config.collectAsStateWithLifecycle()
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        UsageTracker.ensureLoaded(context)
+        BlockSettings.ensureLoaded(context)
+    }
+    // Horloge locale de l'écran, seulement tant qu'une grâce est en cours.
+    LaunchedEffect(state.graceUntilMs) {
+        while (System.currentTimeMillis() < state.graceUntilMs) {
+            nowMs = System.currentTimeMillis()
+            delay(500)
+        }
+        nowMs = System.currentTimeMillis()
+    }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Minuteur d'usage (debug)", style = MaterialTheme.typography.titleMedium)
@@ -48,11 +64,24 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Text("Cumul du jour : ${mmss(state.usedMs)}")
         Text("Seuil : ${mmss(state.thresholdMs)}")
         Text("blockRequired : ${state.blockRequired}")
+        val graceLeft = state.graceUntilMs - nowMs
+        Text(if (graceLeft > 0) "Grâce : ${mmss(graceLeft)} restantes" else "Grâce : aucune")
+        Text("Défi : ${block.requiredPushUps} pompes · grâce ${block.graceMs / 1000} s · mode ${block.lastMode.name}")
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { UsageTracker.resetAfterChallenge() }) { Text("Remise à zéro") }
             Button(onClick = { UsageTracker.simulateMidnight() }) { Text("Simuler minuit") }
         }
         Button(onClick = { UsageTracker.setThreshold(60_000L) }) { Text("Seuil = 1 min (test)") }
+        Button(onClick = { BlockSettings.update(context) { it.copy(requiredPushUps = 3) } }) { Text("N pompes = 3 (test)") }
+        Button(onClick = { BlockSettings.update(context) { it.copy(graceMs = 30_000L) } }) { Text("Grâce = 30 s (test)") }
+        OutlinedButton(
+            onClick = {
+                BlockSettings.update(context) {
+                    it.copy(requiredPushUps = BlockConfig.DEFAULT_PUSHUPS, graceMs = BlockConfig.DEFAULT_GRACE_MS)
+                }
+            },
+        ) { Text("Défi par défaut (10 pompes, grâce 5 min)") }
+        Button(onClick = { UsageTracker.forceBlock() }) { Text("Forcer le blocage") }
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")
         }

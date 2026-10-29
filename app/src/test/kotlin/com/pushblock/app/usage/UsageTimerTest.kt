@@ -104,6 +104,32 @@ class UsageTimerTest {
         assertEquals(1, emitted)
     }
 
+    @Test fun challenge_success_then_grace_then_cumul_restarts_from_zero() {
+        val t = timer()
+        t.setThreshold(sec(10), t0)
+        t.onForegroundChanged(ig, t0)
+        t.onTick(t0 + sec(12))
+        assertTrue(t.state().blockRequired)
+        // Succès du défi : reset + grâce de 60 s dans le même instant.
+        t.resetAfterChallenge(t0 + sec(20))
+        t.setGraceUntil(t0 + sec(20) + sec(60), t0 + sec(20))
+        t.onTick(t0 + sec(70))
+        assertEquals(0L, t.state().usedMs)
+        assertFalse(t.state().blockRequired)
+        t.onTick(t0 + sec(85)) // 5 s après la fin de la grâce
+        assertEquals(sec(5), t.state().usedMs)
+    }
+
+    @Test fun force_block_sets_cumul_to_threshold_and_emits_once() {
+        val t = timer()
+        t.setThreshold(sec(30), t0)
+        t.forceBlock(t0)
+        assertEquals(sec(30), t.state().usedMs)
+        assertTrue(t.state().blockRequired)
+        t.forceBlock(t0 + sec(1))
+        assertEquals(1, emitted)
+    }
+
     @Test fun reset_after_challenge_clears_and_rearms() {
         val t = timer()
         t.setThreshold(sec(10), t0)

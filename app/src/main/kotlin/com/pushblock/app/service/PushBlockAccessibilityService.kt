@@ -13,6 +13,10 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
+import com.pushblock.app.block.BlockActivity
+import com.pushblock.app.block.BlockController
+import com.pushblock.app.block.BlockSettings
+import com.pushblock.app.block.BlockUiState
 import com.pushblock.app.usage.UsageTracker
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +42,11 @@ class PushBlockAccessibilityService : AccessibilityService() {
     private var lockWatchJob: Job? = null
     private val candidateCache = ConcurrentHashMap<String, Boolean>()
     private var homePackages: Set<String> = emptySet()
+    private var lastLaunchMs = 0L
+    private var fallbackJob: Job? = null
+    private var overlay: BlockOverlay? = null
+    private var overlayShownAtMs = 0L
+    private var overlayForeground: String? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -49,7 +58,9 @@ class PushBlockAccessibilityService : AccessibilityService() {
         registerScreenReceiver()
         scope.launch {
             UsageTracker.ensureLoaded(applicationContext)
+            BlockSettings.ensureLoaded(applicationContext)
             refreshSystemState()
+            checkBlock()
         }
         // Pas de boucle permanente : la boucle d'une seconde est annulée dès que le comptage s'arrête.
         scope.launch {
@@ -59,6 +70,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
                         delay(1000)
                         refreshSystemState()
                         UsageTracker.tick()
+                        checkBlock()
                     }
                 }
                 else tickJob?.cancel()
@@ -94,6 +106,71 @@ class PushBlockAccessibilityService : AccessibilityService() {
         // Les claviers installés changent rarement : rafraîchis au plus toutes les 30 s.
         if (SystemClock.elapsedRealtime() - lastImeRefresh > 30_000) refreshImePackages()
         UsageTracker.onForegroundChanged(pkg, event.className?.toString())
+        checkBlock()
+    }
+
+    /** Lance le blocage si nécessaire : appelé à chaque événement de fenêtre et à chaque tick (pas seulement au franchissement du seuil). */
+    private fun checkBlock() {
+        val s = UsageTracker.state.value
+        val now = System.currentTimeMillis()
+        overlay?.let { o ->
+            // La surcouche disparaît si le blocage n'est plus requis, ou si l'utilisateur a quitté l'écran (Accueil...).
+            if (o.isShown && (!s.blockRequired || (now - overlayShownAtMs > OVERLAY_SETTLE_MS && s.foregroundPackage != overlayForeground))) {
+                o.hide()
+            }
+        }
+        if (!s.screenOn || s.keyguardLocked) return
+        if (!BlockController.shouldLaunch(s.foregroundPackage, s.packages, s.blockRequired, s.graceUntilMs, now, BlockUiState.isShown(), lastLaunchMs)) return
+        lastLaunchMs = now
+        launchBlockActivity()
+    }
+
+    /** Chemin principal : startActivity depuis le service. Plan B si le lancement échoue ou n'aboutit pas en 1,5 s. */
+    private fun launchBlockActivity() {
+        Log.i(TAG, "Blocage requis (premier plan ${UsageTracker.state.value.foregroundPackage}) : lancement de l'activité")
+        try {
+            startActivity(Intent(this, BlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        } catch (e: Exception) {
+            fallbackToOverlay("startActivity a échoué : ${e.javaClass.simpleName} ${e.message}")
+            return
+        }
+        fallbackJob?.cancel()
+        fallbackJob = scope.launch {
+            delay(LAUNCH_CHECK_MS)
+            val active = activeAppWindowPackage()
+            when {
+                BlockController.launchSucceeded(active, packageName) || BlockUiState.activityVisible ->
+                    Log.i(TAG, "Chemin utilisé : ACTIVITÉ (fenêtre active = $active)")
+                !UsageTracker.state.value.blockRequired -> Log.i(TAG, "Blocage plus requis, plan B inutile")
+                else -> fallbackToOverlay("fenêtre active = $active 1,5 s après startActivity")
+            }
+        }
+    }
+
+    /** Plan B : Accueil puis surcouche d'accessibilité plein écran. */
+    private fun fallbackToOverlay(reason: String) {
+        Log.w(TAG, "Chemin utilisé : SURCOUCHE (plan B) — $reason")
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        fallbackJob?.cancel()
+        fallbackJob = scope.launch {
+            delay(OVERLAY_DELAY_MS)
+            val o = overlay ?: BlockOverlay(this@PushBlockAccessibilityService) { startChallengeFromOverlay() }.also { overlay = it }
+            overlayShownAtMs = System.currentTimeMillis()
+            overlayForeground = UsageTracker.state.value.foregroundPackage
+            o.show(BlockSettings.config.value.requiredPushUps)
+        }
+    }
+
+    /** Bouton de la surcouche : ouvre le défi (la surcouche est une fenêtre visible de l'appli). */
+    private fun startChallengeFromOverlay() {
+        overlay?.hide()
+        try {
+            startActivity(Intent(this, BlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            Log.i(TAG, "Surcouche : défi ouvert depuis le bouton")
+        } catch (e: Exception) {
+            Log.e(TAG, "Surcouche : impossible d'ouvrir le défi", e)
+            overlay?.show(BlockSettings.config.value.requiredPushUps)
+        }
     }
 
     private fun isKeyguardLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
@@ -126,6 +203,13 @@ class PushBlockAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    private companion object {
+        const val TAG = "PushBlockA11y"
+        const val LAUNCH_CHECK_MS = 1_500L
+        const val OVERLAY_DELAY_MS = 300L
+        const val OVERLAY_SETTLE_MS = 1_500L
+    }
+
     private fun refreshImePackages() {
         lastImeRefresh = SystemClock.elapsedRealtime()
         val imm = getSystemService(InputMethodManager::class.java) ?: return
@@ -138,7 +222,10 @@ class PushBlockAccessibilityService : AccessibilityService() {
                 Log.d("PushBlockA11y", "Broadcast reçu : ${intent.action}")
                 when (intent.action) {
                     Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> refreshSystemState()
-                    Intent.ACTION_SCREEN_OFF -> UsageTracker.onSystemState(false, isKeyguardLocked())
+                    Intent.ACTION_SCREEN_OFF -> {
+                        UsageTracker.onSystemState(false, isKeyguardLocked())
+                        overlay?.hide()
+                    }
                 }
             }
         }
@@ -162,6 +249,8 @@ class PushBlockAccessibilityService : AccessibilityService() {
     }
 
     private fun shutdown() {
+        overlay?.hide()
+        overlay = null
         screenReceiver?.let { unregisterReceiver(it) }
         screenReceiver = null
         scope.cancel()

@@ -1,0 +1,79 @@
+package com.pushblock.app.block
+
+import android.content.Intent
+import android.os.Bundle
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.pushblock.app.ui.theme.PushBlockTheme
+import com.pushblock.app.usage.UsageTracker
+import kotlinx.coroutines.launch
+
+/**
+ * Écran de blocage puis défi de pompes. Lancé par le service d'accessibilité (singleTask, tâche dédiée,
+ * absent des Récents). Retour désactivé sur l'écran de blocage ; Accueil reste possible.
+ */
+class BlockActivity : ComponentActivity() {
+    private val vm: ChallengeViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lifecycleScope.launch { BlockSettings.ensureLoaded(applicationContext) }
+        setContent {
+            PushBlockTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val page by vm.page.collectAsStateWithLifecycle()
+                    val config by BlockSettings.config.collectAsStateWithLifecycle()
+                    when (page) {
+                        BlockPage.BLOCK -> {
+                            BackHandler { } // le bouton retour ne ferme pas l'écran de blocage
+                            BlockScreen(config.requiredPushUps) { vm.startChallenge(BlockSettings.config.value) }
+                        }
+                        BlockPage.CHALLENGE -> {
+                            BackHandler { vm.showBlock() }
+                            ChallengeScreen(vm, onModeChosen = { mode ->
+                                vm.setViewMode(mode)
+                                BlockSettings.update(applicationContext) { it.copy(lastMode = mode) }
+                            }, onSuccess = ::onChallengeSuccess)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onChallengeSuccess() {
+        val grace = BlockSettings.config.value.graceMs
+        Log.i("PushBlockA11y", "Défi réussi : cumul à 0, grâce ${grace / 1000} s")
+        UsageTracker.completeChallenge(grace)
+        finish()
+    }
+
+    /** Relancé par le service (CLEAR_TOP) : on repart toujours de l'écran de blocage. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        vm.showBlock()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        BlockUiState.activityVisible = true
+    }
+
+    override fun onStop() {
+        BlockUiState.activityVisible = false
+        // Accueil pendant le défi : la caméra est libérée, au retour on repart de l'écran de blocage.
+        if (!isChangingConfigurations) vm.showBlock()
+        super.onStop()
+    }
+}

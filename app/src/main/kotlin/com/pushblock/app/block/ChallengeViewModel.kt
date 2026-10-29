@@ -1,0 +1,68 @@
+package com.pushblock.app.block
+
+import androidx.lifecycle.ViewModel
+import com.pushblock.app.pushup.DetectorSnapshot
+import com.pushblock.app.pushup.PushUpDetector
+import com.pushblock.app.pushup.ViewMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class BlockPage { BLOCK, CHALLENGE }
+
+/** Survit aux rotations : page affichée, détecteur (le même que l'écran de test, sans copie) et dernier snapshot. */
+class ChallengeViewModel : ViewModel() {
+    val detector = PushUpDetector()
+
+    private val _page = MutableStateFlow(BlockPage.BLOCK)
+    val page: StateFlow<BlockPage> = _page.asStateFlow()
+
+    private val _viewMode = MutableStateFlow(ViewMode.FRONT)
+    val viewMode: StateFlow<ViewMode> = _viewMode.asStateFlow()
+
+    private val _snapshot = MutableStateFlow<DetectorSnapshot?>(null)
+    val snapshot: StateFlow<DetectorSnapshot?> = _snapshot.asStateFlow()
+
+    /** Pompes requises, figées au début du défi. */
+    @Volatile
+    var required: Int = BlockConfig.DEFAULT_PUSHUPS
+        private set
+
+    private var succeeded = false
+
+    fun onSnapshot(s: DetectorSnapshot) {
+        _snapshot.value = s
+    }
+
+    /** Démarre un défi : mode retenu, compteur à zéro. */
+    fun startChallenge(config: BlockConfig) {
+        required = config.requiredPushUps
+        succeeded = false
+        applyMode(config.lastMode)
+        detector.reset()
+        _snapshot.value = null
+        _page.value = BlockPage.CHALLENGE
+    }
+
+    fun showBlock() {
+        _page.value = BlockPage.BLOCK
+        _snapshot.value = null
+    }
+
+    fun setViewMode(mode: ViewMode) {
+        applyMode(mode)
+        _snapshot.value = null
+    }
+
+    private fun applyMode(mode: ViewMode) {
+        if (mode != detector.viewMode) detector.setViewMode(mode)
+        _viewMode.value = mode
+    }
+
+    /** Vrai une seule fois, quand le total atteint [required]. */
+    fun consumeSuccess(count: Int): Boolean {
+        if (succeeded || count < required) return false
+        succeeded = true
+        return true
+    }
+}

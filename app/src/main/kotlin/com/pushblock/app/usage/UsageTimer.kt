@@ -179,6 +179,16 @@ class UsageTimer(
         blockRequired = false
     }
 
+    /** Debug : cumul = seuil, donc blockRequired passe à vrai (le blocage reste inactif pendant la grâce). */
+    fun forceBlock(now: Long) {
+        advance(now)
+        usedMs = thresholdMs
+        if (!blockRequired) {
+            blockRequired = true
+            onBlockRequired()
+        }
+    }
+
     fun setThreshold(ms: Long, now: Long) {
         advance(now)
         thresholdMs = ms

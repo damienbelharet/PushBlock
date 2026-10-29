@@ -94,6 +94,15 @@ object UsageTracker {
 
     fun resetAfterChallenge() = mutate(save = true) { timer.resetAfterChallenge(it) }
 
+    /** Défi réussi : cumul à 0, blockRequired à faux, et grâce jusqu'à maintenant + [graceMs] (une seule mutation). */
+    fun completeChallenge(graceMs: Long) = mutate(save = true) {
+        timer.resetAfterChallenge(it)
+        timer.setGraceUntil(it + graceMs, it)
+    }
+
+    /** Debug : cumul = seuil. */
+    fun forceBlock() = mutate(save = true) { timer.forceBlock(it) }
+
     fun setThreshold(ms: Long) = mutate(save = true) { timer.setThreshold(ms, it) }
 
     fun setPackages(packages: Set<String>) = mutate(save = true) { timer.setPackages(packages, it) }

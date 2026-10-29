@@ -12,10 +12,10 @@ Kotlin, Jetpack Compose (Material 3), CameraX, ML Kit Pose + Face Detection, Dat
 - Ne commence pas l'étape suivante sans accord. Ne fais pas de git commit : Damien commite après avoir testé sur téléphone.
 - Un seul outil modifie le projet à la fois. Jamais deux builds Gradle en parallèle (PC de 7 Go de RAM).
 - Antigravity : quota hebdomadaire épuisé jusqu'au 04/11/2026, tout passe par Claude Code d'ici là.
-- Build : ./gradlew installDebug --max-workers=2 ; tests : ./gradlew testDebugUnitTest (102 tests au vert).
+- Build : ./gradlew installDebug --max-workers=2 ; tests : ./gradlew testDebugUnitTest (114 tests au vert).
 - Logique de comptage = Kotlin pur, testable sans caméra. Les seuils sont dans PushUpConfig / FrontConfig, réglables dans l'écran de test.
 - Détection de l'app au premier plan : AccessibilityService UNIQUEMENT (pas de UsageStatsManager), sans packageNames dans la config XML, filtrage en code.
-- Lancement du blocage depuis l'AccessibilityService (restrictions Android 12+/14+ sur l'arrière-plan), fallback overlay SYSTEM_ALERT_WINDOW.
+- Lancement du blocage depuis l'AccessibilityService (restrictions Android 12+/14+ sur l'arrière-plan) ; plan B = surcouche TYPE_ACCESSIBILITY_OVERLAY (pas de SYSTEM_ALERT_WINDOW, permission retirée du manifest).
 
 ## État des étapes
 - Étape 1 (projet qui compile, manifest, config accessibilité) : FAIT.
@@ -25,9 +25,9 @@ Kotlin, Jetpack Compose (Material 3), CameraX, ML Kit Pose + Face Detection, Dat
 - Étape 3 bis B (mode FACE en portrait, signaux candidats, calibration, détecteur de visages) : FAIT, validé sur téléphone (4 nouvelles séries, commit eff259a). Voir "Réglages FACE" et "Analyse des 6 CSV".
 - Correctif crash sortie d'écran de test + bouton Historique en icône + masquage de la session en cours dans l'Historique : CODÉ, EN ATTENTE de validation sur téléphone.
 - Outil annexe : écran "Historique des enregistrements" (icône Historique de l'écran de test : liste des CSV, partager / renommer / supprimer, tout partager) : CODÉ, tests unitaires au vert, EN ATTENTE de validation sur téléphone.
+- Étape 5 (écran de blocage + défi + grâce) : CODÉ, 114 tests au vert, EN ATTENTE de validation sur téléphone (activité de blocage, plan B surcouche, défi FACE/PROFIL, grâce).
 - Étape 4 (AccessibilityService + UsageTimer pur + UsageTracker StateFlow + DataStore + panneau de debug sur l'accueil) : CODÉ, 102 tests au vert, EN ATTENTE de validation sur téléphone (correctif sous-comptage Instagram/Reels inclus, à re-tester). Quand le seuil est atteint, seul l'état blockRequired passe à vrai (pas d'écran de blocage).
-- Étapes 5 à 7 : À FAIRE.
-  - 5 : écran de blocage + défi branché sur le détecteur + période de grâce.
+- Étapes 6 et 7 : À FAIRE.
   - 6 : ForegroundService, BootReceiver, anti-contournement, déblocages d'urgence.
   - 7 : écrans Compose (permissions, réglages, stats), difficulté progressive, audio.
 
@@ -67,8 +67,17 @@ Ancienne session FrontRealSessionTest (10 vraies pompes) : 12 avec la calibratio
 - Limite connue : en split-screen, seule la fenêtre active/focalisée est vérifiée.
 - Replays : les 4 nouveaux CSV donnent les totaux attendus (miseenplace 10, rapide2 10, balancement 6, intrusion 8 avec PAUSE_MULTI_PERSON atteint) sans modifier aucun seuil. Le préfixe "face_rapide" de FrontReplayTest est devenu "face_rapide_" car il devenait ambigu avec face_rapide2.
 
+## Étape 5 - blocage, défi, grâce (packages com.pushblock.app.block et service)
+- BlockController (pur, testé) : shouldLaunch(premier plan, packages surveillés, blockRequired, graceUntil, maintenant, écran déjà affiché, dernier lancement) ; anti-doublon 3 s ; launchSucceeded(fenêtre active, notre package).
+- Service : checkBlock() après chaque TYPE_WINDOW_STATE_CHANGED et chaque tick (écran allumé et déverrouillé seulement). Chemin principal : startActivity(BlockActivity, NEW_TASK | CLEAR_TOP) ; 1,5 s plus tard, si la fenêtre active (getWindows) n'est pas com.pushblock.app (et l'activité pas visible) -> plan B : GLOBAL_ACTION_HOME puis BlockOverlay (TYPE_ACCESSIBILITY_OVERLAY plein écran, vues classiques, bouton qui ouvre le défi). Tag PushBlockA11y : "Chemin utilisé : ACTIVITÉ" ou "SURCOUCHE (plan B) — raison".
+- Surcouche retirée si blockRequired devient faux, écran éteint, service arrêté, ou premier plan changé plus de 1,5 s après son affichage. Limite : Accueil pressé alors que le lanceur est déjà au premier plan ne la retire pas (bouton du défi seul issue ; déblocage d'urgence = étape 6).
+- BlockActivity : singleTask, taskAffinity com.pushblock.app.block, excludeFromRecents. Retour sans effet sur l'écran de blocage (revient au blocage depuis le défi). Accueil possible ; onStop/onNewIntent ramènent à l'écran de blocage (caméra libérée), et BlockUiState.activityVisible (onStart/onStop) évite les relances en double.
+- Défi : ChallengeViewModel (PushUpDetector inchangé, aucune copie de la logique) + CameraPreview / PoseImageAnalyzer / SkeletonOverlay existants, schéma de fermeture identique à l'écran de test (exécuteur par entrée dans l'écran, analyzer.close puis shutdown dans onReleased après clearAnalyzer + unbind). Mode FACE par défaut, dernier mode retenu (DataStore "block"), caméra avant, portrait verrouillé en FACE. Succès quand le total (calibration comprise) >= N.
+- Réglages (BlockSettings, DataStore "block") : N = 10, grâce = 5 min, dernier mode. Décision : grâce de 5 min après un défi réussi (UsageTracker.completeChallenge : cumul 0, blockRequired faux, graceUntil = maintenant + grâce), le minuteur est suspendu pendant la grâce puis le cumul repart de 0.
+- Debug : "Grâce : mm:ss restantes", "N pompes = 3 (test)", "Grâce = 30 s (test)", "Défi par défaut", "Forcer le blocage" (UsageTimer.forceBlock : cumul = seuil).
+
 ## Tâche en cours
-Valider l'étape 4 sur téléphone (service actif, comptage Instagram, clavier / volet de notifications / écran éteint sans arrêt à tort, persistance après redémarrage). Correctif du crash de sortie d'écran de test à valider aussi. Étape 5 sur accord de Damien. Pas de commit tant que le test téléphone n'est pas fait.
+Valider l'étape 5 sur téléphone (voir la procédure donnée à la fin de la tâche), ainsi que l'étape 4 et le correctif du crash de sortie d'écran de test. Étape 6 sur accord de Damien. Pas de commit tant que le test téléphone n'est pas fait.
 
 ## Notes outils
 - Pixel branché en USB (adb). CSV de session : bouton Enregistrer dans l'écran de test, partage via l'icône ou via le bouton Historique (files/sessions/, jamais écrasés ni supprimés automatiquement, nom horodaté + suffixe _2, _3… en cas de collision), ou adb exec-out run-as com.pushblock.app cat files/sessions/NOM.csv
@@ -81,3 +90,4 @@ Valider l'étape 4 sur téléphone (service actif, comptage Instagram, clavier /
 - 2026-10-29 — Claude Code / Sonnet 5.5 — correctif minuteur (sous-comptage Reels) : règle de premier plan lançable/lanceur, vérification active via getWindows, suspension keyguard, journal des 30 derniers événements (debug + Log.d PushBlockA11y) — usage/UsageTimer.kt, UsageTracker.kt, service/PushBlockAccessibilityService.kt, ui/screen/UsageDebugPanel.kt, res/xml/accessibility_service_config.xml, AndroidManifest.xml, UsageTimerTest.kt, PROJECT_STATE.md — testDebugUnitTest : 102 tests, 0 échec
 - 2026-10-29 — Claude Code / Sonnet 5.5 — correctif minuteur bloqué après verrouillage/déverrouillage : état écran+keyguard relu à chaque événement d'accessibilité, SCREEN_ON, USER_PRESENT et tick (UsageTimer.onSystemState), filet de sécurité toutes les 2 s tant que écran allumé + appli surveillée + keyguard vu verrouillé, Log.d de chaque broadcast reçu — usage/UsageTimer.kt, UsageTracker.kt, service/PushBlockAccessibilityService.kt, UsageTimerTest.kt, PROJECT_STATE.md — testDebugUnitTest : 104 tests, 0 échec
 - 2026-10-29 — Claude Code / Sonnet 5.5 — reprise du travail partiel d'Antigravity (quota épuisé) : correctif RejectedExecutionException (listeners ML Kit sur un exécuteur dédié jamais arrêté, drapeau fermé vérifié dans analyze et chaque listener, sortie d'écran = clearAnalyzer puis unbind puis fermeture détecteurs puis arrêt exécuteur, ensureActive avant bind), bouton Historique remplacé par une icône (Enregistrer sur une ligne), session en cours masquée dans l'Historique ; sa version sans exécuteur (thread principal) remplacée par un exécuteur daemon pour garder le traitement hors UI — PoseImageAnalyzer.kt, CameraPreview.kt, DetectorTestScreen.kt, DetectorTestViewModel.kt, SessionHistoryScreen.kt, PROJECT_STATE.md — testDebugUnitTest : 104 tests, 0 échec
+- 2026-10-29 — Claude Code / Sonnet 5.5 — étape 5 : BlockController pur, BlockActivity (singleTask, tâche dédiée) + écran de blocage + défi branché sur le détecteur existant, lancement depuis le service à chaque événement/tick, plan B surcouche d'accessibilité, BlockSettings (N, grâce, dernier mode), grâce après défi, boutons de debug (N=3, grâce 30 s, forcer le blocage), permission SYSTEM_ALERT_WINDOW retirée — block/BlockController.kt, BlockUiState.kt, BlockSettings.kt, ChallengeViewModel.kt, BlockActivity.kt, BlockScreens.kt, service/BlockOverlay.kt, service/PushBlockAccessibilityService.kt, usage/UsageTimer.kt, usage/UsageTracker.kt, ui/screen/UsageDebugPanel.kt, AndroidManifest.xml, BlockControllerTest.kt, UsageTimerTest.kt, PROJECT_STATE.md — testDebugUnitTest : 114 tests, 0 échec

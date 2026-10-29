@@ -5,9 +5,6 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
 
-    <!-- Fallback de blocage (TYPE_APPLICATION_OVERLAY) -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -46,6 +43,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Écran de blocage + défi : tâche dédiée, absent des Récents, relancé par le service (CLEAR_TOP) -->
+        <activity
+            android:name=".block.BlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.pushblock.app.block" />
+
         <service
             android:name=".service.PushBlockAccessibilityService"
             android:exported="true"
@@ -69,6 +74,6 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Ajoutés aux étapes suivantes : BlockingActivity (5), MonitorForegroundService + BootReceiver (6) -->
+        <!-- Ajoutés aux étapes suivantes : MonitorForegroundService + BootReceiver (6) -->
     </application>
 </manifest>
