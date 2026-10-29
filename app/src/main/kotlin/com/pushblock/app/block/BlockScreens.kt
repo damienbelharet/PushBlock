@@ -16,7 +16,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,7 +55,9 @@ import java.util.concurrent.Executors
 
 /** Écran « Temps écoulé » : nombre de pompes requis et bouton pour démarrer le défi. */
 @Composable
-fun BlockScreen(required: Int, onStart: () -> Unit) {
+fun BlockScreen(required: Int, emergencyLeft: Int, onStart: () -> Unit, onEmergency: () -> Unit) {
+    var confirming by remember { mutableStateOf(false) }
+    if (confirming) EmergencyDialog(onConfirm = { confirming = false; onEmergency() }, onDismiss = { confirming = false })
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -63,7 +70,33 @@ fun BlockScreen(required: Int, onStart: () -> Unit) {
             modifier = Modifier.padding(vertical = 24.dp),
         )
         Button(onClick = onStart) { Text("Commencer le défi", fontSize = 20.sp, modifier = Modifier.padding(8.dp)) }
+        OutlinedButton(onClick = { confirming = true }, enabled = emergencyLeft > 0, modifier = Modifier.padding(top = 24.dp)) {
+            Text("Déblocage d'urgence ($emergencyLeft restants)")
+        }
     }
+}
+
+/** Confirmation du déblocage d'urgence : le bouton de confirmation n'est actif qu'après 10 s. */
+@Composable
+private fun EmergencyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    var secondsLeft by remember { mutableIntStateOf(10) }
+    LaunchedEffect(Unit) {
+        while (secondsLeft > 0) {
+            delay(1000)
+            secondsLeft--
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Déblocage d'urgence") },
+        text = { Text("Tu auras quelques minutes sans blocage, puis le blocage reviendra. Ton temps du jour n'est pas remis à zéro.") },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = secondsLeft == 0) {
+                Text(if (secondsLeft > 0) "Confirmer (${secondsLeft}s)" else "Confirmer")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
 }
 
 /** Écran caméra du défi : même détecteur que l'écran de test, compteur en grand, message d'état. */

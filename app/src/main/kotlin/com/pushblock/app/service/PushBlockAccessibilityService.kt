@@ -56,6 +56,9 @@ class PushBlockAccessibilityService : AccessibilityService() {
         UsageTracker.foregroundCandidate = ::isForegroundCandidate
         UsageTracker.activeWindowProvider = ::activeAppWindowPackage
         registerScreenReceiver()
+        // Si le démarrage est refusé, MainActivity.onResume réessaie quand l'appli passe au premier plan.
+        MonitorForegroundService.start(applicationContext)
+        scope.launch { ProtectionMonitor.check(applicationContext) } // efface l'alerte « Protection désactivée »
         scope.launch {
             UsageTracker.ensureLoaded(applicationContext)
             BlockSettings.ensureLoaded(applicationContext)
@@ -115,7 +118,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         overlay?.let { o ->
             // La surcouche disparaît si le blocage n'est plus requis, ou si l'utilisateur a quitté l'écran (Accueil...).
-            if (o.isShown && (!s.blockRequired || (now - overlayShownAtMs > OVERLAY_SETTLE_MS && s.foregroundPackage != overlayForeground))) {
+            if (o.isShown && (!s.blockRequired || now < s.graceUntilMs || (now - overlayShownAtMs > OVERLAY_SETTLE_MS && s.foregroundPackage != overlayForeground))) {
                 o.hide()
             }
         }
@@ -154,7 +157,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
         fallbackJob?.cancel()
         fallbackJob = scope.launch {
             delay(OVERLAY_DELAY_MS)
-            val o = overlay ?: BlockOverlay(this@PushBlockAccessibilityService) { startChallengeFromOverlay() }.also { overlay = it }
+            val o = overlay ?: BlockOverlay(this@PushBlockAccessibilityService, { startChallengeFromOverlay() }, { emergencyFromOverlay() }).also { overlay = it }
             overlayShownAtMs = System.currentTimeMillis()
             overlayForeground = UsageTracker.state.value.foregroundPackage
             o.show(BlockSettings.config.value.requiredPushUps)
@@ -171,6 +174,13 @@ class PushBlockAccessibilityService : AccessibilityService() {
             Log.e(TAG, "Surcouche : impossible d'ouvrir le défi", e)
             overlay?.show(BlockSettings.config.value.requiredPushUps)
         }
+    }
+
+    /** Déblocage d'urgence confirmé sur la surcouche : grâce sans remise à zéro du cumul. */
+    private fun emergencyFromOverlay() {
+        val ok = UsageTracker.useEmergency(BlockSettings.config.value.emergencyMs)
+        Log.i(TAG, "Déblocage d'urgence (surcouche) : ${if (ok) "accordé" else "refusé, plus d'urgence"}")
+        if (ok) overlay?.hide()
     }
 
     private fun isKeyguardLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
@@ -221,6 +231,8 @@ class PushBlockAccessibilityService : AccessibilityService() {
             override fun onReceive(context: Context, intent: Intent) {
                 Log.d("PushBlockA11y", "Broadcast reçu : ${intent.action}")
                 when (intent.action) {
+                    Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED ->
+                        UsageTracker.onClockEvent("${intent.action} : heure ou fuseau modifié")
                     Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> refreshSystemState()
                     Intent.ACTION_SCREEN_OFF -> {
                         UsageTracker.onSystemState(false, isKeyguardLocked())
@@ -233,6 +245,8 @@ class PushBlockAccessibilityService : AccessibilityService() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         screenReceiver = receiver
@@ -255,5 +269,6 @@ class PushBlockAccessibilityService : AccessibilityService() {
         screenReceiver = null
         scope.cancel()
         UsageTracker.setServiceConnected(false)
+        MonitorForegroundService.stop(applicationContext)
     }
 }

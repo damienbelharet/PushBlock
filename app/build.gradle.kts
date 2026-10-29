@@ -101,6 +101,9 @@ dependencies {
   // DataStore
   implementation(libs.androidx.datastore.preferences)
 
+  // WorkManager (vérification périodique de la protection)
+  implementation(libs.androidx.work.runtime.ktx)
+
   // Lifecycle Service
   implementation(libs.androidx.lifecycle.service)
 }

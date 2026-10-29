@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.usage.EventLogEntry
+import com.pushblock.app.usage.UsageStore
 import com.pushblock.app.usage.UsageTracker
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,6 +40,11 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
     var showEvents by remember { mutableStateOf(false) }
     val block by BlockSettings.config.collectAsStateWithLifecycle()
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    val disableCount by remember { UsageStore.disableCount(context) }.collectAsStateWithLifecycle(0)
+    var autoTime by remember { mutableStateOf(true) }
+    LaunchedEffect(state.usedMs / 5000) {
+        autoTime = Settings.Global.getInt(context.contentResolver, Settings.Global.AUTO_TIME, 1) != 0
+    }
     LaunchedEffect(Unit) {
         UsageTracker.ensureLoaded(context)
         BlockSettings.ensureLoaded(context)
@@ -66,6 +72,10 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Text("blockRequired : ${state.blockRequired}")
         val graceLeft = state.graceUntilMs - nowMs
         Text(if (graceLeft > 0) "Grâce : ${mmss(graceLeft)} restantes" else "Grâce : aucune")
+        if (state.graceUntilMs > nowMs && state.blockRequired) Text("Urgence : ${mmss(state.graceUntilMs - nowMs)} restantes")
+        Text("Urgences restantes : ${state.emergencyLeft} / ${state.emergencyPerDay} (durée ${block.emergencyMs / 1000} s)")
+        Text("Désactivations de l'accessibilité : $disableCount")
+        if (!autoTime) Text("⚠ Heure automatique désactivée : l'horloge peut être modifiée à la main", color = MaterialTheme.colorScheme.error)
         Text("Défi : ${block.requiredPushUps} pompes · grâce ${block.graceMs / 1000} s · mode ${block.lastMode.name}")
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { UsageTracker.resetAfterChallenge() }) { Text("Remise à zéro") }
@@ -80,7 +90,12 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
                     it.copy(requiredPushUps = BlockConfig.DEFAULT_PUSHUPS, graceMs = BlockConfig.DEFAULT_GRACE_MS)
                 }
             },
-        ) { Text("Défi par défaut (10 pompes, grâce 5 min)") }
+        ) { Text("Défi par défaut (10 pompes, grâce 0)") }
+        Button(onClick = { BlockSettings.update(context) { it.copy(emergencyMs = 30_000L) } }) { Text("Durée d'urgence = 30 s (test)") }
+        OutlinedButton(onClick = { BlockSettings.update(context) { it.copy(emergencyMs = BlockConfig.DEFAULT_EMERGENCY_MS) } }) {
+            Text("Durée d'urgence par défaut (5 min)")
+        }
+        Button(onClick = { UsageTracker.reloadEmergencies() }) { Text("Recharger les urgences") }
         Button(onClick = { UsageTracker.forceBlock() }) { Text("Forcer le blocage") }
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")

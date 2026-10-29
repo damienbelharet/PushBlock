@@ -2,6 +2,8 @@ package com.pushblock.app.service
 
 import android.content.Context
 import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.graphics.PixelFormat
 import android.util.Log
 import android.util.TypedValue
@@ -12,20 +14,29 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.pushblock.app.block.BlockUiState
+import com.pushblock.app.usage.UsageTracker
 
 /**
  * Plan B : surcouche plein écran TYPE_ACCESSIBILITY_OVERLAY (fournie par le service d'accessibilité, aucune
  * permission SYSTEM_ALERT_WINDOW) avec le même message que l'écran de blocage et un bouton qui ouvre le défi.
  * Vues classiques (pas de Compose : pas de LifecycleOwner dans un service).
  */
-class BlockOverlay(private val context: Context, private val onStartChallenge: () -> Unit) {
+class BlockOverlay(
+    private val context: Context,
+    private val onStartChallenge: () -> Unit,
+    private val onEmergency: () -> Unit,
+) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private var view: View? = null
+    private var content: LinearLayout? = null
+    private var required = 0
+    private val handler = Handler(Looper.getMainLooper())
 
     val isShown: Boolean get() = view != null
 
     fun show(required: Int) {
         if (view != null) return
+        this.required = required
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -33,12 +44,8 @@ class BlockOverlay(private val context: Context, private val onStartChallenge: (
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isClickable = true // avale les touches : rien ne passe à l'appli dessous
         }
-        root.addView(text("Temps écoulé", 34f, bold = true))
-        root.addView(text("Fais $required pompes pour continuer.", 20f).apply { setPadding(0, dp(24), 0, dp(24)) })
-        root.addView(Button(context).apply {
-            text = "Commencer le défi"
-            setOnClickListener { onStartChallenge() }
-        })
+        content = root
+        renderMain()
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -55,7 +62,56 @@ class BlockOverlay(private val context: Context, private val onStartChallenge: (
         }
     }
 
+    private fun renderMain() {
+        val root = content ?: return
+        handler.removeCallbacksAndMessages(null)
+        root.removeAllViews()
+        root.addView(text("Temps écoulé", 34f, bold = true))
+        root.addView(text("Fais $required pompes pour continuer.", 20f).apply { setPadding(0, dp(24), 0, dp(24)) })
+        root.addView(Button(context).apply {
+            text = "Commencer le défi"
+            setOnClickListener { onStartChallenge() }
+        })
+        val left = UsageTracker.state.value.emergencyLeft
+        root.addView(Button(context).apply {
+            text = "Déblocage d'urgence ($left restants)"
+            isEnabled = left > 0
+            setOnClickListener { renderConfirm() }
+        })
+    }
+
+    /** Confirmation du déblocage d'urgence : le bouton n'est actif qu'après 10 s. */
+    private fun renderConfirm() {
+        val root = content ?: return
+        root.removeAllViews()
+        root.addView(text("Déblocage d'urgence", 28f, bold = true))
+        root.addView(text("Tu auras quelques minutes sans blocage, puis le blocage reviendra. Ton temps du jour n'est pas remis à zéro.", 18f)
+            .apply { setPadding(0, dp(24), 0, dp(24)) })
+        val confirm = Button(context).apply { isEnabled = false; setOnClickListener { onEmergency() } }
+        root.addView(confirm)
+        root.addView(Button(context).apply {
+            text = "Annuler"
+            setOnClickListener { renderMain() }
+        })
+        var remaining = CONFIRM_DELAY_S
+        val tick = object : Runnable {
+            override fun run() {
+                if (remaining > 0) {
+                    confirm.text = "Confirmer (${remaining}s)"
+                    remaining--
+                    handler.postDelayed(this, 1000)
+                } else {
+                    confirm.text = "Confirmer le déblocage"
+                    confirm.isEnabled = true
+                }
+            }
+        }
+        tick.run()
+    }
+
     fun hide() {
+        handler.removeCallbacksAndMessages(null)
+        content = null
         val v = view ?: return
         view = null
         BlockUiState.overlayVisible = false
@@ -74,5 +130,6 @@ class BlockOverlay(private val context: Context, private val onStartChallenge: (
 
     private companion object {
         const val TAG = "PushBlockA11y"
+        const val CONFIRM_DELAY_S = 10
     }
 }

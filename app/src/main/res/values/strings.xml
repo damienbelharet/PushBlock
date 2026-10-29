@@ -3,4 +3,7 @@
     <string name="accessibility_service_description">PushBlock détecte quelles apps sont au premier plan pour cumuler le temps passé sur les apps surveillées (Instagram par défaut) et déclencher le défi de pompes. Aucun contenu d\'écran n\'est lu.</string>
     <string name="notification_channel_name">PushBlock</string>
     <string name="notification_channel_description">Notification du service de surveillance</string>
+    <string name="alert_channel_name">Alertes PushBlock</string>
+    <string name="alert_channel_description">Protection désactivée</string>
+    <string name="fgs_subtype">Surveillance continue du temps passé sur les applis surveillées (service d\'accessibilité)</string>
 </resources>

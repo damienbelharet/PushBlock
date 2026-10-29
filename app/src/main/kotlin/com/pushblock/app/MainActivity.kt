@@ -1,6 +1,14 @@
 package com.pushblock.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -23,12 +31,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import com.pushblock.app.service.MonitorForegroundService
+import com.pushblock.app.service.ProtectionMonitor
+import com.pushblock.app.usage.UsageTracker
+import kotlinx.coroutines.launch
 import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.SessionHistoryScreen
 import com.pushblock.app.ui.screen.UsageDebugPanel
 import com.pushblock.app.ui.theme.PushBlockTheme
 
 class MainActivity : ComponentActivity() {
+    /** Retour au premier plan : relance le service de premier plan si besoin et revérifie la protection. */
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            UsageTracker.ensureLoaded(applicationContext)
+            ProtectionMonitor.check(applicationContext)
+            if (UsageTracker.state.value.serviceConnected && !MonitorForegroundService.running) {
+                MonitorForegroundService.start(applicationContext)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -62,6 +87,22 @@ private fun HomePlaceholder(onOpenDetectorTest: () -> Unit) {
         Text("PushBlock", style = MaterialTheme.typography.headlineMedium)
         Text("Étape 3 : test du détecteur de pompes", Modifier.padding(vertical = 12.dp))
         Button(onClick = onOpenDetectorTest) { Text("Tester le détecteur") }
+        NotificationPermissionButton()
         UsageDebugPanel(Modifier.padding(top = 24.dp))
+    }
+}
+
+/** Demande POST_NOTIFICATIONS (Android 13+) tant qu'elle n'est pas accordée. */
+@Composable
+private fun NotificationPermissionButton() {
+    val context = LocalContext.current
+    fun granted() = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    var ok by remember { mutableStateOf(granted()) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok = it }
+    if (!ok) {
+        Button(onClick = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.padding(top = 8.dp)) {
+            Text("Autoriser les notifications")
+        }
     }
 }

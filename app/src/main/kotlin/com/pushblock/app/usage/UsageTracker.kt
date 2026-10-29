@@ -1,6 +1,7 @@
 package com.pushblock.app.usage
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,12 @@ object UsageTracker {
         isIgnoredPackage = { it in imePackages },
         isForegroundCandidate = { foregroundCandidate(it) },
         activeWindowPackage = { activeWindowProvider() },
+        elapsedNow = { SystemClock.elapsedRealtime() },
+        onLog = { msg ->
+            Log.w(TAG, msg)
+            eventLog.add(EventLogEntry(System.currentTimeMillis(), null, null, false, msg))
+            _events.value = eventLog.snapshot()
+        },
     )
     private val eventLog = EventLog()
     private val _events = MutableStateFlow<List<EventLogEntry>>(emptyList())
@@ -98,6 +105,24 @@ object UsageTracker {
     fun completeChallenge(graceMs: Long) = mutate(save = true) {
         timer.resetAfterChallenge(it)
         timer.setGraceUntil(it + graceMs, it)
+    }
+
+    /** Déblocage d'urgence (grâce de [graceMs], cumul conservé). Faux s'il n'en reste plus. */
+    fun useEmergency(graceMs: Long): Boolean {
+        var ok = false
+        mutate(save = true) { ok = timer.useEmergency(it, graceMs) }
+        return ok
+    }
+
+    fun reloadEmergencies() = mutate(save = true) { timer.reloadEmergencies(it) }
+
+    fun setEmergencyPerDay(n: Int) = mutate(save = true) { timer.setEmergencyPerDay(n, it) }
+
+    /** Journalise un événement d'horloge (ACTION_TIME_CHANGED…) et force un avancement pour que la détection s'exécute. */
+    fun onClockEvent(description: String) = mutate {
+        Log.w(TAG, description)
+        eventLog.add(EventLogEntry(it, null, null, false, description))
+        _events.value = eventLog.snapshot()
     }
 
     /** Debug : cumul = seuil. */

@@ -24,17 +24,22 @@ private val Context.blockDataStore by preferencesDataStore(name = "block")
 data class BlockConfig(
     val requiredPushUps: Int = DEFAULT_PUSHUPS,
     val graceMs: Long = DEFAULT_GRACE_MS,
+    /** Durée de la grâce d'un déblocage d'urgence. */
+    val emergencyMs: Long = DEFAULT_EMERGENCY_MS,
     val lastMode: ViewMode = ViewMode.FRONT,
 ) {
     companion object {
         const val DEFAULT_PUSHUPS = 10
-        const val DEFAULT_GRACE_MS = 5 * 60 * 1000L
+        /** Un défi réussi remet le cumul à 0 (donc 15 min avant le prochain blocage) : pas de grâce par défaut. */
+        const val DEFAULT_GRACE_MS = 0L
+        const val DEFAULT_EMERGENCY_MS = 5 * 60 * 1000L
     }
 }
 
 object BlockSettings {
     private val REQUIRED = intPreferencesKey("required_pushups")
     private val GRACE_MS = longPreferencesKey("grace_ms")
+    private val EMERGENCY_MS = longPreferencesKey("emergency_ms")
     private val MODE = stringPreferencesKey("last_mode")
 
     private val _config = MutableStateFlow(BlockConfig())
@@ -54,6 +59,7 @@ object BlockSettings {
         _config.value = BlockConfig(
             requiredPushUps = p[REQUIRED] ?: BlockConfig.DEFAULT_PUSHUPS,
             graceMs = p[GRACE_MS] ?: BlockConfig.DEFAULT_GRACE_MS,
+            emergencyMs = p[EMERGENCY_MS] ?: BlockConfig.DEFAULT_EMERGENCY_MS,
             lastMode = p[MODE]?.let { runCatching { ViewMode.valueOf(it) }.getOrNull() } ?: ViewMode.FRONT,
         )
     }
@@ -66,6 +72,7 @@ object BlockSettings {
             ctx.blockDataStore.edit {
                 it[REQUIRED] = c.requiredPushUps
                 it[GRACE_MS] = c.graceMs
+                it[EMERGENCY_MS] = c.emergencyMs
                 it[MODE] = c.lastMode.name
             }
         }

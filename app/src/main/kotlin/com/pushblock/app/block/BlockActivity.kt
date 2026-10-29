@@ -27,16 +27,24 @@ class BlockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch { BlockSettings.ensureLoaded(applicationContext) }
+        lifecycleScope.launch {
+            BlockSettings.ensureLoaded(applicationContext)
+            UsageTracker.ensureLoaded(applicationContext)
+        }
         setContent {
             PushBlockTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val page by vm.page.collectAsStateWithLifecycle()
                     val config by BlockSettings.config.collectAsStateWithLifecycle()
+                    val usage by UsageTracker.state.collectAsStateWithLifecycle()
                     when (page) {
                         BlockPage.BLOCK -> {
                             BackHandler { } // le bouton retour ne ferme pas l'écran de blocage
-                            BlockScreen(config.requiredPushUps) { vm.startChallenge(BlockSettings.config.value) }
+                            BlockScreen(
+                                config.requiredPushUps, usage.emergencyLeft,
+                                onStart = { vm.startChallenge(BlockSettings.config.value) },
+                                onEmergency = ::onEmergency,
+                            )
                         }
                         BlockPage.CHALLENGE -> {
                             BackHandler { vm.showBlock() }
@@ -49,6 +57,13 @@ class BlockActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Déblocage d'urgence confirmé : grâce sans remise à zéro du cumul, le blocage reviendra à la fin. */
+    private fun onEmergency() {
+        val ok = UsageTracker.useEmergency(BlockSettings.config.value.emergencyMs)
+        Log.i("PushBlockA11y", "Déblocage d'urgence (activité) : ${if (ok) "accordé" else "refusé, plus d'urgence"}")
+        if (ok) finish()
     }
 
     private fun onChallengeSuccess() {

@@ -3,6 +3,7 @@ package com.pushblock.app
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.util.Constants
 
 /**
@@ -14,6 +15,7 @@ class PushBlockApp : Application() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        ProtectionMonitor.schedulePeriodicCheck(this)
     }
 
     /**
@@ -32,5 +34,9 @@ class PushBlockApp : Application() {
 
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(channel)
+        notificationManager.createNotificationChannel(
+            NotificationChannel(Constants.ALERT_CHANNEL_ID, getString(R.string.alert_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = getString(R.string.alert_channel_description) },
+        )
     }
 }

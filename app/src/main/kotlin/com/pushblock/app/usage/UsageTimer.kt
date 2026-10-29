@@ -3,6 +3,7 @@ package com.pushblock.app.usage
 import com.pushblock.app.util.Constants
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.abs
 
 /** Photo de l'état du minuteur (immuable, exposée par UsageTracker). */
 data class UsageState(
@@ -16,8 +17,11 @@ data class UsageState(
     val keyguardLocked: Boolean = false,
     /** true quand un package surveillé est au premier plan et l'écran allumé (le service tique alors chaque seconde). */
     val counting: Boolean = false,
-    val packages: Set<String> = setOf(Constants.DEFAULT_MONITORED_PACKAGE),
+    val packages: Set<String> = Constants.DEFAULT_MONITORED_PACKAGES,
     val serviceConnected: Boolean = false,
+    /** Déblocages d'urgence restants aujourd'hui. */
+    val emergencyLeft: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
+    val emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
 )
 
 /** Décision du minuteur pour un événement de fenêtre (pour le journal de diagnostic). */
@@ -39,6 +43,12 @@ data class UsageSnapshot(
     val thresholdMs: Long,
     val packages: Set<String>,
     val graceUntilMs: Long,
+    /** Dernier couple (heure murale, elapsedRealtime) vu : sert à détecter une modification manuelle de l'horloge. MIN_VALUE = inconnu. */
+    val lastWallMs: Long = Long.MIN_VALUE,
+    val lastElapsedMs: Long = Long.MIN_VALUE,
+    /** -1 = inconnu (ancienne sauvegarde) : rechargé à la valeur par jour. */
+    val emergencyLeft: Int = -1,
+    val emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
 )
 
 /** Journal borné des derniers événements (le plus récent en premier). */
@@ -63,6 +73,9 @@ class EventLog(private val capacity: Int = 30) {
  *   lanceur) ; tous les autres (overlays, services système, gms, as…) sont ignorés.
  * @param activeWindowPackage package de la fenêtre d'application réellement active (getWindows), null si inconnu.
  * @param onBlockRequired appelé UNE fois au passage du cumul au-dessus du seuil.
+ * @param elapsedNow elapsedRealtime (ms, ne saute pas quand on change l'heure, diminue au redémarrage) ; null = on suppose
+ *   l'horloge murale cohérente (pas de détection).
+ * @param onLog message de diagnostic (horloge modifiée…).
  */
 class UsageTimer(
     private val zone: ZoneId = ZoneId.systemDefault(),
@@ -70,6 +83,8 @@ class UsageTimer(
     private val isForegroundCandidate: (String) -> Boolean = { true },
     private val activeWindowPackage: () -> String? = { null },
     private val onBlockRequired: () -> Unit = {},
+    private val elapsedNow: (() -> Long)? = null,
+    private val onLog: (String) -> Unit = {},
 ) {
     private var foreground: String? = null
     private var screenOn = true
@@ -77,9 +92,13 @@ class UsageTimer(
     private var usedMs = 0L
     private var dayEpoch: Long = Long.MIN_VALUE
     private var thresholdMs = DEFAULT_THRESHOLD_MS
-    private var packages: Set<String> = setOf(Constants.DEFAULT_MONITORED_PACKAGE)
+    private var packages: Set<String> = Constants.DEFAULT_MONITORED_PACKAGES
     private var graceUntilMs = 0L
     private var blockRequired = false
+    private var lastWallMs = Long.MIN_VALUE
+    private var lastElapsedMs = Long.MIN_VALUE
+    private var emergencyPerDay = DEFAULT_EMERGENCY_PER_DAY
+    private var emergencyLeft = DEFAULT_EMERGENCY_PER_DAY
 
     /** Instant jusqu'auquel le temps a déjà été compté ; null si on ne comptait pas. */
     private var countedUntil: Long? = null
@@ -91,17 +110,38 @@ class UsageTimer(
     private fun startOfDay(epochDay: Long) =
         java.time.LocalDate.ofEpochDay(epochDay).atStartOfDay(zone).toInstant().toEpochMilli()
 
+    /**
+     * Vrai minuit ? Faux si l'horloge murale a été modifiée à la main : l'écart d'heure murale depuis le dernier point
+     * diffère de plus de [CLOCK_TOLERANCE_MS] de l'écart d'elapsedRealtime. Un elapsedRealtime qui diminue = redémarrage
+     * (l'écart n'est alors pas comparable) : le changement de jour est accepté.
+     */
+    private fun isRealDayChange(now: Long, elapsed: Long): Boolean {
+        if (lastWallMs == Long.MIN_VALUE || lastElapsedMs == Long.MIN_VALUE) return true
+        if (elapsed < lastElapsedMs) return true
+        return abs((now - lastWallMs) - (elapsed - lastElapsedMs)) <= CLOCK_TOLERANCE_MS
+    }
+
     /** Intègre le temps écoulé depuis le dernier point (si on comptait) et gère le changement de jour. */
     private fun advance(now: Long) {
+        val elapsed = elapsedNow?.invoke() ?: now
         val today = dayOf(now)
         if (dayEpoch == Long.MIN_VALUE) dayEpoch = today
         if (today != dayEpoch) {
-            // Minuit passé : on repart de zéro ; seul le temps après minuit compte pour le nouveau jour.
-            dayEpoch = today
-            usedMs = 0L
-            blockRequired = false
-            countedUntil = countedUntil?.let { maxOf(it, startOfDay(today)) }
+            if (isRealDayChange(now, elapsed)) {
+                // Minuit passé : on repart de zéro ; seul le temps après minuit compte pour le nouveau jour.
+                dayEpoch = today
+                usedMs = 0L
+                blockRequired = false
+                emergencyLeft = emergencyPerDay
+                countedUntil = countedUntil?.let { maxOf(it, startOfDay(today)) }
+            } else {
+                // Horloge modifiée à la main : pas de remise à zéro, la prochaine se fera au prochain vrai minuit.
+                onLog("horloge modifiée : changement de jour ignoré (heure murale ${now - lastWallMs} ms, elapsedRealtime ${elapsed - lastElapsedMs} ms)")
+                dayEpoch = today
+            }
         }
+        lastWallMs = now
+        lastElapsedMs = elapsed
         val from = countedUntil
         if (from != null && now > from) {
             // Pendant la grâce, le minuteur est suspendu.
@@ -179,6 +219,30 @@ class UsageTimer(
         blockRequired = false
     }
 
+    /**
+     * Déblocage d'urgence : consomme une urgence et suspend le blocage [graceMs] ; le cumul n'est PAS remis à zéro,
+     * blockRequired reste vrai donc le blocage revient à la fin. Faux (rien fait) s'il n'en reste plus.
+     */
+    fun useEmergency(now: Long, graceMs: Long): Boolean {
+        advance(now)
+        if (emergencyLeft <= 0) return false
+        emergencyLeft--
+        graceUntilMs = now + graceMs
+        return true
+    }
+
+    /** Debug : remet les urgences du jour au maximum. */
+    fun reloadEmergencies(now: Long) {
+        advance(now)
+        emergencyLeft = emergencyPerDay
+    }
+
+    fun setEmergencyPerDay(n: Int, now: Long) {
+        advance(now)
+        emergencyPerDay = n.coerceAtLeast(0)
+        emergencyLeft = emergencyLeft.coerceAtMost(emergencyPerDay)
+    }
+
     /** Debug : cumul = seuil, donc blockRequired passe à vrai (le blocage reste inactif pendant la grâce). */
     fun forceBlock(now: Long) {
         advance(now)
@@ -223,13 +287,19 @@ class UsageTimer(
         thresholdMs = snapshot.thresholdMs
         packages = snapshot.packages
         graceUntilMs = snapshot.graceUntilMs
+        lastWallMs = snapshot.lastWallMs
+        lastElapsedMs = snapshot.lastElapsedMs
+        emergencyPerDay = snapshot.emergencyPerDay
+        emergencyLeft = if (snapshot.emergencyLeft < 0) emergencyPerDay else snapshot.emergencyLeft.coerceAtMost(emergencyPerDay)
         // Déjà au-dessus du seuil avant le redémarrage : l'état est restitué sans ré-émettre l'événement.
         blockRequired = usedMs >= thresholdMs
         countedUntil = if (isCounting()) now else null
         advance(now) // si le jour a changé pendant l'arrêt, remet cumul et blockRequired à zéro
     }
 
-    fun snapshot(): UsageSnapshot = UsageSnapshot(usedMs, dayEpoch, thresholdMs, packages, graceUntilMs)
+    fun snapshot(): UsageSnapshot = UsageSnapshot(
+        usedMs, dayEpoch, thresholdMs, packages, graceUntilMs, lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay,
+    )
 
     fun state(serviceConnected: Boolean = false) = UsageState(
         foregroundPackage = foreground,
@@ -242,10 +312,15 @@ class UsageTimer(
         counting = isCounting(),
         packages = packages,
         serviceConnected = serviceConnected,
+        emergencyLeft = emergencyLeft,
+        emergencyPerDay = emergencyPerDay,
     )
 
     companion object {
         const val DEFAULT_THRESHOLD_MS = 15 * 60 * 1000L
+        const val DEFAULT_EMERGENCY_PER_DAY = 2
+        /** Écart toléré entre l'heure murale et elapsedRealtime avant de considérer l'horloge modifiée. */
+        const val CLOCK_TOLERANCE_MS = 2 * 60 * 1000L
         const val SYSTEMUI_PACKAGE = "com.android.systemui"
     }
 }
