@@ -53,10 +53,14 @@ object SettingsRepository {
      * Installe l'état de départ : réglages sauvegardés, sinon reprise des valeurs existantes ([legacy]).
      * Appelé par [UsageTracker] sous son verrou, AVANT la restauration du minuteur (le minuit peut appliquer l'attente).
      */
-    fun install(legacy: AppSettings) {
+    fun install(context: Context, legacy: AppSettings, forbidden: Set<String> = emptySet()) {
         val p = raw
         _onboardingDone.value = p?.get(ONBOARDING_DONE) ?: false
-        _state.value = if (p != null && p[HAS_DATA] == true) SettingsState(read(p, "a_"), read(p, "r_")) else SettingsState(legacy.clamped())
+        val loaded = if (p != null && p[HAS_DATA] == true) SettingsState(read(p, "a_"), read(p, "r_")) else SettingsState(legacy.clamped())
+        // Applis interdites déjà cochées en stockage : retirées silencieusement (et le stockage corrigé).
+        val clean = loaded.withoutPackages(forbidden)
+        _state.value = clean
+        if (clean != loaded) persist(context, clean)
     }
 
     /** Appelé au vrai minuit par le minuteur : l'attente devient active. Renvoie les réglages du minuteur. */
@@ -70,7 +74,7 @@ object SettingsRepository {
 
     /** Demande de changement depuis l'écran Réglages : durcissements immédiats, assouplissements en attente. */
     fun request(context: Context, desired: AppSettings) {
-        val s = _state.value.request(desired)
+        val s = _state.value.request(desired).withoutPackages(MonitorableApps.forbidden(context))
         _state.value = s
         persist(context, s)
         BlockSettings.applyActive(context, s.active)

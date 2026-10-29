@@ -32,6 +32,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ import java.util.concurrent.Executors
 
 /** Écran « Temps écoulé » : nombre de pompes requis et bouton pour démarrer le défi. */
 @Composable
-fun BlockScreen(required: Int, emergencyLeft: Int, onStart: () -> Unit, onEmergency: () -> Unit) {
+fun BlockScreen(required: Int, challengeLabel: String?, emergencyLeft: Int, onStart: () -> Unit, onEmergency: () -> Unit) {
     var confirming by remember { mutableStateOf(false) }
     if (confirming) EmergencyDialog(onConfirm = { confirming = false; onEmergency() }, onDismiss = { confirming = false })
     Column(
@@ -64,6 +65,7 @@ fun BlockScreen(required: Int, emergencyLeft: Int, onStart: () -> Unit, onEmerge
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Temps écoulé", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        challengeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
         Text(
             "Fais $required pompes pour continuer.",
             style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
@@ -137,6 +139,17 @@ fun ChallengeScreen(vm: ChallengeViewModel, onModeChosen: (ViewMode) -> Unit, on
 
     val count = snapshot?.state?.count ?: 0
     LaunchedEffect(count) { if (vm.consumeSuccess(count)) onSuccess() }
+
+    // Bip à chaque pompe comptée (calibration comprise), au moment où le compteur augmente ; aucun son de victoire.
+    val beeper = remember { if (vm.beepEnabled) PushUpBeeper() else null }
+    DisposableEffect(beeper) { onDispose { beeper?.release() } }
+    var lastBeepCount by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(count) {
+        val added = count - lastBeepCount
+        lastBeepCount = count
+        // Les pompes de calibration arrivent d'un coup : un bip par pompe, légèrement espacés.
+        if (beeper != null && added > 0) repeat(added) { beeper.beep(); delay(PushUpBeeper.GAP_MS) }
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         CameraPreview(

@@ -28,6 +28,11 @@ class ChallengeViewModel : ViewModel() {
     var required: Int = BlockConfig.DEFAULT_PUSHUPS
         private set
 
+    /** Bip à chaque pompe, figé au début du défi. */
+    @Volatile
+    var beepEnabled: Boolean = false
+        private set
+
     private var succeeded = false
 
     fun onSnapshot(s: DetectorSnapshot) {
@@ -35,8 +40,9 @@ class ChallengeViewModel : ViewModel() {
     }
 
     /** Démarre un défi : mode retenu, compteur à zéro. */
-    fun startChallenge(config: BlockConfig) {
-        required = config.requiredPushUps
+    fun startChallenge(config: BlockConfig, challengesToday: Int) {
+        required = config.requiredFor(challengesToday)
+        beepEnabled = config.beep
         succeeded = false
         applyMode(config.lastMode)
         detector.reset()

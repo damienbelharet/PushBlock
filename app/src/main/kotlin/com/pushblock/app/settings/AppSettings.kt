@@ -11,9 +11,9 @@ data class AppSettings(
     val emergencyPerDay: Int = DEFAULT_EMERGENCY_PER_DAY,
     val emergencyMin: Int = DEFAULT_EMERGENCY_MIN,
     val defaultMode: ViewMode = ViewMode.FRONT,
-    /** 7B : +5 pompes par défi, max 30. Stocké, sans effet pour l'instant. */
+    /** +5 pompes par défi réussi aujourd'hui, max 30 (voir ChallengeProgression). */
     val progressive: Boolean = false,
-    /** 7B : bip à chaque pompe. Stocké, sans effet pour l'instant. */
+    /** Bip à chaque pompe comptée pendant le défi. */
     val beep: Boolean = false,
 ) {
     /** Même réglages avec les valeurs ramenées dans leurs bornes. */
@@ -75,6 +75,12 @@ data class SettingsState(
         )
         return SettingsState(newActive, d)
     }
+
+    /** Retire silencieusement les packages [forbidden] des réglages actifs ET demandés. */
+    fun withoutPackages(forbidden: Set<String>) = SettingsState(
+        active.copy(packages = active.packages - forbidden),
+        requested.copy(packages = requested.packages - forbidden),
+    )
 
     /** Vrai minuit : les assouplissements en attente deviennent actifs. */
     fun applyMidnight() = SettingsState(requested, requested)

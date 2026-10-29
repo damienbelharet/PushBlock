@@ -27,7 +27,13 @@ data class BlockConfig(
     /** Durée de la grâce d'un déblocage d'urgence. */
     val emergencyMs: Long = DEFAULT_EMERGENCY_MS,
     val lastMode: ViewMode = ViewMode.FRONT,
+    /** Réglages actifs poussés par SettingsRepository (non persistés ici : le réglage fait foi). */
+    val progressive: Boolean = false,
+    val beep: Boolean = false,
 ) {
+    /** Pompes exigées pour le prochain défi, selon les défis déjà réussis aujourd'hui. */
+    fun requiredFor(challengesToday: Int) = ChallengeProgression.required(requiredPushUps, challengesToday, progressive)
+
     companion object {
         const val DEFAULT_PUSHUPS = 10
         /** Un défi réussi remet le cumul à 0 (donc 15 min avant le prochain blocage) : pas de grâce par défaut. */
@@ -67,7 +73,10 @@ object BlockSettings {
     /** Réglages actifs (écran Réglages) : pompes par défi, durée d'urgence, mode de départ du défi. */
     fun applyActive(context: Context?, a: com.pushblock.app.settings.AppSettings) {
         val change: (BlockConfig) -> BlockConfig = {
-            it.copy(requiredPushUps = a.pushUps, emergencyMs = a.emergencyMin * 60_000L, lastMode = a.defaultMode)
+            it.copy(
+                requiredPushUps = a.pushUps, emergencyMs = a.emergencyMin * 60_000L, lastMode = a.defaultMode,
+                progressive = a.progressive, beep = a.beep,
+            )
         }
         if (context != null) update(context, change) else _config.update(change)
     }

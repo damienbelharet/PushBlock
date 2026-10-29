@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.pushup.ViewMode
 import com.pushblock.app.settings.AppSettings
+import com.pushblock.app.settings.MonitorableApps
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.settings.SettingsState
 import com.pushblock.app.usage.UsageTracker
@@ -101,7 +102,6 @@ fun SettingsScreen(onBack: () -> Unit) {
             change { it.copy(progressive = v) }
         }
         SwitchSetting("Bip à chaque pompe", req.beep, null) { v -> change { it.copy(beep = v) } }
-        Text("Difficulté progressive et bip : réglages enregistrés, sans effet pour l'instant (étape 7B).", style = MaterialTheme.typography.bodySmall)
 
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Retour") }
     }
@@ -146,14 +146,21 @@ private fun AppPickerScreen(state: SettingsState, onToggle: (String, Boolean) ->
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     var query by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { apps = withContext(Dispatchers.IO) { launchableApps(context) } }
+    // PushBlock, lanceur, Téléphone, SMS, Réglages et systemui : jamais proposés (non cochables).
+    var forbidden by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            forbidden = MonitorableApps.forbidden(context)
+            apps = launchableApps(context).filter { it.pkg !in forbidden }
+        }
+    }
 
     val checked = state.requested.packages
     val removing = state.packagesPendingRemoval()
     // Les applis surveillées mais non installées restent listées pour pouvoir être décochées.
     val all = (apps ?: emptyList()).let { list ->
         val known = list.map { it.pkg }.toSet()
-        list + (state.active.packages + checked).filter { it !in known }.map { AppEntry(it, it, installed = false) }
+        list + (state.active.packages + checked).filter { it !in known && it !in forbidden }.map { AppEntry(it, it, installed = false) }
     }.sortedWith(compareByDescending<AppEntry> { it.pkg in checked }.thenBy { it.label.lowercase() })
     val shown = all.filter { query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true) }
 
@@ -187,6 +194,5 @@ private fun launchableApps(context: Context): List<AppEntry> {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
         .map { AppEntry(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
-        .filter { it.pkg != context.packageName }
         .distinctBy { it.pkg }
 }

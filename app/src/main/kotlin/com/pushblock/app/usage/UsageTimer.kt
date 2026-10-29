@@ -23,6 +23,8 @@ data class UsageState(
     /** Déblocages d'urgence restants aujourd'hui. */
     val emergencyLeft: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
     val emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
+    /** Défis réussis aujourd'hui (difficulté progressive) ; les urgences n'en font pas partie. */
+    val challengesToday: Int = 0,
 )
 
 /** Décision du minuteur pour un événement de fenêtre (pour le journal de diagnostic). */
@@ -50,6 +52,7 @@ data class UsageSnapshot(
     /** -1 = inconnu (ancienne sauvegarde) : rechargé à la valeur par jour. */
     val emergencyLeft: Int = -1,
     val emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
+    val challengesToday: Int = 0,
 )
 
 /** Journal borné des derniers événements (le plus récent en premier). */
@@ -105,6 +108,7 @@ class UsageTimer(
     private var lastElapsedMs = Long.MIN_VALUE
     private var emergencyPerDay = DEFAULT_EMERGENCY_PER_DAY
     private var emergencyLeft = DEFAULT_EMERGENCY_PER_DAY
+    private var challengesToday = 0
 
     /** Instant jusqu'auquel le temps a déjà été compté ; null si on ne comptait pas. */
     private var countedUntil: Long? = null
@@ -145,6 +149,7 @@ class UsageTimer(
                 blockRequired = false
                 onRealMidnight()?.let { thresholdMs = it.thresholdMs; packages = it.packages; emergencyPerDay = it.emergencyPerDay }
                 emergencyLeft = emergencyPerDay
+                challengesToday = 0
                 countedUntil = countedUntil?.let { maxOf(it, startOfDay(today)) }
             } else {
                 // Horloge modifiée à la main : pas de remise à zéro, la prochaine se fera au prochain vrai minuit.
@@ -232,6 +237,12 @@ class UsageTimer(
         advance(now)
         usedMs = 0L
         blockRequired = false
+    }
+
+    /** Défi réussi : remise à zéro + un défi de plus aujourd'hui. Le compteur se remet à zéro au vrai minuit seulement. */
+    fun completeChallenge(now: Long) {
+        resetAfterChallenge(now)
+        challengesToday++
     }
 
     /**
@@ -323,6 +334,7 @@ class UsageTimer(
         lastElapsedMs = snapshot.lastElapsedMs
         emergencyPerDay = snapshot.emergencyPerDay
         emergencyLeft = if (snapshot.emergencyLeft < 0) emergencyPerDay else snapshot.emergencyLeft.coerceAtMost(emergencyPerDay)
+        challengesToday = snapshot.challengesToday.coerceAtLeast(0)
         // Déjà au-dessus du seuil avant le redémarrage : l'état est restitué sans ré-émettre l'événement.
         blockRequired = usedMs >= thresholdMs
         countedUntil = if (isCounting()) now else null
@@ -330,7 +342,7 @@ class UsageTimer(
     }
 
     fun snapshot(): UsageSnapshot = UsageSnapshot(
-        usedMs, dayEpoch, thresholdMs, packages, graceUntilMs, lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay,
+        usedMs, dayEpoch, thresholdMs, packages, graceUntilMs, lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay, challengesToday,
     )
 
     fun state(serviceConnected: Boolean = false) = UsageState(
@@ -346,6 +358,7 @@ class UsageTimer(
         serviceConnected = serviceConnected,
         emergencyLeft = emergencyLeft,
         emergencyPerDay = emergencyPerDay,
+        challengesToday = challengesToday,
     )
 
     companion object {

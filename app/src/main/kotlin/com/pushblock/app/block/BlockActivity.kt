@@ -41,8 +41,10 @@ class BlockActivity : ComponentActivity() {
                         BlockPage.BLOCK -> {
                             BackHandler { } // le bouton retour ne ferme pas l'écran de blocage
                             BlockScreen(
-                                config.requiredPushUps, usage.emergencyLeft,
-                                onStart = { vm.startChallenge(BlockSettings.config.value) },
+                                config.requiredFor(usage.challengesToday),
+                                ChallengeProgression.label(usage.challengesToday, config.progressive),
+                                usage.emergencyLeft,
+                                onStart = { vm.startChallenge(BlockSettings.config.value, UsageTracker.state.value.challengesToday) },
                                 onEmergency = ::onEmergency,
                             )
                         }

@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.settings.AppSettings
+import com.pushblock.app.settings.MonitorableApps
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.stats.StatsRepository
@@ -86,7 +87,7 @@ object UsageTracker {
                 emergencyMin = (block.emergencyMs / 60_000L).toInt(),
                 defaultMode = block.lastMode,
             )
-            SettingsRepository.install(legacy)
+            SettingsRepository.install(ctx, legacy, MonitorableApps.forbidden(ctx))
             if (snapshot != null) timer.restore(snapshot, now)
             // Les réglages actifs font foi sur ce que le minuteur avait sauvegardé.
             val active = SettingsRepository.state.value.active
@@ -130,7 +131,7 @@ object UsageTracker {
     /** Défi réussi : cumul à 0, blockRequired à faux, et grâce jusqu'à maintenant + [graceMs] (une seule mutation). */
     fun completeChallenge(graceMs: Long, pushUps: Int = 0) = mutate(save = true) {
         StatsRepository.addChallenge(pushUps)
-        timer.resetAfterChallenge(it)
+        timer.completeChallenge(it)
         timer.setGraceUntil(it + graceMs, it)
     }
 

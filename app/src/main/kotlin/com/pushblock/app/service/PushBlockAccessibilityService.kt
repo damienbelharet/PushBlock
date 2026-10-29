@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.pushblock.app.block.BlockActivity
 import com.pushblock.app.block.BlockController
 import com.pushblock.app.block.BlockSettings
+import com.pushblock.app.block.ChallengeProgression
 import com.pushblock.app.block.BlockUiState
 import com.pushblock.app.usage.UsageTracker
 import java.util.concurrent.ConcurrentHashMap
@@ -160,8 +161,15 @@ class PushBlockAccessibilityService : AccessibilityService() {
             val o = overlay ?: BlockOverlay(this@PushBlockAccessibilityService, { startChallengeFromOverlay() }, { emergencyFromOverlay() }).also { overlay = it }
             overlayShownAtMs = System.currentTimeMillis()
             overlayForeground = UsageTracker.state.value.foregroundPackage
-            o.show(BlockSettings.config.value.requiredPushUps)
+            showOverlay(o)
         }
+    }
+
+    /** Affiche la surcouche avec le nombre exact de pompes requis (difficulté progressive comprise). */
+    private fun showOverlay(o: BlockOverlay) {
+        val config = BlockSettings.config.value
+        val done = UsageTracker.state.value.challengesToday
+        o.show(config.requiredFor(done), ChallengeProgression.label(done, config.progressive))
     }
 
     /** Bouton de la surcouche : ouvre le défi (la surcouche est une fenêtre visible de l'appli). */
@@ -172,7 +180,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
             Log.i(TAG, "Surcouche : défi ouvert depuis le bouton")
         } catch (e: Exception) {
             Log.e(TAG, "Surcouche : impossible d'ouvrir le défi", e)
-            overlay?.show(BlockSettings.config.value.requiredPushUps)
+            overlay?.let { showOverlay(it) }
         }
     }
 

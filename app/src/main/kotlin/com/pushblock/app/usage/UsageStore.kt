@@ -25,6 +25,7 @@ object UsageStore {
     private val LAST_ELAPSED_MS = longPreferencesKey("last_elapsed_ms")
     private val EMERGENCY_LEFT = intPreferencesKey("emergency_left")
     private val EMERGENCY_PER_DAY = intPreferencesKey("emergency_per_day")
+    private val CHALLENGES_TODAY = intPreferencesKey("challenges_today")
     private val DISABLE_COUNT = intPreferencesKey("disable_count")
     private val PROTECTION_DOWN = booleanPreferencesKey("protection_down")
 
@@ -42,6 +43,7 @@ object UsageStore {
             lastElapsedMs = p[LAST_ELAPSED_MS] ?: Long.MIN_VALUE,
             emergencyLeft = p[EMERGENCY_LEFT] ?: -1,
             emergencyPerDay = p[EMERGENCY_PER_DAY] ?: UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
+            challengesToday = p[CHALLENGES_TODAY] ?: 0,
         )
     }
 
@@ -56,6 +58,7 @@ object UsageStore {
             it[LAST_ELAPSED_MS] = s.lastElapsedMs
             it[EMERGENCY_LEFT] = s.emergencyLeft
             it[EMERGENCY_PER_DAY] = s.emergencyPerDay
+            it[CHALLENGES_TODAY] = s.challengesToday
         }
     }
 
