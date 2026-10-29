@@ -1,0 +1,127 @@
+package com.pushblock.app.usage
+
+import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Singleton qui relie le service d'accessibilité, l'UI et la persistance au [UsageTimer] pur.
+ * Les accès au minuteur sont sérialisés par [lock] ; l'écriture disque se fait sur un thread unique.
+ */
+object UsageTracker {
+    private const val SAVE_EVERY_MS = 10_000L
+
+    private val lock = Any()
+    private const val TAG = "PushBlockA11y"
+
+    private val timer = UsageTimer(
+        isIgnoredPackage = { it in imePackages },
+        isForegroundCandidate = { foregroundCandidate(it) },
+        activeWindowPackage = { activeWindowProvider() },
+    )
+    private val eventLog = EventLog()
+    private val _events = MutableStateFlow<List<EventLogEntry>>(emptyList())
+    /** 30 derniers événements de fenêtre (le plus récent en premier), pour le panneau de debug. */
+    val events: StateFlow<List<EventLogEntry>> = _events.asStateFlow()
+    private val _state = MutableStateFlow(UsageState())
+    val state: StateFlow<UsageState> = _state
+
+    /** Packages des claviers installés : leurs événements ne changent pas l'appli au premier plan. */
+    @Volatile var imePackages: Set<String> = emptySet()
+
+    /** Règle de premier plan (appli lançable ou lanceur), fournie par le service ; tout accepté tant qu'elle n'est pas posée. */
+    @Volatile var foregroundCandidate: (String) -> Boolean = { true }
+
+    /** Package de la fenêtre d'application active (getWindows), fourni par le service. */
+    @Volatile var activeWindowProvider: () -> String? = { null }
+
+    private var appContext: Context? = null
+    private var loaded = false
+    private var serviceConnected = false
+    private var lastSaveMs = 0L
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /** Recharge le cumul sauvegardé (idempotent). À appeler au démarrage du service et de l'écran d'accueil. */
+    suspend fun ensureLoaded(context: Context) {
+        val ctx = context.applicationContext
+        if (synchronized(lock) { appContext = ctx; loaded }) return
+        val snapshot = UsageStore.load(ctx)
+        synchronized(lock) {
+            if (loaded) return
+            val now = System.currentTimeMillis()
+            if (snapshot != null) timer.restore(snapshot, now)
+            loaded = true
+            lastSaveMs = now
+            publish()
+        }
+    }
+
+    fun setServiceConnected(connected: Boolean) = mutate(save = !connected) {
+        serviceConnected = connected
+        if (!connected) timer.onServiceStopped(it)
+    }
+
+    fun onForegroundChanged(packageName: String?, className: String? = null) = mutate {
+        record(it, packageName, className, timer.onForegroundChanged(packageName, it))
+    }
+
+    fun onScreenChanged(on: Boolean) = mutate { timer.onScreenChanged(on, it) }
+
+    fun onKeyguardChanged(locked: Boolean) = mutate { timer.onKeyguardChanged(locked, it) }
+
+    /** Relit l'état réel de l'écran et du keyguard (jamais figé : appelé à chaque événement, SCREEN_ON, USER_PRESENT et tick). */
+    fun onSystemState(interactive: Boolean, locked: Boolean) = mutate { timer.onSystemState(interactive, locked, it) }
+
+    /** Tick d'une seconde envoyé par le service tant que [UsageState.counting] est vrai. */
+    fun tick() = mutate {
+        timer.onTick(it)?.let { v -> record(it, timer.state().foregroundPackage, null, v) }
+    }
+
+    private fun record(now: Long, pkg: String?, className: String?, verdict: EventVerdict) {
+        Log.d(TAG, "${if (verdict.accepted) "ACCEPTÉ" else "IGNORÉ"} pkg=$pkg class=$className : ${verdict.reason}")
+        eventLog.add(EventLogEntry(now, pkg, className, verdict.accepted, verdict.reason))
+        _events.value = eventLog.snapshot()
+    }
+
+    fun resetAfterChallenge() = mutate(save = true) { timer.resetAfterChallenge(it) }
+
+    fun setThreshold(ms: Long) = mutate(save = true) { timer.setThreshold(ms, it) }
+
+    fun setPackages(packages: Set<String>) = mutate(save = true) { timer.setPackages(packages, it) }
+
+    fun setGraceUntil(untilMs: Long) = mutate(save = true) { timer.setGraceUntil(untilMs, it) }
+
+    fun simulateMidnight() = mutate(save = true) { timer.simulateMidnight(it) }
+
+    private fun publish() {
+        _state.value = timer.state(serviceConnected)
+    }
+
+    /** Applique [op], publie l'état et sauvegarde : sur demande, à chaque arrêt du comptage, et toutes les 10 s pendant le comptage. */
+    private fun mutate(save: Boolean = false, op: (now: Long) -> Unit) {
+        synchronized(lock) {
+            val now = System.currentTimeMillis()
+            val wasCounting = _state.value.counting
+            op(now)
+            publish()
+            val s = _state.value
+            val stopped = wasCounting && !s.counting
+            val periodic = s.counting && now - lastSaveMs >= SAVE_EVERY_MS
+            if (loaded && (save || stopped || periodic)) {
+                lastSaveMs = now
+                val ctx = appContext ?: return
+                val snapshot = timer.snapshot()
+                ioScope.launch { UsageStore.save(ctx, snapshot) }
+            }
+        }
+    }
+}

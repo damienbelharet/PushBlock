@@ -1,0 +1,241 @@
+package com.pushblock.app.usage
+
+import com.pushblock.app.util.Constants
+import java.time.Instant
+import java.time.ZoneId
+
+/** Photo de l'état du minuteur (immuable, exposée par UsageTracker). */
+data class UsageState(
+    val foregroundPackage: String? = null,
+    val usedMs: Long = 0L,
+    val thresholdMs: Long = UsageTimer.DEFAULT_THRESHOLD_MS,
+    val blockRequired: Boolean = false,
+    val graceUntilMs: Long = 0L,
+    val screenOn: Boolean = true,
+    /** true quand le keyguard (écran de verrouillage) est affiché : le comptage est suspendu. */
+    val keyguardLocked: Boolean = false,
+    /** true quand un package surveillé est au premier plan et l'écran allumé (le service tique alors chaque seconde). */
+    val counting: Boolean = false,
+    val packages: Set<String> = setOf(Constants.DEFAULT_MONITORED_PACKAGE),
+    val serviceConnected: Boolean = false,
+)
+
+/** Décision du minuteur pour un événement de fenêtre (pour le journal de diagnostic). */
+data class EventVerdict(val accepted: Boolean, val reason: String)
+
+/** Ligne du journal de diagnostic des événements d'accessibilité. */
+data class EventLogEntry(
+    val timeMs: Long,
+    val packageName: String?,
+    val className: String?,
+    val accepted: Boolean,
+    val reason: String,
+)
+
+/** Ce qui est sauvegardé sur disque. */
+data class UsageSnapshot(
+    val usedMs: Long,
+    val dayEpoch: Long,
+    val thresholdMs: Long,
+    val packages: Set<String>,
+    val graceUntilMs: Long,
+)
+
+/** Journal borné des derniers événements (le plus récent en premier). */
+class EventLog(private val capacity: Int = 30) {
+    private val entries = ArrayDeque<EventLogEntry>()
+
+    fun add(entry: EventLogEntry) {
+        entries.addFirst(entry)
+        while (entries.size > capacity) entries.removeLast()
+    }
+
+    fun snapshot(): List<EventLogEntry> = entries.toList()
+}
+
+/**
+ * Logique pure du minuteur d'usage (sans Android) : l'horloge (ms epoch) est passée à chaque appel
+ * pour pouvoir tout tester. Non thread-safe : UsageTracker sérialise les accès.
+ *
+ * @param isIgnoredPackage vrai pour les packages qui ne changent pas l'appli au premier plan (clavier actif…) ;
+ *   com.android.systemui est toujours ignoré.
+ * @param isForegroundCandidate vrai pour les packages qui peuvent devenir l'appli au premier plan (appli lançable ou
+ *   lanceur) ; tous les autres (overlays, services système, gms, as…) sont ignorés.
+ * @param activeWindowPackage package de la fenêtre d'application réellement active (getWindows), null si inconnu.
+ * @param onBlockRequired appelé UNE fois au passage du cumul au-dessus du seuil.
+ */
+class UsageTimer(
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    private val isIgnoredPackage: (String) -> Boolean = { false },
+    private val isForegroundCandidate: (String) -> Boolean = { true },
+    private val activeWindowPackage: () -> String? = { null },
+    private val onBlockRequired: () -> Unit = {},
+) {
+    private var foreground: String? = null
+    private var screenOn = true
+    private var keyguardLocked = false
+    private var usedMs = 0L
+    private var dayEpoch: Long = Long.MIN_VALUE
+    private var thresholdMs = DEFAULT_THRESHOLD_MS
+    private var packages: Set<String> = setOf(Constants.DEFAULT_MONITORED_PACKAGE)
+    private var graceUntilMs = 0L
+    private var blockRequired = false
+
+    /** Instant jusqu'auquel le temps a déjà été compté ; null si on ne comptait pas. */
+    private var countedUntil: Long? = null
+
+    private fun isCounting() = screenOn && !keyguardLocked && foreground in packages
+
+    private fun dayOf(now: Long) = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
+
+    private fun startOfDay(epochDay: Long) =
+        java.time.LocalDate.ofEpochDay(epochDay).atStartOfDay(zone).toInstant().toEpochMilli()
+
+    /** Intègre le temps écoulé depuis le dernier point (si on comptait) et gère le changement de jour. */
+    private fun advance(now: Long) {
+        val today = dayOf(now)
+        if (dayEpoch == Long.MIN_VALUE) dayEpoch = today
+        if (today != dayEpoch) {
+            // Minuit passé : on repart de zéro ; seul le temps après minuit compte pour le nouveau jour.
+            dayEpoch = today
+            usedMs = 0L
+            blockRequired = false
+            countedUntil = countedUntil?.let { maxOf(it, startOfDay(today)) }
+        }
+        val from = countedUntil
+        if (from != null && now > from) {
+            // Pendant la grâce, le minuteur est suspendu.
+            val effectiveFrom = maxOf(from, graceUntilMs)
+            if (now > effectiveFrom) usedMs += now - effectiveFrom
+        }
+        countedUntil = if (isCounting()) now else null
+        if (!blockRequired && usedMs >= thresholdMs) {
+            blockRequired = true
+            onBlockRequired()
+        }
+    }
+
+    fun onForegroundChanged(packageName: String?, now: Long): EventVerdict {
+        advance(now)
+        if (packageName == null) return EventVerdict(false, "package nul")
+        if (packageName == SYSTEMUI_PACKAGE) return EventVerdict(false, "systemui ignoré")
+        if (isIgnoredPackage(packageName)) return EventVerdict(false, "clavier ignoré")
+        if (!isForegroundCandidate(packageName)) return EventVerdict(false, "non lançable (overlay/service)")
+        // Événement vers une autre appli pendant le comptage : on vérifie la fenêtre réellement active.
+        if (packageName !in packages && isCounting()) {
+            val active = activeWindowPackage()
+            if (active != null && active in packages) return EventVerdict(false, "vérif active : $active toujours actif")
+        }
+        foreground = packageName
+        countedUntil = if (isCounting()) now else null
+        return EventVerdict(true, "premier plan")
+    }
+
+    /** Le service s'arrête : l'appli au premier plan n'est plus connue, on arrête de compter (pas de rattrapage à la reconnexion). */
+    fun onServiceStopped(now: Long) {
+        advance(now)
+        foreground = null
+        countedUntil = null
+    }
+
+    fun onScreenChanged(on: Boolean, now: Long) {
+        advance(now)
+        screenOn = on
+        countedUntil = if (isCounting()) now else null
+    }
+
+    /** Écran verrouillé (keyguard affiché) : le comptage est suspendu, il reprend au déverrouillage. */
+    fun onKeyguardChanged(locked: Boolean, now: Long) {
+        advance(now)
+        keyguardLocked = locked
+        countedUntil = if (isCounting()) now else null
+    }
+
+    /** Relecture de l'état système (écran interactif, keyguard) : à appeler à chaque événement, pas seulement aux transitions. */
+    fun onSystemState(interactive: Boolean, locked: Boolean, now: Long) {
+        advance(now)
+        screenOn = interactive
+        keyguardLocked = locked
+        countedUntil = if (isCounting()) now else null
+    }
+
+    /**
+     * Appelé chaque seconde par le service tant que [state] indique counting. Vérifie la fenêtre d'application
+     * réellement active : elle prime sur le dernier événement reçu. Renvoie un verdict si le premier plan a changé.
+     */
+    fun onTick(now: Long): EventVerdict? {
+        advance(now)
+        val active = activeWindowPackage() ?: return null
+        if (active == foreground || active == SYSTEMUI_PACKAGE || isIgnoredPackage(active) || !isForegroundCandidate(active)) return null
+        foreground = active
+        countedUntil = if (isCounting()) now else null
+        return EventVerdict(true, "vérif active : premier plan corrigé")
+    }
+
+    /** Remise à zéro après un défi réussi (ré-arme aussi blockRequired). */
+    fun resetAfterChallenge(now: Long) {
+        advance(now)
+        usedMs = 0L
+        blockRequired = false
+    }
+
+    fun setThreshold(ms: Long, now: Long) {
+        advance(now)
+        thresholdMs = ms
+        if (!blockRequired && usedMs >= thresholdMs) {
+            blockRequired = true
+            onBlockRequired()
+        }
+    }
+
+    fun setPackages(newPackages: Set<String>, now: Long) {
+        advance(now)
+        packages = newPackages
+        countedUntil = if (isCounting()) now else null
+    }
+
+    fun setGraceUntil(until: Long, now: Long) {
+        advance(now)
+        graceUntilMs = until
+    }
+
+    /** Debug : fait croire que le jour enregistré est la veille, le prochain avancement passe donc minuit. */
+    fun simulateMidnight(now: Long) {
+        advance(now)
+        dayEpoch -= 1
+        advance(now)
+    }
+
+    /** Recharge l'état sauvegardé. Un jour différent d'aujourd'hui remet le cumul à zéro. */
+    fun restore(snapshot: UsageSnapshot, now: Long) {
+        dayEpoch = snapshot.dayEpoch
+        usedMs = snapshot.usedMs
+        thresholdMs = snapshot.thresholdMs
+        packages = snapshot.packages
+        graceUntilMs = snapshot.graceUntilMs
+        // Déjà au-dessus du seuil avant le redémarrage : l'état est restitué sans ré-émettre l'événement.
+        blockRequired = usedMs >= thresholdMs
+        countedUntil = if (isCounting()) now else null
+        advance(now) // si le jour a changé pendant l'arrêt, remet cumul et blockRequired à zéro
+    }
+
+    fun snapshot(): UsageSnapshot = UsageSnapshot(usedMs, dayEpoch, thresholdMs, packages, graceUntilMs)
+
+    fun state(serviceConnected: Boolean = false) = UsageState(
+        foregroundPackage = foreground,
+        usedMs = usedMs,
+        thresholdMs = thresholdMs,
+        blockRequired = blockRequired,
+        graceUntilMs = graceUntilMs,
+        screenOn = screenOn,
+        keyguardLocked = keyguardLocked,
+        counting = isCounting(),
+        packages = packages,
+        serviceConnected = serviceConnected,
+    )
+
+    companion object {
+        const val DEFAULT_THRESHOLD_MS = 15 * 60 * 1000L
+        const val SYSTEMUI_PACKAGE = "com.android.systemui"
+    }
+}

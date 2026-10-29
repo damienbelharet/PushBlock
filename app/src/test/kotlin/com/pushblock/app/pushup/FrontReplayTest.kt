@@ -55,9 +55,21 @@ class FrontReplayTest {
 
     @Test fun face_normale_counts_10_with_calibration() = assertEquals(10, replayFace("face_normale").count)
 
-    @Test fun face_rapide_counts_10_with_calibration() = assertEquals(10, replayFace("face_rapide").count)
+    @Test fun face_rapide_counts_10_with_calibration() = assertEquals(10, replayFace("face_rapide_").count)
 
     @Test fun face_tete_baissee_counts_10_with_calibration() = assertEquals(10, replayFace("face_tete-baissee").count)
+
+    @Test fun face_miseenplace_counts_10_with_calibration() = assertEquals(10, replayFace("face_miseenplace").count)
+
+    @Test fun face_rapide2_counts_10_with_calibration() = assertEquals(10, replayFace("face_rapide2").count)
+
+    @Test fun face_balancement_counts_6_with_calibration() = assertEquals(6, replayFace("face_balancement").count)
+
+    @Test fun face_intrusion_counts_8_and_pauses() {
+        val r = replayFace("face_intrusion")
+        assertEquals(8, r.count)
+        assertTrue(FrontStage.PAUSE_MULTI_PERSON in r.stages)
+    }
 
     @Test fun face_personne_derriere_pauses_and_counts_nothing() {
         val r = replayFace("face_personne-derriere")

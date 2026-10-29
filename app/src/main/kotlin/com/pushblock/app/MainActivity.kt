@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.SessionHistoryScreen
+import com.pushblock.app.ui.screen.UsageDebugPanel
 import com.pushblock.app.ui.theme.PushBlockTheme
 
 class MainActivity : ComponentActivity() {
@@ -52,12 +55,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HomePlaceholder(onOpenDetectorTest: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("PushBlock", style = MaterialTheme.typography.headlineMedium)
         Text("Étape 3 : test du détecteur de pompes", Modifier.padding(vertical = 12.dp))
         Button(onClick = onOpenDetectorTest) { Text("Tester le détecteur") }
+        UsageDebugPanel(Modifier.padding(top = 24.dp))
     }
 }
