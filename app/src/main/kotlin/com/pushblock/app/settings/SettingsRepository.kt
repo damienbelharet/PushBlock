@@ -107,6 +107,7 @@ object SettingsRepository {
         p[stringPreferencesKey(k + "mode")] = a.defaultMode.name
         p[booleanPreferencesKey(k + "progressive")] = a.progressive
         p[booleanPreferencesKey(k + "beep")] = a.beep
+        p[intPreferencesKey(k + "screen_limit_min")] = a.screenLimitMin
     }
 
     private fun read(p: Preferences, k: String): AppSettings {
@@ -120,6 +121,7 @@ object SettingsRepository {
             defaultMode = p[stringPreferencesKey(k + "mode")]?.let { runCatching { ViewMode.valueOf(it) }.getOrNull() } ?: d.defaultMode,
             progressive = p[booleanPreferencesKey(k + "progressive")] ?: d.progressive,
             beep = p[booleanPreferencesKey(k + "beep")] ?: d.beep,
+            screenLimitMin = p[intPreferencesKey(k + "screen_limit_min")] ?: d.screenLimitMin,
         ).clamped()
     }
 

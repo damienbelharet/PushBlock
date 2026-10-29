@@ -40,6 +40,11 @@ object StatsRepository {
         dirty.set(true)
     }
 
+    fun addScreenTime(day: Long, pkg: String, ms: Long) {
+        _data.update { it.addScreenTime(day, pkg, ms) }
+        dirty.set(true)
+    }
+
     fun addChallenge(pushUps: Int) {
         _data.update { it.addChallenge(todayEpoch(), pushUps) }
         dirty.set(true)

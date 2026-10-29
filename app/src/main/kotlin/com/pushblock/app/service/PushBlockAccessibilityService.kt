@@ -56,6 +56,8 @@ class PushBlockAccessibilityService : AccessibilityService() {
         refreshImePackages()
         refreshHomePackages()
         UsageTracker.foregroundCandidate = ::isForegroundCandidate
+        // Temps d'écran total : ni le lanceur ni PushBlock (exclu par UsageTracker) ne comptent.
+        UsageTracker.screenTimeExcluded = { it in homePackages }
         UsageTracker.activeWindowProvider = ::activeAppWindowPackage
         registerScreenReceiver()
         // Si le démarrage est refusé, MainActivity.onResume réessaie quand l'appli passe au premier plan.

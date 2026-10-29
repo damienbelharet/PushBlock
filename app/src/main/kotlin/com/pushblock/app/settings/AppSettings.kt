@@ -1,5 +1,6 @@
 package com.pushblock.app.settings
 
+import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.pushup.ViewMode
 import com.pushblock.app.util.Constants
 
@@ -17,6 +18,8 @@ data class AppSettings(
     val progressive: Boolean = false,
     /** Bip à chaque pompe comptée pendant le défi. */
     val beep: Boolean = false,
+    /** Limite d'écran indicative (minutes, tous usages) : sert UNIQUEMENT à colorer l'onglet Progrès, ne bloque jamais. */
+    val screenLimitMin: Int = DEFAULT_SCREEN_LIMIT_MIN,
 ) {
     val packages: Set<String> get() = apps.keys
 
@@ -27,6 +30,7 @@ data class AppSettings(
         dailyGoal = dailyGoal.coerceIn(DAILY_GOAL_RANGE),
         emergencyPerDay = emergencyPerDay.coerceIn(EMERGENCY_PER_DAY_RANGE),
         emergencyMin = emergencyMin.coerceIn(EMERGENCY_MIN_RANGE),
+        screenLimitMin = screenLimitMin.coerceIn(SCREEN_LIMIT_RANGE),
     )
 
     fun timerSettings() = TimerSettings(apps.mapValues { it.value * 60_000L }, emergencyPerDay)
@@ -37,6 +41,10 @@ data class AppSettings(
         const val DEFAULT_DAILY_GOAL = 50
         const val DEFAULT_EMERGENCY_PER_DAY = 2
         const val DEFAULT_EMERGENCY_MIN = 5
+        const val DEFAULT_SCREEN_LIMIT_MIN = 180
+        /** Limite d'écran indicative : 30 min à 8 h, par pas de 30 min. */
+        val SCREEN_LIMIT_RANGE = 30..480
+        const val SCREEN_LIMIT_STEP = 30
         val THRESHOLD_RANGE = 5..120
         /** Pas des boutons − / + du seuil d'une appli (5 à 120 min par 5). */
         const val THRESHOLD_STEP = 5
@@ -104,6 +112,8 @@ data class SettingsState(
             // Sans effet de durcissement : immédiats.
             defaultMode = d.defaultMode,
             beep = d.beep,
+            // Ne bloque jamais (couleur seulement) : appliquée tout de suite dans les deux sens.
+            screenLimitMin = d.screenLimitMin,
         )
         return SettingsState(newActive, d)
     }
@@ -176,6 +186,7 @@ data class SettingsState(
             if (d.progressive != r.progressive) add(SettingChange("Difficulté progressive", onOff(r.progressive), onOff(d.progressive), d.progressive || !a.progressive))
             if (d.defaultMode != r.defaultMode) add(SettingChange("Mode caméra par défaut", r.defaultMode.name, d.defaultMode.name, true))
             if (d.beep != r.beep) add(SettingChange("Bip à chaque pompe", onOff(r.beep), onOff(d.beep), true))
+            if (d.screenLimitMin != r.screenLimitMin) add(SettingChange("Limite d'écran indicative", HomeLogic.durationLabel(r.screenLimitMin * 60_000L), HomeLogic.durationLabel(d.screenLimitMin * 60_000L), true))
         }
     }
 

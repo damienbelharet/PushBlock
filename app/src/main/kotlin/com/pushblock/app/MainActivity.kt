@@ -29,7 +29,6 @@ import com.pushblock.app.ui.screen.Tab
 import com.pushblock.app.ui.screen.PermissionsScreen
 import com.pushblock.app.ui.screen.SessionHistoryScreen
 import com.pushblock.app.ui.screen.SettingsViewModel
-import com.pushblock.app.ui.screen.StatsScreen
 import com.pushblock.app.ui.theme.PushBlockTheme
 import com.pushblock.app.usage.UsageTracker
 import kotlinx.coroutines.launch
@@ -37,11 +36,11 @@ import kotlinx.coroutines.launch
 /** Écrans de l'appli ; [parent] = destination du bouton retour. */
 enum class Screen(val parent: Screen?) {
     /** Coque à 4 onglets (Accueil, Progrès, Parcours, Réglages). */
-    HOME(null), PERMISSIONS(HOME), DEV_TOOLS(HOME), STATS(DEV_TOOLS), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST),
+    HOME(null), PERMISSIONS(HOME), DEV_TOOLS(HOME), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST),
 }
 
 /** Écrans réservés à la version debug. */
-private val DEV_SCREENS = setOf(Screen.DEV_TOOLS, Screen.STATS, Screen.DETECTOR_TEST, Screen.HISTORY)
+private val DEV_SCREENS = setOf(Screen.DEV_TOOLS, Screen.DETECTOR_TEST, Screen.HISTORY)
 
 class MainActivity : ComponentActivity() {
     private val settingsVm: SettingsViewModel by viewModels()
@@ -96,10 +95,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onBack = if (onboardingDone == true) ({ screen = Screen.HOME }) else null,
                             )
-                            Screen.STATS -> StatsScreen(onBack = { screen = Screen.DEV_TOOLS })
                             Screen.DEV_TOOLS -> DeveloperToolsScreen(
                                 onOpenDetectorTest = { screen = Screen.DETECTOR_TEST },
-                                onOpenStats = { screen = Screen.STATS },
                                 onBack = { screen = Screen.HOME },
                             )
                             Screen.DETECTOR_TEST -> DetectorTestScreen(

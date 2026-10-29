@@ -44,6 +44,16 @@ object UsageTracker {
         // Vrai minuit (anti-horloge déjà appliqué par le minuteur) : les assouplissements en attente deviennent actifs.
         onRealMidnight = { SettingsRepository.applyMidnight(appContext) },
     )
+    /** Temps d'écran total, séparé du minuteur : il suit le premier plan que le minuteur a retenu (voir [mutate]). */
+    private val screenTime = ScreenTimeTracker(
+        isExcluded = { it == appContext?.packageName || screenTimeExcluded(it) },
+        elapsedNow = { SystemClock.elapsedRealtime() },
+        onLog = { Log.w(TAG, it) },
+        onUsage = { day, pkg, ms ->
+            StatsRepository.addScreenTime(day, pkg, ms)
+            screenTimeUnsaved = true
+        },
+    )
     private val eventLog = EventLog()
     private val _events = MutableStateFlow<List<EventLogEntry>>(emptyList())
     /** 30 derniers événements de fenêtre (le plus récent en premier), pour le panneau de debug. */
@@ -57,6 +67,9 @@ object UsageTracker {
     /** Règle de premier plan (appli lançable ou lanceur), fournie par le service ; tout accepté tant qu'elle n'est pas posée. */
     @Volatile var foregroundCandidate: (String) -> Boolean = { true }
 
+    /** Packages jamais comptés dans le temps d'écran en plus de PushBlock (lanceur), fournis par le service. */
+    @Volatile var screenTimeExcluded: (String) -> Boolean = { false }
+
     /** Package de la fenêtre d'application active (getWindows), fourni par le service. */
     @Volatile var activeWindowProvider: () -> String? = { null }
 
@@ -64,6 +77,7 @@ object UsageTracker {
     private var loaded = false
     private var serviceConnected = false
     private var lastSaveMs = 0L
+    private var screenTimeUnsaved = false
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -193,13 +207,19 @@ object UsageTracker {
         synchronized(lock) {
             val now = System.currentTimeMillis()
             val wasCounting = _state.value.counting
+            val wasTiming = screenTime.counting
             op(now)
             publish()
             val s = _state.value
+            screenTime.sync(s.foregroundPackage, s.screenOn, s.keyguardLocked, now)
             val stopped = wasCounting && !s.counting
             val periodic = s.counting && now - lastSaveMs >= SAVE_EVERY_MS
-            if (loaded && (save || stopped || periodic)) {
+            // Temps d'écran : sauvegardé à l'arrêt du comptage, ou au plus toutes les 10 s à l'occasion d'un événement (pas de tick dédié).
+            val screenStopped = wasTiming && !screenTime.counting
+            val screenPeriodic = screenTimeUnsaved && now - lastSaveMs >= SAVE_EVERY_MS
+            if (loaded && (save || stopped || periodic || screenStopped || screenPeriodic)) {
                 lastSaveMs = now
+                screenTimeUnsaved = false
                 val ctx = appContext ?: return
                 val snapshot = timer.snapshot()
                 ioScope.launch {

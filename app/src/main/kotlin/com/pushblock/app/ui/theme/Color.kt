@@ -46,6 +46,13 @@ object PbColors {
     val SegmentActive = Color(0xFF004A77)
     val OnSegmentActive = Color(0xFFC2E7FF)
 
+    val ProgressSegmentActive = Color(0xFF4A4458)
+    val OnProgressSegmentActive = Color(0xFFE8DEF8)
+    /** Progrès : ligne pointillée de la limite, rond clair du jour courant (texte sombre), bulle d'appui long. */
+    val ChartLimitLine = Color(0xB3C4C7C5)
+    val TodayRing = Color(0xFFE3E3E3)
+    val OnTodayRing = Color(0xFF1E1F20)
+
     // Parcours.
     val JourneyAccent = Color(0xFF80D5D0)
     val JourneyContainer = Color(0xFF00504E)

@@ -17,6 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.pushblock.app.home.HomeLogic
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -84,6 +88,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     var picking by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
 
     // Le brouillon : une copie locale. Rien n'est appliqué avant « Confirmer ».
     val draft = edited ?: state.requested
@@ -104,6 +109,14 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         return
     }
 
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text("Réglages en brouillon") },
+            text = { Text("Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.") },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Compris") } },
+        )
+    }
     if (leaving) {
         AlertDialog(
             onDismissRequest = { leaving = false },
@@ -143,16 +156,22 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         )
     }
 
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = PbDims.ScreenMargin).padding(top = 10.dp, bottom = 24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = PbDims.ScreenMargin).padding(top = 10.dp, bottom = if (dirty) 88.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(PbDims.BlockSpacing),
     ) {
-        Text(
-            "Réglages", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-        )
-        Text("Brouillon · durcir = tout de suite, assouplir = demain", style = PbText.Badge, fontWeight = FontWeight.Normal, color = PbColors.TextSecondary)
+        Box(Modifier.fillMaxWidth().height(40.dp)) {
+            Text(
+                "Réglages", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+            )
+            Box(
+                Modifier.size(40.dp).align(Alignment.CenterEnd).clip(CircleShape).clickable(role = Role.Button) { showInfo = true },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Outlined.Info, "Comment fonctionnent les réglages", Modifier.size(22.dp), tint = PbColors.TextSecondary) }
+        }
         if (usage.anyBlocked) {
             Text("Blocage en cours : les réglages sont consultables, mais rien ne peut lever le blocage.", color = StatusRed, style = PbText.Badge)
         }
@@ -178,6 +197,17 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 )
             }
             PbPillButton("Choisir les applis (${draft.apps.size})", onClick = { picking = true }, filled = false, modifier = Modifier.fillMaxWidth())
+            // Limite indicative : colore l'onglet Progrès, ne bloque jamais ; hors règle durcir/assouplir, donc jamais « demain ».
+            Column {
+                StepperRow(
+                    "Limite d'écran indicative", HomeLogic.durationLabel(draft.screenLimitMin * 60_000L), null,
+                    canMinus = draft.screenLimitMin > AppSettings.SCREEN_LIMIT_RANGE.first,
+                    canPlus = draft.screenLimitMin < AppSettings.SCREEN_LIMIT_RANGE.last,
+                    onMinus = { change { it.copy(screenLimitMin = (it.screenLimitMin - AppSettings.SCREEN_LIMIT_STEP).coerceIn(AppSettings.SCREEN_LIMIT_RANGE)) } },
+                    onPlus = { change { it.copy(screenLimitMin = (it.screenLimitMin + AppSettings.SCREEN_LIMIT_STEP).coerceIn(AppSettings.SCREEN_LIMIT_RANGE)) } },
+                )
+                Text("Sert seulement à colorer le temps d'écran total, ne bloque jamais.", style = PbText.Badge, fontWeight = FontWeight.Normal, color = PbColors.TextSecondary, modifier = Modifier.padding(top = 2.dp))
+            }
         }
 
         SettingsSection("Défi") {
@@ -211,6 +241,20 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 
         PbPillButton("Valider", onClick = { confirming = true }, enabled = dirty, modifier = Modifier.fillMaxWidth())
         PbPillButton("Annuler les modifications", onClick = { vm.reset() }, filled = false, enabled = dirty, modifier = Modifier.fillMaxWidth())
+    }
+    if (dirty) UnsavedBanner(onValidate = { confirming = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = PbDims.ScreenMargin, vertical = 12.dp))
+    }
+}
+
+/** Bandeau discret « Modifications non validées », épinglé en bas tant que le brouillon diffère des réglages actifs. */
+@Composable
+private fun UnsavedBanner(onValidate: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(PbDims.PillRadius)).background(PbColors.SurfaceHigh).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Modifications non validées", style = PbText.Label, color = PbColors.TextSecondary, modifier = Modifier.weight(1f))
+        PbPillButton("Valider", onClick = onValidate, modifier = Modifier.height(40.dp))
     }
 }
 

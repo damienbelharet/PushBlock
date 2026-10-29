@@ -69,4 +69,25 @@ class StatsDataTest {
         assertEquals(DayStats(120_000L, 2, 20, 1), old.today(today))
         assertTrue(old.today(today).perApp.isEmpty())
     }
+
+    @Test fun screen_time_is_stored_per_app_separately_from_monitored_usage() {
+        val s = StatsData().addUsage(today, ig, 60_000).addScreenTime(today, tt, 120_000).addScreenTime(today, tt, 30_000).addScreenTime(today, ig, 10_000)
+        val d = s.today(today)
+        assertEquals(60_000L, d.usageMs) // le blocage ne voit que les applis surveillées
+        assertEquals(mapOf(tt to 150_000L, ig to 10_000L), d.screenPerApp)
+        assertEquals(160_000L, d.screenMs)
+        assertEquals(320_000L, (d + d).screenMs)
+    }
+
+    @Test fun screen_time_roundtrips_and_old_lines_still_load() {
+        val s = StatsData().addScreenTime(today, tt, 5_000).addUsage(today - 1, ig, 1_000).addScreenTime(today - 1, ig, 2_000).addUsage(today - 1, tt, 3_000)
+        assertEquals(s, StatsData.decode(s.encode()))
+        // Jour avec temps d'écran mais sans détail surveillé : le champ vide est conservé.
+        assertEquals(5_000L, StatsData.decode(s.encode()).today(today).screenMs)
+        assertEquals(emptyMap<String, Long>(), StatsData.decode(s.encode()).today(today).perApp)
+        // Anciennes lignes à 5 ou 6 champs : lues, temps d'écran à 0.
+        val old = StatsData.decode("$today;120000;2;20;1\n${today - 1};60000;0;0;0;$ig=60000")
+        assertEquals(DayStats(120_000L, 2, 20, 1), old.today(today))
+        assertEquals(0L, old.today(today - 1).screenMs)
+    }
 }

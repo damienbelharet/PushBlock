@@ -70,6 +70,7 @@ import com.pushblock.app.ui.components.PbBadge
 import com.pushblock.app.ui.components.PbCard
 import com.pushblock.app.ui.components.PbPillButton
 import com.pushblock.app.ui.components.PbProgressBar
+import com.pushblock.app.ui.components.usageBarColor
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 import com.pushblock.app.ui.theme.PbText
@@ -79,12 +80,7 @@ import com.pushblock.app.usage.UsageTracker
 const val DEV_TAPS = 7
 
 /** Couleur d'usage d'une barre de temps. */
-fun usageColor(level: UsageLevel): Color = when (level) {
-    UsageLevel.GREEN -> PbColors.UsageGreen
-    UsageLevel.YELLOW -> PbColors.UsageYellow
-    UsageLevel.ORANGE -> PbColors.UsageOrange
-    UsageLevel.RED -> PbColors.UsageRed
-}
+fun usageColor(level: UsageLevel): Color = usageBarColor(level)
 
 @Composable
 fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
@@ -128,7 +124,7 @@ fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
     val week = WeeklyGoals.weekTotals(stats, weekStart, todayEpoch)
     val modules = ModulesData(
         pushUpsToday = today.pushUps, dailyGoal = config.dailyGoal,
-        screenTodayMs = today.usageMs, closestApp = HomeLogic.closestApp(apps), jokersLeft = usage.emergencyLeft,
+        screenTodayMs = today.screenMs, closestApp = HomeLogic.closestApp(apps), jokersLeft = usage.emergencyLeft,
         streak = streak,
         level = JourneyLevels.progress(stats.totals(todayEpoch, StatsData.KEEP_DAYS).pushUps),
         challengesToday = usage.challengesToday,

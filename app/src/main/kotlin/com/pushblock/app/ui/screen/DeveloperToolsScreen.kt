@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 
 /** Outils développeur (7 appuis sur le titre de l'accueil) : test du détecteur et panneau de debug. */
 @Composable
-fun DeveloperToolsScreen(onOpenDetectorTest: () -> Unit, onOpenStats: () -> Unit, onBack: () -> Unit) {
+fun DeveloperToolsScreen(onOpenDetectorTest: () -> Unit, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -29,8 +29,6 @@ fun DeveloperToolsScreen(onOpenDetectorTest: () -> Unit, onOpenStats: () -> Unit
             style = MaterialTheme.typography.bodySmall,
         )
         Button(onClick = onOpenDetectorTest) { Text("Tester le détecteur") }
-        // Provisoire : l'ancien écran Stats revient dans l'onglet Progrès (UI-2).
-        OutlinedButton(onClick = onOpenStats) { Text("Stats (ancien écran)") }
         UsageDebugPanel(Modifier.padding(top = 16.dp))
         OutlinedButton(onClick = onBack) { Text("Retour") }
     }

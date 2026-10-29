@@ -173,4 +173,23 @@ class SettingsStateTest {
         assertFalse(lite in next.active.apps)
         assertTrue(tiktok in next.active.apps)
     }
+
+    @Test fun indicative_screen_limit_applies_immediately_both_ways_and_never_waits() {
+        assertEquals(180, AppSettings().screenLimitMin)
+        val up = base.request(base.requested.copy(screenLimitMin = 300))
+        assertEquals(300, up.active.screenLimitMin)
+        val down = up.request(up.requested.copy(screenLimitMin = 60)) // assouplir : pas d'attente pour un réglage sans effet sur le blocage
+        assertEquals(60, down.active.screenLimitMin)
+        assertEquals(60, down.requested.screenLimitMin)
+        assertTrue(down.pending().isEmpty())
+        val change = base.changes(base.requested.copy(screenLimitMin = 60)).single()
+        assertTrue(change.immediate)
+        assertEquals("Limite d'écran indicative : 3 h → 1 h", change.text())
+    }
+
+    @Test fun indicative_screen_limit_is_clamped_to_30_min_to_8_h() {
+        assertEquals(30, AppSettings(screenLimitMin = 0).clamped().screenLimitMin)
+        assertEquals(480, AppSettings(screenLimitMin = 900).clamped().screenLimitMin)
+        assertEquals(450, (AppSettings(screenLimitMin = 450).clamped().screenLimitMin))
+    }
 }
