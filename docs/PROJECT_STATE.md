@@ -39,7 +39,7 @@ Mode RELATIVE, amplitude 50 deg, alpha 0,5, durée min de rep 350 ms, tolérance
 - Les signaux de coude et poignets n'utilisent pas la tête. Non testé : tête tournée ou baissée.
 
 ## Tâche en cours
-Corriger le mode FACE (voir le prompt de la conversation) : détecteur de visages throttlé, signal par défaut = coude 2D, détection par amplitude relative, plage haut/bas adaptée au rythme, test de non-régression avec le CSV app/src/test/resources/pushblock_20261029_132130_FACE_reel10.csv (attendre exactement 10 reps).
+Corriger le mode FACE : détecteur de visages throttlé, signal par défaut = coude 2D, détection par amplitude relative, plage haut/bas adaptée au rythme, test de non-régression avec le CSV app/src/test/resources/pushblock_20261029_132130_FACE_reel10.csv (attendre exactement 10 reps).
 
 ## Notes outils
 - Pixel branché en USB (adb). CSV de session : bouton Enregistrer dans l'écran de test, partage via l'icône, ou adb exec-out run-as com.pushblock.app cat files/sessions/NOM.csv
