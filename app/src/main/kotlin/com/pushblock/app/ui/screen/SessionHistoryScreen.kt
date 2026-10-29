@@ -49,7 +49,9 @@ import java.util.Locale
 fun SessionHistoryScreen(onBack: () -> Unit, vm: SessionHistoryViewModel = viewModel()) {
     val context = LocalContext.current
     val dir = remember { File(context.filesDir, "sessions") }
-    val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val allSessions by vm.sessions.collectAsStateWithLifecycle()
+    val active = ActiveRecording.file?.absolutePath
+    val sessions = if (active == null) allSessions else allSessions.filter { it.file.absolutePath != active }
     val loading by vm.loading.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     var toRename by remember { mutableStateOf<SessionSummary?>(null) }

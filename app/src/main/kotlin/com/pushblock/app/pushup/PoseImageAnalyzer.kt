@@ -11,17 +11,17 @@ import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
-import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
  * CameraX -> ML Kit -> [PushUpDetector].
  *
- * [executor] doit être le même exécuteur mono-thread que celui passé à ImageAnalysis.setAnalyzer :
- * ainsi analyse, détecteur et publication des snapshots restent sur un seul thread.
+ * Les listeners des Task ML Kit utilisent [LISTENER_EXECUTOR], mono-thread daemon JAMAIS arrêté (hors du
+ * thread principal, et jamais l'exécuteur d'analyse CameraX qui est arrêté à la sortie de l'écran :
+ * sinon RejectedExecutionException). Après [close], les résultats tardifs sont ignorés.
  */
 class PoseImageAnalyzer(
     private val detector: PushUpDetector,
-    private val executor: Executor,
     private val onSnapshot: (DetectorSnapshot) -> Unit,
 ) : ImageAnalysis.Analyzer {
 
@@ -42,6 +42,7 @@ class PoseImageAnalyzer(
 
     /** Détection de visages une frame sur [FACE_DETECTION_INTERVAL] seulement (coûteuse) ; dernier compte conservé entre-temps. */
     private var framesSinceFaces = FACE_DETECTION_INTERVAL
+    @Volatile
     private var lastPersonCount = 1
 
     private val faceDetector by lazy {
@@ -76,8 +77,9 @@ class PoseImageAnalyzer(
             } else null
             if (!detectFaces) { framesSinceFaces = FACE_DETECTION_INTERVAL; lastPersonCount = 1 }
             Tasks.whenAllComplete(listOfNotNull(poseTask, faceTask))
-                .addOnCompleteListener(executor) {
+                .addOnCompleteListener(LISTENER_EXECUTOR) {
                     try {
+                        if (closed) return@addOnCompleteListener
                         val pose: Pose? = if (poseTask.isSuccessful) poseTask.result else null
                         val frame = pose?.let { MlKitPoseAdapter.toFrame(it, timestampMs, w, useMirror) }
                         if (faceTask != null && faceTask.isSuccessful) {
@@ -98,11 +100,17 @@ class PoseImageAnalyzer(
     companion object {
         /** ~1 s à 29 FPS. */
         const val FACE_DETECTION_INTERVAL = 10
+
+        /** Jamais arrêté (un seul thread daemon pour toute l'appli). */
+        private val LISTENER_EXECUTOR = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "pose-listener").apply { isDaemon = true }
+        }
     }
 
     fun close() {
+        if (closed) return
         closed = true
-        poseDetector.close()
-        faceDetector.close()
+        runCatching { poseDetector.close() }
+        runCatching { faceDetector.close() }
     }
 }

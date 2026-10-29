@@ -20,11 +20,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 private class UseCaseHolder {
+    var provider: ProcessCameraProvider? = null
     var preview: Preview? = null
     var analysis: ImageAnalysis? = null
 }
@@ -43,6 +45,7 @@ fun CameraPreview(
     useFront: Boolean,
     analyzer: ImageAnalysis.Analyzer,
     analysisExecutor: Executor,
+    onReleased: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -56,6 +59,8 @@ fun CameraPreview(
 
     LaunchedEffect(useFront, analyzer) {
         val provider = context.awaitCameraProvider()
+        ensureActive() // écran déjà quitté : ne rien lier (l'exécuteur peut être arrêté)
+        holder.provider = provider
         val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val rotation = previewView.display?.rotation ?: Surface.ROTATION_0
         val resolution = ResolutionSelector.Builder()
@@ -81,8 +86,8 @@ fun CameraPreview(
             provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
             awaitCancellation()
         } finally {
-            analysis.clearAnalyzer()
-            provider.unbind(preview, analysis)
+            runCatching { analysis.clearAnalyzer() }
+            runCatching { provider.unbind(preview, analysis) }
             holder.preview = null
             holder.analysis = null
         }
@@ -103,5 +108,19 @@ fun CameraPreview(
         }
         dm.registerDisplayListener(listener, null)
         onDispose { dm.unregisterDisplayListener(listener) }
+    }
+    // Sortie de l'écran : ordre sûr = clearAnalyzer, unbind, puis callback (drapeau fermé, détecteurs, exécuteur).
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { holder.analysis?.clearAnalyzer() }
+            runCatching {
+                val p = holder.preview
+                val a = holder.analysis
+                if (p != null && a != null) holder.provider?.unbind(p, a)
+            }
+            holder.preview = null
+            holder.analysis = null
+            onReleased()
+        }
     }
 }

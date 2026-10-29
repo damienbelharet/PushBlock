@@ -12,6 +12,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
+/** Fichier de la session en cours d'enregistrement (null si aucune) ; masqué dans l'Historique. */
+object ActiveRecording {
+    @Volatile
+    var file: File? = null
+}
+
 /** Survit aux rotations d'écran : le compteur et les réglages ne sont pas perdus. */
 class DetectorTestViewModel : ViewModel() {
     val detector = PushUpDetector(PushUpConfig(), FrontConfig())
@@ -56,6 +62,7 @@ class DetectorTestViewModel : ViewModel() {
         val file = SessionRecorder.newSessionFile(sessionsDir, tag)
         recorder = SessionRecorder(file.bufferedWriter())
         _lastRecording.value = file
+        ActiveRecording.file = file
         _isRecording.value = true
     }
 
@@ -63,6 +70,7 @@ class DetectorTestViewModel : ViewModel() {
     fun stopRecording() {
         recorder?.close()
         recorder = null
+        ActiveRecording.file = null
         _isRecording.value = false
         _lastRecording.value?.let { _pendingNote.value = it }
     }
@@ -77,6 +85,7 @@ class DetectorTestViewModel : ViewModel() {
     override fun onCleared() {
         recorder?.close()
         recorder = null
+        ActiveRecording.file = null
     }
 
     fun updateConfig(config: PushUpConfig) {

@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.FiberManualRecord
@@ -123,18 +124,14 @@ fun DetectorTestScreen(onBack: () -> Unit, onHistory: () -> Unit, vm: DetectorTe
 
     FullScreenEffect(portraitOnly = faceMode)
 
+    // Objets recréés à chaque entrée dans l'écran (sortie de composition = remember perdu) ;
+    // jamais réutilisés après fermeture. Fermés dans CameraPreview.onReleased (après unbind).
     val executor = remember { Executors.newSingleThreadExecutor() }
-    val analyzer = remember { PoseImageAnalyzer(vm.detector, executor) { vm.onSnapshot(it) } }
+    val analyzer = remember { PoseImageAnalyzer(vm.detector) { vm.onSnapshot(it) } }
     SideEffect {
         analyzer.mirror = useFront
         analyzer.detectFaces = faceMode
         analyzer.otherPersonFaceRatio = frontConfig.otherPersonFaceRatio
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            analyzer.close()
-            executor.shutdown()
-        }
     }
 
     pendingNote?.let { file ->
@@ -142,7 +139,14 @@ fun DetectorTestScreen(onBack: () -> Unit, onHistory: () -> Unit, vm: DetectorTe
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        CameraPreview(useFront, analyzer, executor, Modifier.fillMaxSize())
+        CameraPreview(
+            useFront, analyzer, executor,
+            onReleased = {
+                analyzer.close() // drapeau fermé puis détecteurs
+                runCatching { executor.shutdown() }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
         SkeletonOverlay(snapshot, config.minInFrameLikelihood, Modifier.fillMaxSize())
 
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
@@ -253,21 +257,20 @@ private fun TopBar(
             FilterChip(selected = viewMode == ViewMode.FRONT, onClick = { onViewMode(ViewMode.FRONT) },
                 label = { Text("FACE") })
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = onHistory, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                Text("Historique", fontSize = 13.sp)
-            }
-            Spacer(Modifier.padding(horizontal = 3.dp))
             Button(
                 onClick = onRecord,
                 colors = ButtonDefaults.buttonColors(containerColor = if (recording) Color(0xFFD32F2F) else MaterialTheme.colorScheme.primary),
             ) {
                 Icon(if (recording) Icons.Default.Stop else Icons.Default.FiberManualRecord, null)
                 Spacer(Modifier.padding(horizontal = 2.dp))
-                Text(if (recording) "Arrêter" else "Enregistrer", fontSize = 13.sp)
+                Text(if (recording) "Arrêter" else "Enregistrer", fontSize = 13.sp, maxLines = 1, softWrap = false)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             Text(if (front) "Caméra avant" else "Caméra arrière", color = Color.White, fontSize = 12.sp)
+            IconButton(onClick = onHistory) {
+                Icon(Icons.AutoMirrored.Filled.List, "Historique", tint = Color.White)
+            }
             if (canShare) {
                 IconButton(onClick = onShare) { Icon(Icons.Default.Share, "Partager l'enregistrement", tint = Color.White) }
             }
