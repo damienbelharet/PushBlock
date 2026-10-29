@@ -58,6 +58,48 @@ object HomeLogic {
         return n
     }
 
+    /** Un jour est « sous les limites » : aucun défi ni joker, aucune appli actuellement surveillée à sa limite. */
+    fun dayUnderLimits(stats: StatsData, day: Long, thresholdsMs: Map<String, Long>): Boolean = underLimits(stats, day, thresholdsMs)
+
+    /** Plus longue série de jours sous les limites (même règle que [streak], aujourd'hui compris ; aujourd'hui échoue si une appli est bloquée). */
+    fun bestStreak(stats: StatsData, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean): Int {
+        val first = stats.days.keys.minOrNull() ?: return if (blockedNow) 0 else 1
+        var best = 0
+        var run = 0
+        for (day in first..today) {
+            val ok = !(day == today && blockedNow) && underLimits(stats, day, thresholdsMs)
+            run = if (ok) run + 1 else 0
+            best = maxOf(best, run)
+        }
+        return best
+    }
+
+    /** Appli de la tuile « la plus proche de sa limite » : plus grande part consommée ; à égalité, celle qui n'est pas sous joker. */
+    fun closestApp(apps: List<AppRow>): AppRow? =
+        apps.withIndex().sortedWith(compareByDescending<IndexedValue<AppRow>> { it.value.fraction }
+            .thenBy { it.value.jokerActive }.thenBy { it.index }).firstOrNull()?.value
+
+    /** Texte de la tuile d'appli : nom, valeur (« 6 min », « Bloquée », « Joker m:ss ») et jauge (part claire, 0..1). */
+    data class AppTile(val label: String, val value: String, val gauge: Float)
+
+    fun appTile(app: AppRow): AppTile = when {
+        app.jokerActive -> AppTile(app.label, "Joker ${clock(app.jokerLeftMs)}", app.jokerFraction)
+        app.blocked -> AppTile(app.label, "Bloquée", 0f)
+        else -> AppTile(app.label, "${minutesCeil(app.remainingMs)} min", 1f - app.fraction)
+    }
+
+    /** « 1 h 12 », « 1 h » ou « 45 min » (arrondi à la minute inférieure). */
+    fun durationLabel(ms: Long): String {
+        val m = ms.coerceAtLeast(0L) / 60_000L
+        return when {
+            m < 60 -> "$m min"
+            m % 60 == 0L -> "${m / 60} h"
+            else -> "${m / 60} h ${"%02d".format(m % 60)}"
+        }
+    }
+
+    fun jokersLabel(n: Int): String = if (n > 1) "$n restants" else "$n restant"
+
     private fun underLimits(stats: StatsData, day: Long, thresholdsMs: Map<String, Long>): Boolean {
         val d = stats.days[day] ?: return true
         if (d.challenges > 0 || d.emergencies > 0) return false

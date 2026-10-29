@@ -31,6 +31,7 @@ object UsageStore {
     private val EMERGENCY_LEFT = intPreferencesKey("emergency_left")
     private val EMERGENCY_PER_DAY = intPreferencesKey("emergency_per_day")
     private val CHALLENGES_TODAY = intPreferencesKey("challenges_today")
+    private val WEEK_START = longPreferencesKey("week_start")
     private val DISABLE_COUNT = intPreferencesKey("disable_count")
     private val PROTECTION_DOWN = booleanPreferencesKey("protection_down")
 
@@ -60,6 +61,7 @@ object UsageStore {
             graceUntil = decode(p[APPS_GRACE].orEmpty()),
             lastWallMs = lastWall, lastElapsedMs = lastElapsed,
             emergencyLeft = emergencyLeft, emergencyPerDay = perDay, challengesToday = challenges,
+            weekStart = p[WEEK_START] ?: Long.MIN_VALUE,
         )
     }
 
@@ -82,6 +84,7 @@ object UsageStore {
             it[EMERGENCY_LEFT] = s.emergencyLeft
             it[EMERGENCY_PER_DAY] = s.emergencyPerDay
             it[CHALLENGES_TODAY] = s.challengesToday
+            it[WEEK_START] = s.weekStart
         }
     }
 

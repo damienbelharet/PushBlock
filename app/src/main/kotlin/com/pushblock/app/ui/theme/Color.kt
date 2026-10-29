@@ -43,8 +43,8 @@ object PbColors {
 
     // Progrès : sélecteur segmenté.
     val SegmentTrack = Color(0xFF2B2930)
-    val SegmentActive = Color(0xFF4A4458)
-    val OnSegmentActive = Color(0xFFE8DEF8)
+    val SegmentActive = Color(0xFF004A77)
+    val OnSegmentActive = Color(0xFFC2E7FF)
 
     // Parcours.
     val JourneyAccent = Color(0xFF80D5D0)
@@ -56,4 +56,26 @@ object PbColors {
     val JourneyLockedEdge = Color(0xFF1A2120)
     val OnJourneyLocked = Color(0xFFA3A9A8)
     val JourneyPath = Color(0xFF3A4544)
+
+    // Accueil : anneau des pompes, indicateur de pages, objectifs.
+    val RingTrack = Color(0xFF2C2D2F)
+    val RingProgress = Color(0xFF4FD6C9)
+    val PagerDotInactive = Color(0xFF5B5E61)
+    val GoalSeal = Color(0xFF34A853)
+    val OnGoalSeal = Color(0xFF0D1F12)
+    val OnAccentBlue = Color(0xFF062E6F)
+}
+
+/** Palette d'une tuile de module (Accueil) : fond, partie claire de la jauge, pastille, icône, libellé, valeur. */
+data class TilePalette(
+    val background: Color, val gaugeLight: Color, val capsule: Color, val icon: Color, val label: Color, val value: Color,
+)
+
+/** Palettes des tuiles, inspirées de Google Health (violet, sarcelle, gris, ambre, bleu). */
+object PbTiles {
+    val Purple = TilePalette(Color(0xFF8B5AC8), Color(0xFF8B5AC8), Color(0xFFE5CCFF), Color(0xFF3E1C6E), Color(0xFFF0E2FF), Color(0xFFF6ECFF))
+    val Teal = TilePalette(Color(0xFF0A4C57), Color(0xFF0E7C8B), Color(0xFF062E35), Color(0xFF7FE3F2), Color(0xFFA3EEF8), Color(0xFFE3FBFF))
+    val Gray = TilePalette(Color(0xFF36373A), Color(0xFF36373A), Color(0xFF232426), Color(0xFFC4C7C5), Color(0xFFC4C7C5), Color(0xFFE3E3E3))
+    val Amber = TilePalette(Color(0xFF5C4300), Color(0xFF8A6700), Color(0xFF3A2B00), Color(0xFFFFD966), Color(0xFFFFE9A8), Color(0xFFFFF3CF))
+    val Blue = TilePalette(Color(0xFF0B3AA0), Color(0xFF3367D6), Color(0xFF072A75), Color(0xFFAEC6FF), Color(0xFFDCE6FF), Color(0xFFEFF3FF))
 }

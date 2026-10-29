@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.pushblock.app.ui.components.PbCard
+import com.pushblock.app.ui.components.holdRepeatClickable
 import com.pushblock.app.ui.components.PbPillButton
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
@@ -172,8 +173,8 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     AppLabels.of(pkg), "${draft.apps.getValue(pkg)} min", pend,
                     canMinus = draft.apps.getValue(pkg) > AppSettings.THRESHOLD_RANGE.first,
                     canPlus = draft.apps.getValue(pkg) < AppSettings.THRESHOLD_RANGE.last,
-                    onMinus = { change { it.copy(apps = it.apps + (pkg to (it.apps.getValue(pkg) - 1).coerceIn(AppSettings.THRESHOLD_RANGE))) } },
-                    onPlus = { change { it.copy(apps = it.apps + (pkg to (it.apps.getValue(pkg) + 1).coerceIn(AppSettings.THRESHOLD_RANGE))) } },
+                    onMinus = { change { it.copy(apps = it.apps + (pkg to AppSettings.stepThreshold(it.apps.getValue(pkg), -1))) } },
+                    onPlus = { change { it.copy(apps = it.apps + (pkg to AppSettings.stepThreshold(it.apps.getValue(pkg), 1))) } },
                 )
             }
             PbPillButton("Choisir les applis (${draft.apps.size})", onClick = { picking = true }, filled = false, modifier = Modifier.fillMaxWidth())
@@ -210,7 +211,6 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 
         PbPillButton("Valider", onClick = { confirming = true }, enabled = dirty, modifier = Modifier.fillMaxWidth())
         PbPillButton("Annuler les modifications", onClick = { vm.reset() }, filled = false, enabled = dirty, modifier = Modifier.fillMaxWidth())
-        PbPillButton("Retour", onClick = ::requestBack, filled = false, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -223,14 +223,14 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
     }
 }
 
-/** Bouton rond tonal 40 dp (« − » / « + »). */
+/** Bouton rond tonal 40 dp (« − » / « + ») : un appui = un pas ; maintenu, répétition qui accélère après ~0,5 s. */
 @Composable
 private fun RoundStepButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(40.dp).alpha(if (enabled) 1f else 0.38f).clip(CircleShape).background(PbColors.SurfaceHigh)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .holdRepeatClickable(enabled, description, onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, Modifier.size(20.dp), tint = PbColors.TextPrimary) }
+    ) { Icon(icon, null, Modifier.size(20.dp), tint = PbColors.TextPrimary) }
 }
 
 /** Ligne : libellé à gauche, valeur à droite, boutons « − » / « + » ; [pending] = assouplissement déjà prévu pour demain. */
@@ -288,7 +288,7 @@ private fun ModeSelector(mode: ViewMode, onChange: (ViewMode) -> Unit) {
                 selected = mode == m, onClick = { onChange(m) },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
                 colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = PbColors.SegmentActive, activeContentColor = PbColors.OnSegmentActive, activeBorderColor = PbColors.Outline,
+                    activeContainerColor = PbColors.SegmentActive, activeContentColor = PbColors.OnSegmentActive, activeBorderColor = PbColors.SegmentActive,
                     inactiveContainerColor = Color.Transparent, inactiveContentColor = PbColors.TextSecondary, inactiveBorderColor = PbColors.Outline,
                 ),
             ) { Text(label) }

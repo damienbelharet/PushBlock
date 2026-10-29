@@ -38,6 +38,18 @@ data class AppSettings(
         const val DEFAULT_EMERGENCY_PER_DAY = 2
         const val DEFAULT_EMERGENCY_MIN = 5
         val THRESHOLD_RANGE = 5..120
+        /** Pas des boutons − / + du seuil d'une appli (5 à 120 min par 5). */
+        const val THRESHOLD_STEP = 5
+
+        /**
+         * Seuil après un appui sur « + » ([direction] = 1) ou « − » (-1) : le multiple de 5 suivant (ou précédent) dans le
+         * sens demandé, même si la valeur actuelle n'en est pas un (ancien réglage à 7 min -> 10 en +, 5 en −), borné à 5..120.
+         */
+        fun stepThreshold(current: Int, direction: Int): Int {
+            val next = if (direction > 0) (current / THRESHOLD_STEP + 1) * THRESHOLD_STEP
+            else ((current + THRESHOLD_STEP - 1) / THRESHOLD_STEP - 1) * THRESHOLD_STEP
+            return next.coerceIn(THRESHOLD_RANGE)
+        }
         val PUSHUPS_RANGE = 5..50
         val DAILY_GOAL_RANGE = 10..300
         const val DAILY_GOAL_STEP = 10

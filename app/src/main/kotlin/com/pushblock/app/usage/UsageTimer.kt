@@ -1,5 +1,6 @@
 package com.pushblock.app.usage
 
+import com.pushblock.app.home.WeeklyGoals
 import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.util.Constants
 import java.time.Instant
@@ -33,6 +34,8 @@ data class UsageState(
     val emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
     /** Défis réussis aujourd'hui, toutes applis confondues (difficulté progressive) ; les urgences n'en font pas partie. */
     val challengesToday: Int = 0,
+    /** Lundi (epoch day) de la semaine des objectifs ; MIN_VALUE = inconnu (l'Accueil prend alors le lundi d'aujourd'hui). */
+    val weekStart: Long = Long.MIN_VALUE,
 ) {
     val packages: Set<String> get() = usage.keys
 
@@ -80,6 +83,8 @@ data class UsageSnapshot(
     val emergencyLeft: Int = -1,
     val emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
     val challengesToday: Int = 0,
+    /** Lundi (epoch day) de la semaine des objectifs ; MIN_VALUE = inconnu (calculé au premier avancement). */
+    val weekStart: Long = Long.MIN_VALUE,
 ) {
     companion object {
         /**
@@ -156,6 +161,7 @@ class UsageTimer(
     private var emergencyPerDay = DEFAULT_EMERGENCY_PER_DAY
     private var emergencyLeft = DEFAULT_EMERGENCY_PER_DAY
     private var challengesToday = 0
+    private var weekStart = Long.MIN_VALUE
 
     /** Instant jusqu'auquel le temps a déjà été compté, et pour quelle appli ; null si on ne comptait pas. */
     private var countedUntil: Long? = null
@@ -215,6 +221,7 @@ class UsageTimer(
         val elapsed = elapsedNow?.invoke() ?: now
         val today = dayOf(now)
         if (dayEpoch == Long.MIN_VALUE) dayEpoch = today
+        if (weekStart == Long.MIN_VALUE) weekStart = WeeklyGoals.mondayOf(dayEpoch)
         if (today != dayEpoch) {
             if (isRealDayChange(now, elapsed)) {
                 // Le temps compté avant minuit appartient encore à la veille (statistiques).
@@ -231,6 +238,8 @@ class UsageTimer(
                 onRealMidnight()?.let { applyThresholds(it.thresholds); emergencyPerDay = it.emergencyPerDay }
                 emergencyLeft = emergencyPerDay
                 challengesToday = 0
+                // La semaine des objectifs ne change qu'au vrai minuit, comme les cumuls (jamais sur horloge modifiée).
+                weekStart = WeeklyGoals.nextWeekStart(weekStart, today)
                 countedUntil = countedUntil?.let { maxOf(it, startOfDay(today)) }
             } else {
                 // Horloge modifiée à la main : pas de remise à zéro, la prochaine se fera au prochain vrai minuit.
@@ -411,6 +420,7 @@ class UsageTimer(
         emergencyPerDay = snapshot.emergencyPerDay
         emergencyLeft = if (snapshot.emergencyLeft < 0) emergencyPerDay else snapshot.emergencyLeft.coerceAtMost(emergencyPerDay)
         challengesToday = snapshot.challengesToday.coerceAtLeast(0)
+        weekStart = if (snapshot.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(snapshot.dayEpoch) else snapshot.weekStart
         // Déjà au-dessus du seuil avant le redémarrage : l'état est restitué sans ré-émettre l'événement.
         blocked.clear()
         for ((pkg, limit) in thresholds) if ((used[pkg] ?: 0L) >= limit) blocked.add(pkg)
@@ -419,7 +429,7 @@ class UsageTimer(
     }
 
     fun snapshot(): UsageSnapshot = UsageSnapshot(
-        used.toMap(), dayEpoch, thresholds, graceUntil.toMap(), lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay, challengesToday,
+        used.toMap(), dayEpoch, thresholds, graceUntil.toMap(), lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay, challengesToday, weekStart,
     )
 
     fun state(serviceConnected: Boolean = false) = UsageState(
@@ -435,6 +445,7 @@ class UsageTimer(
         emergencyLeft = emergencyLeft,
         emergencyPerDay = emergencyPerDay,
         challengesToday = challengesToday,
+        weekStart = weekStart,
     )
 
     companion object {

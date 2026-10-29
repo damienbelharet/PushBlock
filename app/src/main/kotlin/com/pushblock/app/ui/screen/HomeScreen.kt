@@ -7,8 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Style
@@ -45,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -59,9 +58,12 @@ import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.EmergencyDialog
 import com.pushblock.app.home.AppRow
 import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.UsageLevel
+import com.pushblock.app.home.WeeklyGoals
 import com.pushblock.app.permissions.PermissionChecker
 import com.pushblock.app.settings.AppLabels
+import com.pushblock.app.stats.StatsData
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.ui.components.BadgeKind
 import com.pushblock.app.ui.components.PbBadge
@@ -116,7 +118,24 @@ fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
         stats, StatsRepository.todayEpoch(), usage.usage.mapValues { it.value.thresholdMs }, blockedNow = usage.anyBlocked,
     )
     val summary = HomeLogic.summary(apps, streak)
-    val today = stats.today(StatsRepository.todayEpoch())
+    val todayEpoch = StatsRepository.todayEpoch()
+    val today = stats.today(todayEpoch)
+    val thresholds = usage.usage.mapValues { it.value.thresholdMs }
+    // Semaine des objectifs : le lundi mémorisé par le minuteur (n'avance qu'au vrai minuit) ; inconnu = lundi d'aujourd'hui.
+    val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(todayEpoch) else usage.weekStart
+    // Défis libres : n'existent pas encore (UI-3), donc 0.
+    val goals = WeeklyGoals.compute(stats, weekStart, todayEpoch, thresholds, usage.anyBlocked, freeChallengesThisWeek = 0)
+    val week = WeeklyGoals.weekTotals(stats, weekStart, todayEpoch)
+    val modules = ModulesData(
+        pushUpsToday = today.pushUps, dailyGoal = config.dailyGoal,
+        screenTodayMs = today.usageMs, closestApp = HomeLogic.closestApp(apps), jokersLeft = usage.emergencyLeft,
+        streak = streak,
+        level = JourneyLevels.progress(stats.totals(todayEpoch, StatsData.KEEP_DAYS).pushUps),
+        challengesToday = usage.challengesToday,
+        weekPushUps = week.pushUps,
+        weekAverageScreenMs = WeeklyGoals.averageUsageMs(stats, weekStart, todayEpoch),
+        bestStreak = HomeLogic.bestStreak(stats, todayEpoch, thresholds, usage.anyBlocked),
+    )
     // Le joker ne s'utilise que sur une appli bloquée (même flux que l'écran de blocage).
     val jokerTarget = usage.blockTarget(nowMs)
     var confirmingJoker by remember { mutableStateOf(false) }
@@ -144,7 +163,9 @@ fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
                 Text(summary.subtitle, style = PbText.Subtitle, color = PbColors.TextSecondary)
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HomeModules(modules)
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 PbPillButton("Défi libre", onClick = soon, modifier = Modifier.weight(1f), icon = Icons.Filled.Add)
                 val jokerReady = jokerTarget != null && usage.emergencyLeft > 0
                 PbPillButton(
@@ -154,24 +175,16 @@ fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
                     enabled = jokerReady,
                     icon = Icons.Filled.Style,
                 )
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).background(PbColors.SurfaceHigh)
+                        .clickable(role = Role.Button) { Toast.makeText(context, "Bientôt : personnalise tes modules", Toast.LENGTH_SHORT).show() },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Edit, "Personnaliser les modules", Modifier.size(20.dp), tint = PbColors.TextPrimary) }
             }
 
             if (apps.isNotEmpty()) TimeLeftCard(apps)
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PbCard(Modifier.weight(1f)) {
-                    Text("Pompes", style = PbText.Label, color = PbColors.TextSecondary)
-                    Row(Modifier.padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
-                        Text("${today.pushUps}", style = PbText.BigNumber, color = PbColors.TextPrimary)
-                        Text(
-                            " / ${config.dailyGoal}", style = PbText.Label, color = PbColors.TextSecondary,
-                            modifier = Modifier.padding(bottom = 6.dp), maxLines = 1, softWrap = false,
-                        )
-                    }
-                    if (HomeLogic.goalReached(today.pushUps, config.dailyGoal)) PbBadge("Objectif atteint", BadgeKind.SUCCESS)
-                }
-                DailyChallengesCard(usage.challengesToday, config.requiredFor(usage.challengesToday), Modifier.weight(1f))
-            }
+            GoalsSection(goals)
         }
     }
 }
@@ -244,29 +257,5 @@ private fun TimeLeftCard(apps: List<AppRow>) {
                 else if (!app.blocked) PbProgressBar(app.fraction, usageColor(app.level), Modifier.padding(top = 6.dp))
             }
         }
-    }
-}
-
-/** Carte « Défis du jour » : coche verte par défi réussi, chiffre gris pour le prochain, puis le nombre de pompes. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DailyChallengesCard(done: Int, nextRequired: Int, modifier: Modifier = Modifier) {
-    PbCard(modifier) {
-        Text("Défis du jour", style = PbText.Label, color = PbColors.TextSecondary)
-        FlowRow(
-            Modifier.padding(top = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Au-delà de 4 défis réussis on n'affiche que les derniers, pour rester sur une ligne.
-            repeat(minOf(done, 4)) {
-                Box(Modifier.size(32.dp).clip(CircleShape).background(PbColors.BadgeSuccess), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = PbColors.UsageGreen)
-                }
-            }
-            Box(Modifier.size(32.dp).clip(CircleShape).background(PbColors.SurfaceHigh), contentAlignment = Alignment.Center) {
-                Text("${done + 1}", style = PbText.Badge, color = PbColors.TextSecondary)
-            }
-        }
-        Text("Prochain : $nextRequired pompes", style = PbText.Badge, fontWeight = FontWeight.Normal, color = PbColors.TextSecondary)
     }
 }
