@@ -48,10 +48,8 @@ class BlockActivity : ComponentActivity() {
                         }
                         BlockPage.CHALLENGE -> {
                             BackHandler { vm.showBlock() }
-                            ChallengeScreen(vm, onModeChosen = { mode ->
-                                vm.setViewMode(mode)
-                                BlockSettings.update(applicationContext) { it.copy(lastMode = mode) }
-                            }, onSuccess = ::onChallengeSuccess)
+                            // Le mode choisi ne vaut que pour ce défi : le mode de départ est un réglage.
+                            ChallengeScreen(vm, onModeChosen = { mode -> vm.setViewMode(mode) }, onSuccess = ::onChallengeSuccess)
                         }
                     }
                 }
@@ -69,7 +67,7 @@ class BlockActivity : ComponentActivity() {
     private fun onChallengeSuccess() {
         val grace = BlockSettings.config.value.graceMs
         Log.i("PushBlockA11y", "Défi réussi : cumul à 0, grâce ${grace / 1000} s")
-        UsageTracker.completeChallenge(grace)
+        UsageTracker.completeChallenge(grace, vm.required)
         finish()
     }
 

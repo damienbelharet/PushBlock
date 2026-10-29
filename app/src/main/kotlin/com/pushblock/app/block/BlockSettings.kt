@@ -64,6 +64,14 @@ object BlockSettings {
         )
     }
 
+    /** Réglages actifs (écran Réglages) : pompes par défi, durée d'urgence, mode de départ du défi. */
+    fun applyActive(context: Context?, a: com.pushblock.app.settings.AppSettings) {
+        val change: (BlockConfig) -> BlockConfig = {
+            it.copy(requiredPushUps = a.pushUps, emergencyMs = a.emergencyMin * 60_000L, lastMode = a.defaultMode)
+        }
+        if (context != null) update(context, change) else _config.update(change)
+    }
+
     fun update(context: Context, transform: (BlockConfig) -> BlockConfig) {
         _config.update(transform)
         val ctx = context.applicationContext

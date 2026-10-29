@@ -1,5 +1,6 @@
 package com.pushblock.app.usage
 
+import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.util.Constants
 import java.time.Instant
 import java.time.ZoneId
@@ -76,6 +77,9 @@ class EventLog(private val capacity: Int = 30) {
  * @param elapsedNow elapsedRealtime (ms, ne saute pas quand on change l'heure, diminue au redémarrage) ; null = on suppose
  *   l'horloge murale cohérente (pas de détection).
  * @param onLog message de diagnostic (horloge modifiée…).
+ * @param onUsage (jour local en epoch day, durée comptée en ms) : alimente les statistiques.
+ * @param onRealMidnight appelé à chaque VRAI minuit (jamais sur horloge modifiée) ; renvoie les réglages en attente
+ *   à appliquer maintenant (avant le rechargement des urgences), ou null.
  */
 class UsageTimer(
     private val zone: ZoneId = ZoneId.systemDefault(),
@@ -85,6 +89,8 @@ class UsageTimer(
     private val onBlockRequired: () -> Unit = {},
     private val elapsedNow: (() -> Long)? = null,
     private val onLog: (String) -> Unit = {},
+    private val onUsage: (Long, Long) -> Unit = { _, _ -> },
+    private val onRealMidnight: () -> TimerSettings? = { null },
 ) {
     private var foreground: String? = null
     private var screenOn = true
@@ -128,10 +134,16 @@ class UsageTimer(
         if (dayEpoch == Long.MIN_VALUE) dayEpoch = today
         if (today != dayEpoch) {
             if (isRealDayChange(now, elapsed)) {
+                // Le temps compté avant minuit appartient encore à la veille (statistiques).
+                countedUntil?.let { from ->
+                    val d = startOfDay(today) - maxOf(from, graceUntilMs)
+                    if (d > 0) onUsage(dayEpoch, d)
+                }
                 // Minuit passé : on repart de zéro ; seul le temps après minuit compte pour le nouveau jour.
                 dayEpoch = today
                 usedMs = 0L
                 blockRequired = false
+                onRealMidnight()?.let { thresholdMs = it.thresholdMs; packages = it.packages; emergencyPerDay = it.emergencyPerDay }
                 emergencyLeft = emergencyPerDay
                 countedUntil = countedUntil?.let { maxOf(it, startOfDay(today)) }
             } else {
@@ -146,7 +158,10 @@ class UsageTimer(
         if (from != null && now > from) {
             // Pendant la grâce, le minuteur est suspendu.
             val effectiveFrom = maxOf(from, graceUntilMs)
-            if (now > effectiveFrom) usedMs += now - effectiveFrom
+            if (now > effectiveFrom) {
+                usedMs += now - effectiveFrom
+                onUsage(dayEpoch, now - effectiveFrom)
+            }
         }
         countedUntil = if (isCounting()) now else null
         if (!blockRequired && usedMs >= thresholdMs) {
@@ -256,6 +271,23 @@ class UsageTimer(
     fun setThreshold(ms: Long, now: Long) {
         advance(now)
         thresholdMs = ms
+        if (!blockRequired && usedMs >= thresholdMs) {
+            blockRequired = true
+            onBlockRequired()
+        }
+    }
+
+    /** Avance l'horloge interne (changement de jour compris) sans autre effet. */
+    fun refresh(now: Long) = advance(now)
+
+    /** Pose les réglages actifs (seuil, packages, urgences par jour) en une fois. */
+    fun applySettings(s: TimerSettings, now: Long) {
+        advance(now)
+        thresholdMs = s.thresholdMs
+        packages = s.packages
+        emergencyPerDay = s.emergencyPerDay.coerceAtLeast(0)
+        emergencyLeft = emergencyLeft.coerceAtMost(emergencyPerDay)
+        countedUntil = if (isCounting()) now else null
         if (!blockRequired && usedMs >= thresholdMs) {
             blockRequired = true
             onBlockRequired()

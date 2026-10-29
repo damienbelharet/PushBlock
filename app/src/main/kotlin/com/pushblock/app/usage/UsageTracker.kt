@@ -3,6 +3,11 @@ package com.pushblock.app.usage
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.pushblock.app.block.BlockSettings
+import com.pushblock.app.settings.AppSettings
+import com.pushblock.app.settings.SettingsRepository
+import com.pushblock.app.settings.TimerSettings
+import com.pushblock.app.stats.StatsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,6 +37,9 @@ object UsageTracker {
             eventLog.add(EventLogEntry(System.currentTimeMillis(), null, null, false, msg))
             _events.value = eventLog.snapshot()
         },
+        onUsage = { day, ms -> StatsRepository.addUsage(day, ms) },
+        // Vrai minuit (anti-horloge déjà appliqué par le minuteur) : les assouplissements en attente deviennent actifs.
+        onRealMidnight = { SettingsRepository.applyMidnight(appContext) },
     )
     private val eventLog = EventLog()
     private val _events = MutableStateFlow<List<EventLogEntry>>(emptyList())
@@ -62,10 +70,28 @@ object UsageTracker {
         val ctx = context.applicationContext
         if (synchronized(lock) { appContext = ctx; loaded }) return
         val snapshot = UsageStore.load(ctx)
+        BlockSettings.ensureLoaded(ctx)
+        StatsRepository.ensureLoaded(ctx)
+        SettingsRepository.readDisk(ctx)
         synchronized(lock) {
             if (loaded) return
             val now = System.currentTimeMillis()
+            // Premier lancement des réglages : reprise des valeurs déjà utilisées (minuteur et défi).
+            val block = BlockSettings.config.value
+            val legacy = AppSettings(
+                thresholdMin = ((snapshot?.thresholdMs ?: UsageTimer.DEFAULT_THRESHOLD_MS) / 60_000L).toInt(),
+                pushUps = block.requiredPushUps,
+                packages = snapshot?.packages ?: AppSettings().packages,
+                emergencyPerDay = snapshot?.emergencyPerDay ?: UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
+                emergencyMin = (block.emergencyMs / 60_000L).toInt(),
+                defaultMode = block.lastMode,
+            )
+            SettingsRepository.install(legacy)
             if (snapshot != null) timer.restore(snapshot, now)
+            // Les réglages actifs font foi sur ce que le minuteur avait sauvegardé.
+            val active = SettingsRepository.state.value.active
+            timer.applySettings(active.timerSettings(), now)
+            BlockSettings.applyActive(null, active)
             loaded = true
             lastSaveMs = now
             publish()
@@ -102,7 +128,8 @@ object UsageTracker {
     fun resetAfterChallenge() = mutate(save = true) { timer.resetAfterChallenge(it) }
 
     /** Défi réussi : cumul à 0, blockRequired à faux, et grâce jusqu'à maintenant + [graceMs] (une seule mutation). */
-    fun completeChallenge(graceMs: Long) = mutate(save = true) {
+    fun completeChallenge(graceMs: Long, pushUps: Int = 0) = mutate(save = true) {
+        StatsRepository.addChallenge(pushUps)
         timer.resetAfterChallenge(it)
         timer.setGraceUntil(it + graceMs, it)
     }
@@ -110,7 +137,10 @@ object UsageTracker {
     /** Déblocage d'urgence (grâce de [graceMs], cumul conservé). Faux s'il n'en reste plus. */
     fun useEmergency(graceMs: Long): Boolean {
         var ok = false
-        mutate(save = true) { ok = timer.useEmergency(it, graceMs) }
+        mutate(save = true) {
+            ok = timer.useEmergency(it, graceMs)
+            if (ok) StatsRepository.addEmergency()
+        }
         return ok
     }
 
@@ -127,6 +157,12 @@ object UsageTracker {
 
     /** Debug : cumul = seuil. */
     fun forceBlock() = mutate(save = true) { timer.forceBlock(it) }
+
+    /** Réglages actifs (écran Réglages) : seuil, packages surveillés, urgences par jour. */
+    fun applySettings(s: TimerSettings) = mutate(save = true) { timer.applySettings(s, it) }
+
+    /** Avance le minuteur (changement de jour compris) : appelé quand l'appli revient au premier plan. */
+    fun refresh() = mutate { timer.refresh(it) }
 
     fun setThreshold(ms: Long) = mutate(save = true) { timer.setThreshold(ms, it) }
 
@@ -154,7 +190,10 @@ object UsageTracker {
                 lastSaveMs = now
                 val ctx = appContext ?: return
                 val snapshot = timer.snapshot()
-                ioScope.launch { UsageStore.save(ctx, snapshot) }
+                ioScope.launch {
+                    UsageStore.save(ctx, snapshot)
+                    StatsRepository.flush(ctx)
+                }
             }
         }
     }
