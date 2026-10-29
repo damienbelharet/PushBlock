@@ -100,7 +100,7 @@ class SessionRecorder(private val writer: Writer) {
         fun withRealCount(file: File, note: String): File {
             val clean = sanitizeNote(note)
             if (clean.isEmpty()) return file
-            val target = File(file.parentFile, file.nameWithoutExtension + "_reel" + clean + ".csv")
+            val target = uniqueFile(file.parentFile, file.nameWithoutExtension + "_reel" + clean, ".csv")
             return if (file.renameTo(target)) target else file
         }
 
@@ -110,7 +110,17 @@ class SessionRecorder(private val writer: Writer) {
         fun newSessionFile(dir: File, mode: String = "", nowMs: Long = System.currentTimeMillis()): File {
             dir.mkdirs()
             val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(java.util.Date(nowMs))
-            return File(dir, "pushblock_$stamp" + (if (mode.isEmpty()) "" else "_$mode") + ".csv")
+            val file = uniqueFile(dir, "pushblock_$stamp" + (if (mode.isEmpty()) "" else "_$mode"), ".csv")
+            file.createNewFile() // réserve le nom : une session existante n'est jamais écrasée
+            return file
+        }
+
+        /** Premier nom libre : base.ext, puis base_2.ext, base_3.ext… (jamais d'écrasement). */
+        fun uniqueFile(dir: File?, base: String, ext: String): File {
+            var f = File(dir, base + ext)
+            var i = 2
+            while (f.exists()) f = File(dir, "${base}_${i++}$ext")
+            return f
         }
     }
 }

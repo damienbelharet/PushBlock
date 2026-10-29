@@ -85,7 +85,7 @@ import java.util.concurrent.Executors
 import java.util.Locale
 
 @Composable
-fun DetectorTestScreen(onBack: () -> Unit, vm: DetectorTestViewModel = viewModel()) {
+fun DetectorTestScreen(onBack: () -> Unit, onHistory: () -> Unit, vm: DetectorTestViewModel = viewModel()) {
     val context = LocalContext.current
     var hasCamera by remember {
         mutableStateOf(
@@ -148,6 +148,7 @@ fun DetectorTestScreen(onBack: () -> Unit, vm: DetectorTestViewModel = viewModel
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
             TopBar(
                 onBack = onBack,
+                onHistory = onHistory,
                 viewMode = viewMode,
                 onViewMode = vm::setViewMode,
                 onFlip = vm::toggleCamera,
@@ -236,7 +237,7 @@ private fun RealCountDialog(fileName: String, onDone: (String) -> Unit) {
 /** Barre sur deux lignes pour rester lisible en portrait. */
 @Composable
 private fun TopBar(
-    onBack: () -> Unit, viewMode: ViewMode, onViewMode: (ViewMode) -> Unit,
+    onBack: () -> Unit, onHistory: () -> Unit, viewMode: ViewMode, onViewMode: (ViewMode) -> Unit,
     onFlip: () -> Unit, onReset: () -> Unit, debugVisible: Boolean, onDebug: () -> Unit,
     onSettings: () -> Unit, front: Boolean,
     recording: Boolean, canShare: Boolean, onRecord: () -> Unit, onShare: () -> Unit,
@@ -252,6 +253,10 @@ private fun TopBar(
             FilterChip(selected = viewMode == ViewMode.FRONT, onClick = { onViewMode(ViewMode.FRONT) },
                 label = { Text("FACE") })
             Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick = onHistory, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                Text("Historique", fontSize = 13.sp)
+            }
+            Spacer(Modifier.padding(horizontal = 3.dp))
             Button(
                 onClick = onRecord,
                 colors = ButtonDefaults.buttonColors(containerColor = if (recording) Color(0xFFD32F2F) else MaterialTheme.colorScheme.primary),

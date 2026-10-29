@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pushblock.app.ui.screen.DetectorTestScreen
+import com.pushblock.app.ui.screen.SessionHistoryScreen
 import com.pushblock.app.ui.theme.PushBlockTheme
 
 class MainActivity : ComponentActivity() {
@@ -31,9 +32,13 @@ class MainActivity : ComponentActivity() {
             PushBlockTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     var showTest by rememberSaveable { mutableStateOf(false) }
-                    if (showTest) {
+                    var showHistory by rememberSaveable { mutableStateOf(false) }
+                    if (showTest && showHistory) {
+                        BackHandler { showHistory = false }
+                        SessionHistoryScreen(onBack = { showHistory = false })
+                    } else if (showTest) {
                         BackHandler { showTest = false }
-                        DetectorTestScreen(onBack = { showTest = false })
+                        DetectorTestScreen(onBack = { showTest = false }, onHistory = { showHistory = true })
                     } else {
                         HomePlaceholder(onOpenDetectorTest = { showTest = true })
                     }

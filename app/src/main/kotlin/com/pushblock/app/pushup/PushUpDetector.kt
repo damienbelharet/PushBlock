@@ -117,7 +117,7 @@ class PushUpDetector(initialConfig: PushUpConfig = PushUpConfig(), initialFront:
             )
         }
         return if (mode == ViewMode.FRONT) {
-            val f = frontCounter.process(input)
+            val f = frontCounter.process(input, personCount, imageWidth)
             val st = PushUpState(f.count, f.phase, null, f.message, null)
             common(st, null, f, frontCounter.lastSignals)
         } else {

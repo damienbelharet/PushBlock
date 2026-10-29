@@ -33,8 +33,9 @@ class FrontRealSessionTest {
     }
 
     /** Avec les anciens réglages (poignets, seuils fixes 0,70 / 0,30, plage statique) ce replay donnait 9 : la 7e était manquée. */
-    @Test fun new_defaults_count_exactly_10_on_the_real_session() {
-        assertEquals(10, replay(FrontConfig()))
+    /** 10 vraies pompes + 2 pompes de calibration comptées dans le total. */
+    @Test fun new_defaults_count_exactly_12_on_the_real_session() {
+        assertEquals(12, replay(FrontConfig()))
     }
 
     @Test fun defaults_use_elbow_2d_relative_detection_and_adaptive_range() {

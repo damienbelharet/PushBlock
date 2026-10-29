@@ -68,10 +68,10 @@ class FrontCounterTest {
         return c
     }
 
-    @Test fun calibration_reps_are_not_counted_and_stage_advances() {
+    @Test fun calibration_reps_are_counted_and_stage_advances() {
         val c = run(1000, reps = 0)
         assertEquals(FrontStage.COUNTING, c.state.stage)
-        assertEquals(0, c.state.count)
+        assertEquals(2, c.state.count)
         assertNotNull(c.state.topValue); assertNotNull(c.state.bottomValue)
     }
 
@@ -79,18 +79,18 @@ class FrontCounterTest {
         // Signaux (a) et (b) et angles : tous suivent la même amplitude simulée.
         for (sig in listOf(FrontSignal.WRIST_RATIO, FrontSignal.NOSE_RATIO, FrontSignal.ELBOW_2D)) {
             for (ms in listOf(800, 1000, 1200, 2400)) for (seed in 1..3) {
-                assertEquals("signal=$sig repMs=$ms seed=$seed", 10, run(ms, 10, sig, seed = seed).state.count)
+                assertEquals("signal=$sig repMs=$ms seed=$seed", 12, run(ms, 10, sig, seed = seed).state.count)
             }
         }
     }
 
     @Test fun very_slow_series_are_counted() {
-        for (seed in 1..3) assertEquals(5, run(4000, 5, seed = seed).state.count)
+        for (seed in 1..3) assertEquals(7, run(4000, 5, seed = seed).state.count)
     }
 
     @Test fun guard_dropouts_at_the_bottom_do_not_lose_reps() {
         for (ms in listOf(800, 1000, 1200)) for (drop in listOf(2, 4, 6)) {
-            assertEquals("repMs=$ms drop=$drop", 10, run(ms, 10, dropoutFrames = drop).state.count)
+            assertEquals("repMs=$ms drop=$drop", 12, run(ms, 10, dropoutFrames = drop).state.count)
         }
     }
 
@@ -132,12 +132,12 @@ class FrontCounterTest {
 
     @Test fun lateral_displacement_invalidates_after_tolerance() {
         val c = run(1000, reps = 2)
-        assertEquals(2, c.state.count)
+        assertEquals(4, c.state.count)
         var t = 200_000L
         repeat(30) { c.process(frontFrame(t, 1.0, dx = 200.0)); t += frameMs }   // 2,5 largeurs d'épaules
         assertEquals(PushUpPhase.NOT_IN_POSITION, c.state.phase)
         assertEquals(FrontCounter.MSG_LATERAL, c.state.message)
-        assertEquals(2, c.state.count)
+        assertEquals(4, c.state.count)
     }
 
     @Test fun missing_shoulders_ask_to_step_back_and_keep_count() {
@@ -145,15 +145,15 @@ class FrontCounterTest {
         var t = 300_000L
         repeat(30) { c.process(PoseFrame(t, emptyMap())); t += frameMs }
         assertEquals(FrontCounter.MSG_SHOULDERS, c.state.message)
-        assertEquals(2, c.state.count)
+        assertEquals(4, c.state.count)
     }
 
     @Test fun recalibrate_clears_calibration_but_keeps_count() {
         val c = run(1000, reps = 3)
-        assertEquals(3, c.state.count)
+        assertEquals(5, c.state.count)
         c.recalibrate()
         assertEquals(FrontStage.WAITING_START, c.state.stage)
-        assertEquals(3, c.state.count)
+        assertEquals(5, c.state.count)
     }
 
     @Test fun signal_helpers_match_geometry() {
@@ -228,5 +228,130 @@ class FrontCounterTest {
         assertTrue(renamed.exists())
         assertEquals(renamed, SessionRecorder.withRealCount(renamed, ""))
         dir.deleteRecursively()
+    }
+
+    // ---- calibration bras tendus, polarité, multi-personnes ----
+
+    /** Frame simulée par angle de coude (degrés) : épaule (240,300), coude sous l'épaule, poignet selon l'angle. */
+    private fun elbowFrame(t: Long, deg: Double, shoulderW: Double = 100.0): PoseFrame {
+        val m = HashMap<LandmarkType, Landmark>()
+        fun put(type: LandmarkType, x: Double, y: Double) { m[type] = Landmark(x.toFloat(), y.toFloat(), 0.9f, 0f) }
+        val a = Math.toRadians(deg)
+        for ((side, sx) in listOf("LEFT" to 240 - shoulderW / 2, "RIGHT" to 240 + shoulderW / 2)) {
+            val dir = if (side == "LEFT") -1 else 1
+            put(LandmarkType.valueOf("${side}_SHOULDER"), sx, 300.0)
+            put(LandmarkType.valueOf("${side}_ELBOW"), sx, 400.0)
+            // avant-bras de 100 px faisant l'angle [deg] avec l'humérus (180 = bras tendu vers le bas)
+            put(LandmarkType.valueOf("${side}_WRIST"), sx + dir * 100 * Math.sin(Math.PI - a), 400 - 100 * Math.cos(a))
+        }
+        put(LandmarkType.NOSE, 240.0, 250.0)
+        return PoseFrame(t, m)
+    }
+
+    private fun feed(c: FrontCounter, from: Long, degs: List<Double>, persons: Int = 1, width: Int = 480, w: Double = 100.0): Long {
+        var t = from
+        degs.forEach { c.process(elbowFrame(t, it, w), persons, width); t += frameMs }
+        return t
+    }
+
+    private fun hold(deg: Double, n: Int) = List(n) { deg }
+    private fun pump(top: Double, bottom: Double, n: Int = 25) =
+        List(n) { i -> bottom + (top - bottom) * (0.5 + 0.5 * cos(2 * PI * i / n)) }
+
+    @Test fun stable_bent_arms_never_start_calibration() {
+        val c = FrontCounter()
+        feed(c, 0, hold(80.0, 100))
+        assertEquals(FrontStage.WAITING_START, c.state.stage)
+        assertEquals(FrontCounter.MSG_EXTEND_TO_START, c.state.message)
+    }
+
+    @Test fun calibration_after_bent_arms_has_top_above_bottom_and_counts_the_first_real_rep() {
+        val c = FrontCounter()
+        var t = feed(c, 0, hold(80.0, 40))
+        t = feed(c, t, hold(170.0, 20))
+        assertEquals(FrontStage.CALIBRATING, c.state.stage)
+        t = feed(c, t, pump(170.0, 60.0) + pump(170.0, 60.0) + hold(170.0, 10))
+        assertEquals(FrontStage.COUNTING, c.state.stage)
+        assertEquals(2, c.state.count)
+        assertTrue(c.state.topValue!! > c.state.bottomValue!!)
+        assertEquals(170.0, c.state.topValue!!, 3.0)
+        assertEquals(60.0, c.state.bottomValue!!, 3.0)
+        feed(c, t, pump(170.0, 60.0) + hold(170.0, 5))
+        assertEquals(3, c.state.count)
+    }
+
+    @Test fun count_happens_on_the_way_up_not_at_the_start_of_the_descent() {
+        val c = FrontCounter()
+        var t = feed(c, 0, hold(170.0, 20) + pump(170.0, 60.0) + pump(170.0, 60.0) + hold(170.0, 10))
+        val before = c.state.count
+        val oneRep = pump(170.0, 60.0)
+        t = feed(c, t, oneRep.take(oneRep.size / 2 + 1))   // descente seule, jusqu'en bas
+        assertEquals(before, c.state.count)
+        feed(c, t, oneRep.drop(oneRep.size / 2 + 1) + hold(170.0, 5))
+        assertEquals(before + 1, c.state.count)
+    }
+
+    @Test fun insufficient_calibration_range_restarts_and_says_so() {
+        val c = FrontCounter()
+        feed(c, 0, hold(170.0, 20) + pump(170.0, 125.0) + pump(170.0, 125.0))
+        assertEquals(FrontStage.WAITING_START, c.state.stage)
+        assertEquals(0, c.state.count)
+        assertEquals(FrontCounter.MSG_AMPLITUDE, c.state.message)
+    }
+
+    @Test fun multi_person_by_face_count_pauses_then_resumes_without_resetting_count() {
+        val c = FrontCounter()
+        var t = feed(c, 0, hold(170.0, 20) + pump(170.0, 60.0) + pump(170.0, 60.0) + hold(170.0, 10))
+        assertEquals(2, c.state.count)
+        t = feed(c, t, hold(170.0, 10), persons = 2)           // 0,4 s : encore sous le délai d'entrée
+        assertEquals(FrontStage.COUNTING, c.state.stage)
+        t = feed(c, t, hold(170.0, 20), persons = 2)
+        assertEquals(FrontStage.PAUSE_MULTI_PERSON, c.state.stage)
+        assertEquals(FrontCounter.MSG_MULTI_PERSON, c.state.message)
+        // pendant la pause : aucune pompe comptée
+        t = feed(c, t, pump(170.0, 60.0) + pump(170.0, 60.0), persons = 2)
+        assertEquals(2, c.state.count)
+        // retour à une personne, stable : reprise sans remise à zéro
+        t = feed(c, t, hold(170.0, 25))
+        assertEquals(FrontStage.COUNTING, c.state.stage)
+        assertEquals(2, c.state.count)
+        feed(c, t, pump(170.0, 60.0) + hold(170.0, 5))
+        assertEquals(3, c.state.count)
+    }
+
+    @Test fun rep_in_progress_when_pausing_is_cancelled_and_needs_extended_arms_to_resume() {
+        val c = FrontCounter()
+        var t = feed(c, 0, hold(170.0, 20) + pump(170.0, 60.0) + pump(170.0, 60.0) + hold(170.0, 10))
+        t = feed(c, t, pump(170.0, 60.0).take(14), persons = 2)  // en bas de la pompe quand la pause survient
+        t = feed(c, t, hold(60.0, 20), persons = 2)
+        assertEquals(FrontStage.PAUSE_MULTI_PERSON, c.state.stage)
+        t = feed(c, t, hold(60.0, 25))                           // une seule personne, mais bras pliés
+        assertEquals(FrontStage.COUNTING, c.state.stage)
+        t = feed(c, t, pump(60.0, 60.0, 5) + List(10) { 60.0 + 11.0 * it })   // remonte sans repasser par le haut calibré
+        assertEquals(2, c.state.count)
+        t = feed(c, t, hold(170.0, 10) + pump(170.0, 60.0) + hold(170.0, 5))
+        assertEquals(3, c.state.count)
+    }
+
+    @Test fun narrow_shoulders_pause_the_counter_even_with_one_face() {
+        val c = FrontCounter()
+        // 55 px sur une image de 480 px = 11 % < 15 %
+        feed(c, 0, hold(170.0, 60), width = 480, w = 55.0)
+        assertEquals(FrontStage.PAUSE_MULTI_PERSON, c.state.stage)
+        assertEquals(0, c.state.count)
+    }
+
+    @Test fun pause_during_calibration_restarts_calibration() {
+        val c = FrontCounter()
+        var t = feed(c, 0, hold(170.0, 20) + pump(170.0, 60.0))
+        assertEquals(FrontStage.CALIBRATING, c.state.stage)
+        t = feed(c, t, hold(170.0, 30), persons = 2)
+        assertEquals(FrontStage.PAUSE_MULTI_PERSON, c.state.stage)
+        t = feed(c, t, hold(170.0, 14))
+        assertEquals(FrontStage.WAITING_START, c.state.stage)
+        assertEquals(0, c.state.count)
+        feed(c, t, hold(170.0, 20))
+        assertEquals(FrontStage.CALIBRATING, c.state.stage)
+        assertEquals(0, c.state.calibrationRepsDone)
     }
 }
