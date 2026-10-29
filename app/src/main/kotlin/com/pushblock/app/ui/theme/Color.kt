@@ -2,53 +2,58 @@ package com.pushblock.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// --- Palette principale PushBlock ---
-// Inspirée d'un thème sombre sportif / énergie
+/** Tokens de couleur de docs/DESIGN.md : source unique pour tous les écrans (thème toujours sombre). */
+object PbColors {
+    val Background = Color(0xFF131314)
+    val Card = Color(0xFF1E1F20)
+    /** Pastilles, éléments verrouillés. */
+    val SurfaceHigh = Color(0xFF282A2C)
+    /** Piste des barres de progression. */
+    val Track = Color(0xFF333537)
+    val Outline = Color(0xFF8E918F)
+    val TextPrimary = Color(0xFFE3E3E3)
+    val TextSecondary = Color(0xFFC4C7C5)
 
-/** Noir profond pour le fond principal */
-val DarkBackground = Color(0xFF0D0D0D)
+    val ButtonFill = Color(0xFF004A77)
+    val OnButtonFill = Color(0xFFC2E7FF)
+    val FabFill = Color(0xFFC2E7FF)
+    val OnFab = Color(0xFF001D35)
+    /** Onglet actif, liens. */
+    val AccentBlue = Color(0xFFA8C7FA)
 
-/** Surface légèrement plus claire */
-val DarkSurface = Color(0xFF1A1A2E)
+    val BadgeSuccess = Color(0xFF0F5223)
+    val OnBadgeSuccess = Color(0xFFC4EED0)
+    val BadgeWarning = Color(0xFF3A3200)
+    val OnBadgeWarning = Color(0xFFFDE68A)
+    val BadgeError = Color(0xFF5C1A16)
+    val OnBadgeError = Color(0xFFFFDAD6)
 
-/** Surface pour les cartes */
-val CardSurface = Color(0xFF16213E)
+    /** Couleurs d'usage (barres de temps, par rapport à la limite). */
+    val UsageGreen = Color(0xFF6DD58C)
+    val UsageYellow = Color(0xFFFDD663)
+    val UsageOrange = Color(0xFFFFB870)
+    val UsageRed = Color(0xFFF28B82)
 
-/** Violet accent principal */
-val PrimaryPurple = Color(0xFF7B2FF7)
+    /** Flamme de la série. */
+    val Flame = Color(0xFFFFB870)
 
-/** Violet clair pour les variantes */
-val PrimaryPurpleLight = Color(0xFFA855F7)
+    // Teintes de fond par onglet (dégradé vertical en haut de l'écran) ; Accueil et Réglages : aucune.
+    val TintProgress = Color(0xFF2B2540)
+    val TintJourney = Color(0xFF0E3B3A)
 
-/** Vert succès (pompe validée) */
-val SuccessGreen = Color(0xFF10B981)
+    // Progrès : sélecteur segmenté.
+    val SegmentTrack = Color(0xFF2B2930)
+    val SegmentActive = Color(0xFF4A4458)
+    val OnSegmentActive = Color(0xFFE8DEF8)
 
-/** Vert clair flash */
-val SuccessGreenLight = Color(0xFF34D399)
-
-/** Rouge erreur / alerte */
-val ErrorRed = Color(0xFFEF4444)
-
-/** Orange avertissement */
-val WarningOrange = Color(0xFFF59E0B)
-
-/** Bleu info */
-val InfoBlue = Color(0xFF3B82F6)
-
-/** Texte principal */
-val TextPrimary = Color(0xFFF1F5F9)
-
-/** Texte secondaire */
-val TextSecondary = Color(0xFF94A3B8)
-
-/** Texte désactivé */
-val TextDisabled = Color(0xFF475569)
-
-/** Gradient start pour les boutons */
-val GradientStart = Color(0xFF7B2FF7)
-
-/** Gradient end pour les boutons */
-val GradientEnd = Color(0xFFE040FB)
-
-/** Overlay semi-transparent pour le blocage */
-val BlockingOverlay = Color(0xCC000000)
+    // Parcours.
+    val JourneyAccent = Color(0xFF80D5D0)
+    val JourneyContainer = Color(0xFF00504E)
+    val OnJourneyContainer = Color(0xFFB4F1EC)
+    val JourneyDone = Color(0xFF2E7D78)
+    val JourneyDoneEdge = Color(0xFF1D5552)
+    val JourneyLocked = Color(0xFF2A3433)
+    val JourneyLockedEdge = Color(0xFF1A2120)
+    val OnJourneyLocked = Color(0xFFA3A9A8)
+    val JourneyPath = Color(0xFF3A4544)
+}

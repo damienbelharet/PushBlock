@@ -101,6 +101,7 @@ object SettingsRepository {
     private fun write(p: androidx.datastore.preferences.core.MutablePreferences, k: String, a: AppSettings) {
         p[stringSetPreferencesKey(k + "apps")] = encodeApps(a.apps)
         p[intPreferencesKey(k + "pushups")] = a.pushUps
+        p[intPreferencesKey(k + "daily_goal")] = a.dailyGoal
         p[intPreferencesKey(k + "emergency_per_day")] = a.emergencyPerDay
         p[intPreferencesKey(k + "emergency_min")] = a.emergencyMin
         p[stringPreferencesKey(k + "mode")] = a.defaultMode.name
@@ -113,6 +114,7 @@ object SettingsRepository {
         return AppSettings(
             apps = readApps(p, k) ?: d.apps,
             pushUps = p[intPreferencesKey(k + "pushups")] ?: d.pushUps,
+            dailyGoal = p[intPreferencesKey(k + "daily_goal")] ?: d.dailyGoal,
             emergencyPerDay = p[intPreferencesKey(k + "emergency_per_day")] ?: d.emergencyPerDay,
             emergencyMin = p[intPreferencesKey(k + "emergency_min")] ?: d.emergencyMin,
             defaultMode = p[stringPreferencesKey(k + "mode")]?.let { runCatching { ViewMode.valueOf(it) }.getOrNull() } ?: d.defaultMode,

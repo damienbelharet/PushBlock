@@ -23,6 +23,8 @@ private val Context.blockDataStore by preferencesDataStore(name = "block")
 /** Réglages du blocage : pompes requises, durée de grâce, dernier mode du défi (FACE par défaut). */
 data class BlockConfig(
     val requiredPushUps: Int = DEFAULT_PUSHUPS,
+    /** Objectif quotidien de pompes (réglage actif, non persisté ici). */
+    val dailyGoal: Int = com.pushblock.app.settings.AppSettings.DEFAULT_DAILY_GOAL,
     val graceMs: Long = DEFAULT_GRACE_MS,
     /** Durée de la grâce d'un déblocage d'urgence. */
     val emergencyMs: Long = DEFAULT_EMERGENCY_MS,
@@ -74,7 +76,7 @@ object BlockSettings {
     fun applyActive(context: Context?, a: com.pushblock.app.settings.AppSettings) {
         val change: (BlockConfig) -> BlockConfig = {
             it.copy(
-                requiredPushUps = a.pushUps, emergencyMs = a.emergencyMin * 60_000L, lastMode = a.defaultMode,
+                requiredPushUps = a.pushUps, dailyGoal = a.dailyGoal, emergencyMs = a.emergencyMin * 60_000L, lastMode = a.defaultMode,
                 progressive = a.progressive, beep = a.beep,
             )
         }

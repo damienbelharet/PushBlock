@@ -52,17 +52,17 @@ Inspiration : la nouvelle appli Google Health / Fitbit (Material 3 Expressive). 
 ## Barre de navigation (bas)
 
 4 onglets, hauteur ~80 dp, fond `#1E1F20` : **Accueil** (maison), **Progrès** (barres), **Parcours** (drapeau), **Réglages** (engrenage).
-Onglet actif : icône dans une pilule 60×32 dp `#004A77` (icône `#C2E7FF`) + libellé `#A8C7FA` semi-gras. Inactif : icône et libellé `#C4C7C5`.
+Onglet actif : icône **Filled** dans une pilule 60×32 dp `#004A77` (icône `#C2E7FF`) + libellé `#A8C7FA` semi-gras. Inactif : icône **Outlined** (contour) et libellé `#C4C7C5`.
 
 ## Écrans
 
 ### Accueil
-1. Ligne du haut : pastille « Série N j » (icône flamme orange) à gauche, « PushBlock » au centre, pastille verte « Actif » (bouclier) à droite — rouge « Protection coupée » + action si un élément manque.
+1. Ligne du haut : pastille « Série N j » (icône flamme orange, verte) à gauche — **grise** (fond `#282A2C`, texte/icône `#C4C7C5`) quand la série vaut 0 ; « PushBlock » au centre, pastille verte « Actif » (bouclier) à droite — rouge « Protection coupée » + action si un élément manque.
 2. Phrase-résumé (ex. « Plus que 6 min sur Instagram aujourd'hui ») + une ligne courte (« 4 jours d'affilée sous tes limites »).
-3. Deux boutons pilule : « + Défi libre » (plein bleu) et « Joker (N) » (contour).
-4. Carte « Temps restant » : une ligne par appli surveillée (nom, « X min / seuil », barre colorée selon les couleurs d'usage) ; appli bloquée → badge rouge « Bloquée — défi requis ».
-5. Deux cartes côte à côte : « Pompes » (grand chiffre + badge vert si objectif atteint) et « Défis du jour » (pastilles rondes : coche verte par défi réussi, chiffre gris pour le prochain + « Prochain : N pompes »).
-6. FAB « Défi libre ».
+3. Deux boutons pilule : « + Défi libre » (plein bleu) et « Joker (N) » : **plein bleu** (`#004A77` / `#C2E7FF`) quand une appli est bloquée et qu'il reste des jokers, sinon contour grisé.
+4. Carte « Temps restant » : une ligne par appli surveillée (nom, « X min / seuil », barre colorée selon les couleurs d'usage) ; appli bloquée → badge rouge « Bloquée — défi requis ». **Joker actif** : la ligne affiche « Joker · m:ss » (bleu `#A8C7FA`, décompte à la seconde) et une barre bleue qui se vide au fil du joker ; la phrase-résumé devient « Joker actif sur X · m:ss ». À la fin du joker, retour à « Bloquée ».
+5. Deux cartes côte à côte : « Pompes » (« 35 / 50 » : pompes du jour / objectif quotidien ; badge vert « Objectif atteint » seulement quand l'objectif est atteint) et « Défis du jour » (pastilles rondes : coche verte par défi réussi, chiffre gris pour le prochain + « Prochain : N pompes »).
+6. Pas de FAB sur l'Accueil : « Défi libre » n'existe que comme bouton pilule.
 
 ### Progrès (teinte violette)
 1. Titre « Progrès », phrase-résumé (ex. « Ton temps d'écran baisse de 18 % cette semaine ») + une ligne.
@@ -82,7 +82,11 @@ Onglet actif : icône dans une pilule 60×32 dp `#004A77` (icône `#C2E7FF`) + l
 4. Seuls le niveau en cours et le prochain ont un texte (le prochain indique ce qu'il débloque, ex. « Débloque le squat »).
 
 ### Réglages
-Même langage : sections en cartes 28 dp (Applis et limites, Défi, Jokers, Son, Permissions, À propos), brouillon + « Valider » / récapitulatif inchangés côté logique.
+Même langage, **sans curseur** : sections en cartes groupées (rayon 28 dp, fond `#1E1F20`, titre de section `#A8C7FA`), une ligne par réglage : libellé à gauche, valeur à droite (`#C4C7C5`), et pour les valeurs numériques deux boutons ronds tonaux « − » / « + » (40 dp, fond `#282A2C`, icône `#E3E3E3`). Mêmes bornes et pas qu'avant (seuil 5–120 min, pompes 5–50, jokers 0–5, durée 1–15 min, objectif quotidien 10–300 par pas de 10).
+- Sections : **Applis et limites** (une ligne par appli avec son seuil + « Choisir les applis »), **Défi** (pompes par défi, objectif quotidien, difficulté progressive, mode caméra en bouton segmenté M3 FACE / PROFIL), **Jokers** (nombre par jour, durée), **Son** (bip). Permissions et À propos suivront.
+- Interrupteurs M3 aux couleurs du thème : piste `#004A77` et pouce `#C2E7FF` quand activé.
+- Une seule ligne d'explication du brouillon ; brouillon + « Valider » / récapitulatif inchangés côté logique.
+- **Objectif quotidien de pompes** (défaut 50) : règle durcir/assouplir (monter = immédiat, baisser = demain). Compte toutes les pompes du jour (défis ; défis libres plus tard).
 
 ## Défi libre (nouvelle fonction)
 

@@ -1,9 +1,12 @@
 package com.pushblock.app
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -21,10 +24,10 @@ import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
-import com.pushblock.app.ui.screen.HomeScreen
+import com.pushblock.app.ui.screen.MainShell
+import com.pushblock.app.ui.screen.Tab
 import com.pushblock.app.ui.screen.PermissionsScreen
 import com.pushblock.app.ui.screen.SessionHistoryScreen
-import com.pushblock.app.ui.screen.SettingsScreen
 import com.pushblock.app.ui.screen.SettingsViewModel
 import com.pushblock.app.ui.screen.StatsScreen
 import com.pushblock.app.ui.theme.PushBlockTheme
@@ -33,12 +36,12 @@ import kotlinx.coroutines.launch
 
 /** Écrans de l'appli ; [parent] = destination du bouton retour. */
 enum class Screen(val parent: Screen?) {
-    HOME(null), PERMISSIONS(HOME), SETTINGS(HOME), STATS(HOME),
-    DEV_TOOLS(HOME), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST),
+    /** Coque à 4 onglets (Accueil, Progrès, Parcours, Réglages). */
+    HOME(null), PERMISSIONS(HOME), DEV_TOOLS(HOME), STATS(DEV_TOOLS), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST),
 }
 
 /** Écrans réservés à la version debug. */
-private val DEV_SCREENS = setOf(Screen.DEV_TOOLS, Screen.DETECTOR_TEST, Screen.HISTORY)
+private val DEV_SCREENS = setOf(Screen.DEV_TOOLS, Screen.STATS, Screen.DETECTOR_TEST, Screen.HISTORY)
 
 class MainActivity : ComponentActivity() {
     private val settingsVm: SettingsViewModel by viewModels()
@@ -58,11 +61,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Bord à bord, barres système transparentes à icônes claires (thème toujours sombre).
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         setContent {
             PushBlockTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val onboardingDone by SettingsRepository.onboardingDone.collectAsStateWithLifecycle()
                     var screen by rememberSaveable { mutableStateOf<Screen?>(null) }
+                    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
                     // Premier lancement : parcours des permissions avant l'accueil.
                     LaunchedEffect(onboardingDone) {
                         if (screen == null && onboardingDone != null) screen = if (onboardingDone == true) Screen.HOME else Screen.PERMISSIONS
@@ -73,10 +82,11 @@ class MainActivity : ComponentActivity() {
                         val firstRun = current == Screen.PERMISSIONS && onboardingDone != true
                         current.parent?.let { parent -> BackHandler(enabled = !firstRun) { screen = parent } }
                         when (current) {
-                            Screen.HOME -> HomeScreen(
+                            Screen.HOME -> MainShell(
+                                tab = tab,
+                                onTab = { tab = it },
+                                settingsVm = settingsVm,
                                 onPermissions = { screen = Screen.PERMISSIONS },
-                                onSettings = { screen = Screen.SETTINGS },
-                                onStats = { screen = Screen.STATS },
                                 onDevTools = { screen = Screen.DEV_TOOLS },
                             )
                             Screen.PERMISSIONS -> PermissionsScreen(
@@ -86,10 +96,10 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onBack = if (onboardingDone == true) ({ screen = Screen.HOME }) else null,
                             )
-                            Screen.SETTINGS -> SettingsScreen(settingsVm, onBack = { screen = Screen.HOME })
-                            Screen.STATS -> StatsScreen(onBack = { screen = Screen.HOME })
+                            Screen.STATS -> StatsScreen(onBack = { screen = Screen.DEV_TOOLS })
                             Screen.DEV_TOOLS -> DeveloperToolsScreen(
                                 onOpenDetectorTest = { screen = Screen.DETECTOR_TEST },
+                                onOpenStats = { screen = Screen.STATS },
                                 onBack = { screen = Screen.HOME },
                             )
                             Screen.DETECTOR_TEST -> DetectorTestScreen(

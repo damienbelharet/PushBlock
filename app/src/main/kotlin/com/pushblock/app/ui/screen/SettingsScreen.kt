@@ -6,7 +6,29 @@ import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.pushblock.app.ui.components.PbCard
+import com.pushblock.app.ui.components.PbPillButton
+import com.pushblock.app.ui.theme.PbColors
+import com.pushblock.app.ui.theme.PbDims
+import com.pushblock.app.ui.theme.PbText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,12 +43,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
 import com.pushblock.app.settings.AppLabels
-import kotlin.math.roundToInt
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -118,96 +143,156 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = PbDims.ScreenMargin).padding(top = 10.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(PbDims.BlockSpacing),
     ) {
-        Text("Réglages", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Tes modifications restent dans un brouillon jusqu'à « Valider ». Ce qui durcit la règle s'applique tout de suite. " +
-                "Ce qui l'assouplit n'est appliqué qu'au prochain minuit.",
-            style = MaterialTheme.typography.bodySmall,
+            "Réglages", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
+        Text("Brouillon · durcir = tout de suite, assouplir = demain", style = PbText.Badge, fontWeight = FontWeight.Normal, color = PbColors.TextSecondary)
         if (usage.anyBlocked) {
-            Text("Blocage en cours : les réglages sont consultables, mais rien ne peut lever le blocage.", color = StatusRed)
+            Text("Blocage en cours : les réglages sont consultables, mais rien ne peut lever le blocage.", color = StatusRed, style = PbText.Badge)
         }
 
         val pending = state.pending()
         if (pending.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("En attente pour demain", style = MaterialTheme.typography.titleMedium)
-                pending.forEach { Text("${it.label} : ${it.text()}", color = StatusRed, style = MaterialTheme.typography.bodySmall) }
-                OutlinedButton(onClick = { change { state.cancelPendingIn(it) } }) { Text("Annuler les changements en attente") }
+            SettingsSection("En attente pour demain") {
+                pending.forEach { Text("${it.label} : ${it.text()}", color = StatusRed, style = PbText.Badge) }
+                PbPillButton("Annuler les changements en attente", onClick = { change { state.cancelPendingIn(it) } }, filled = false, modifier = Modifier.fillMaxWidth())
             }
         }
 
-        SliderSetting("Pompes par défi", draft.pushUps, AppSettings.PUSHUPS_RANGE, "", state.pendingFor("Pompes par défi")?.text()) { v ->
-            change { it.copy(pushUps = v) }
-        }
-        SliderSetting("Urgences par jour", draft.emergencyPerDay, AppSettings.EMERGENCY_PER_DAY_RANGE, "", state.pendingFor("Urgences par jour")?.text()) { v ->
-            change { it.copy(emergencyPerDay = v) }
-        }
-        SliderSetting("Durée d'une urgence", draft.emergencyMin, AppSettings.EMERGENCY_MIN_RANGE, "min", state.pendingFor("Durée d'une urgence")?.text()) { v ->
-            change { it.copy(emergencyMin = v) }
+        SettingsSection("Applis et limites") {
+            // Un seuil quotidien propre à chaque appli cochée.
+            draft.apps.keys.sortedBy { AppLabels.of(it).lowercase() }.forEach { pkg ->
+                val pend = state.pendingThresholdFor(pkg)?.let { "${state.active.apps[pkg]} → $it min demain" }
+                StepperRow(
+                    AppLabels.of(pkg), "${draft.apps.getValue(pkg)} min", pend,
+                    canMinus = draft.apps.getValue(pkg) > AppSettings.THRESHOLD_RANGE.first,
+                    canPlus = draft.apps.getValue(pkg) < AppSettings.THRESHOLD_RANGE.last,
+                    onMinus = { change { it.copy(apps = it.apps + (pkg to (it.apps.getValue(pkg) - 1).coerceIn(AppSettings.THRESHOLD_RANGE))) } },
+                    onPlus = { change { it.copy(apps = it.apps + (pkg to (it.apps.getValue(pkg) + 1).coerceIn(AppSettings.THRESHOLD_RANGE))) } },
+                )
+            }
+            PbPillButton("Choisir les applis (${draft.apps.size})", onClick = { picking = true }, filled = false, modifier = Modifier.fillMaxWidth())
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Applis surveillées : ${draft.apps.size}", style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { picking = true }) { Text("Choisir les applis") }
-        }
-        // Un seuil quotidien propre à chaque appli cochée.
-        draft.apps.keys.sortedBy { AppLabels.of(it).lowercase() }.forEach { pkg ->
-            val pend = state.pendingThresholdFor(pkg)?.let { "${state.active.apps[pkg]} → $it min demain" }
-            SliderSetting("Seuil ${AppLabels.of(pkg)}", draft.apps.getValue(pkg), AppSettings.THRESHOLD_RANGE, "min", pend) { v ->
-                change { it.copy(apps = it.apps + (pkg to v)) }
+        SettingsSection("Défi") {
+            IntStepperRow("Pompes par défi", draft.pushUps, AppSettings.PUSHUPS_RANGE, 1, "", state.pendingFor("Pompes par défi")?.text()) { v ->
+                change { it.copy(pushUps = v) }
+            }
+            IntStepperRow("Objectif quotidien", draft.dailyGoal, AppSettings.DAILY_GOAL_RANGE, AppSettings.DAILY_GOAL_STEP, " pompes", state.pendingFor("Objectif quotidien")?.text()) { v ->
+                change { it.copy(dailyGoal = v) }
+            }
+            SwitchRow("Difficulté progressive (+5 pompes par défi, max 30)", draft.progressive, state.pendingFor("Difficulté progressive")?.text()) { v ->
+                change { it.copy(progressive = v) }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Mode caméra par défaut", style = PbText.Label, color = PbColors.TextPrimary)
+                ModeSelector(draft.defaultMode) { m -> change { it.copy(defaultMode = m) } }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Mode caméra par défaut", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = draft.defaultMode == ViewMode.FRONT, onClick = { change { it.copy(defaultMode = ViewMode.FRONT) } }, label = { Text("FACE") })
-                FilterChip(selected = draft.defaultMode == ViewMode.PROFILE, onClick = { change { it.copy(defaultMode = ViewMode.PROFILE) } }, label = { Text("PROFIL") })
+        SettingsSection("Jokers") {
+            IntStepperRow("Nombre par jour", draft.emergencyPerDay, AppSettings.EMERGENCY_PER_DAY_RANGE, 1, "", state.pendingFor("Jokers par jour")?.text()) { v ->
+                change { it.copy(emergencyPerDay = v) }
+            }
+            IntStepperRow("Durée", draft.emergencyMin, AppSettings.EMERGENCY_MIN_RANGE, 1, " min", state.pendingFor("Durée d'un joker")?.text()) { v ->
+                change { it.copy(emergencyMin = v) }
             }
         }
 
-        SwitchSetting("Difficulté progressive (+5 pompes par défi, max 30)", draft.progressive, state.pendingFor("Difficulté progressive")?.text()) { v ->
-            change { it.copy(progressive = v) }
+        SettingsSection("Son") {
+            SwitchRow("Bip à chaque pompe", draft.beep, null) { v -> change { it.copy(beep = v) } }
         }
-        SwitchSetting("Bip à chaque pompe", draft.beep, null) { v -> change { it.copy(beep = v) } }
 
-        Button(onClick = { confirming = true }, enabled = dirty, modifier = Modifier.fillMaxWidth()) { Text("Valider") }
-        OutlinedButton(onClick = { vm.reset() }, enabled = dirty, modifier = Modifier.fillMaxWidth()) { Text("Annuler les modifications") }
-        OutlinedButton(onClick = ::requestBack, modifier = Modifier.fillMaxWidth()) { Text("Retour") }
+        PbPillButton("Valider", onClick = { confirming = true }, enabled = dirty, modifier = Modifier.fillMaxWidth())
+        PbPillButton("Annuler les modifications", onClick = { vm.reset() }, filled = false, enabled = dirty, modifier = Modifier.fillMaxWidth())
+        PbPillButton("Retour", onClick = ::requestBack, filled = false, modifier = Modifier.fillMaxWidth())
     }
 }
 
-/** Curseur sur le brouillon ; [pending] = assouplissement déjà enregistré pour demain. */
+/** Carte groupée (rayon 28 dp) : titre de section puis une ligne par réglage. */
 @Composable
-private fun SliderSetting(
-    title: String, value: Int, range: IntRange, unit: String, pending: String?,
-    onChange: (Int) -> Unit,
+private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    PbCard(Modifier.fillMaxWidth()) {
+        Text(title, style = PbText.Label, fontWeight = FontWeight.Medium, color = PbColors.AccentBlue)
+        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+    }
+}
+
+/** Bouton rond tonal 40 dp (« − » / « + »). */
+@Composable
+private fun RoundStepButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).alpha(if (enabled) 1f else 0.38f).clip(CircleShape).background(PbColors.SurfaceHigh)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, description, Modifier.size(20.dp), tint = PbColors.TextPrimary) }
+}
+
+/** Ligne : libellé à gauche, valeur à droite, boutons « − » / « + » ; [pending] = assouplissement déjà prévu pour demain. */
+@Composable
+private fun StepperRow(
+    label: String, value: String, pending: String?, canMinus: Boolean, canPlus: Boolean, onMinus: () -> Unit, onPlus: () -> Unit,
 ) {
-    val unitText = if (unit.isEmpty()) "" else " $unit"
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        Text("$title : $value$unitText", style = MaterialTheme.typography.titleMedium)
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.roundToInt()) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first - 1).coerceAtLeast(0),
-        )
-        pending?.let { Text(it, color = StatusRed, style = MaterialTheme.typography.bodySmall) }
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f).padding(end = 8.dp))
+            Text(value, style = PbText.Label, color = PbColors.TextSecondary, textAlign = TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 10.dp))
+            RoundStepButton(Icons.Filled.Remove, "Moins", canMinus, onMinus)
+            Spacer(Modifier.width(8.dp))
+            RoundStepButton(Icons.Filled.Add, "Plus", canPlus, onPlus)
+        }
+        pending?.let { Text(it, color = StatusRed, style = PbText.Badge, modifier = Modifier.padding(top = 2.dp)) }
     }
 }
 
 @Composable
-private fun SwitchSetting(title: String, checked: Boolean, pending: String?, onChange: (Boolean) -> Unit) {
+private fun IntStepperRow(label: String, value: Int, range: IntRange, step: Int, unit: String, pending: String?, onChange: (Int) -> Unit) {
+    StepperRow(
+        label, "$value$unit", pending,
+        canMinus = value > range.first, canPlus = value < range.last,
+        onMinus = { onChange((value - step).coerceIn(range)) },
+        onPlus = { onChange((value + step).coerceIn(range)) },
+    )
+}
+
+@Composable
+private fun SwitchRow(title: String, checked: Boolean, pending: String?, onChange: (Boolean) -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, Modifier.weight(1f).padding(end = 12.dp))
-            Switch(checked = checked, onCheckedChange = onChange)
+            Text(title, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f).padding(end = 12.dp))
+            Switch(
+                checked = checked, onCheckedChange = onChange,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = PbColors.ButtonFill, checkedThumbColor = PbColors.OnButtonFill, checkedBorderColor = PbColors.ButtonFill,
+                    uncheckedTrackColor = PbColors.SurfaceHigh, uncheckedThumbColor = PbColors.Outline, uncheckedBorderColor = PbColors.Outline,
+                ),
+            )
         }
-        pending?.let { Text(it, color = StatusRed, style = MaterialTheme.typography.bodySmall) }
+        pending?.let { Text(it, color = StatusRed, style = PbText.Badge) }
+    }
+}
+
+/** Bouton segmenté M3 FACE / PROFIL. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModeSelector(mode: ViewMode, onChange: (ViewMode) -> Unit) {
+    val options = listOf(ViewMode.FRONT to "FACE", ViewMode.PROFILE to "PROFIL")
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, (m, label) ->
+            SegmentedButton(
+                selected = mode == m, onClick = { onChange(m) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = PbColors.SegmentActive, activeContentColor = PbColors.OnSegmentActive, activeBorderColor = PbColors.Outline,
+                    inactiveContainerColor = Color.Transparent, inactiveContentColor = PbColors.TextSecondary, inactiveBorderColor = PbColors.Outline,
+                ),
+            ) { Text(label) }
+        }
     }
 }
 

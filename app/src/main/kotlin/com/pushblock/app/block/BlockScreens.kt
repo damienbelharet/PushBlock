@@ -74,14 +74,14 @@ fun BlockScreen(appName: String?, required: Int, challengeLabel: String?, emerge
         )
         Button(onClick = onStart) { Text("Commencer le défi", fontSize = 20.sp, modifier = Modifier.padding(8.dp)) }
         OutlinedButton(onClick = { confirming = true }, enabled = emergencyLeft > 0, modifier = Modifier.padding(top = 24.dp)) {
-            Text("Déblocage d'urgence ($emergencyLeft restants)")
+            Text("Joker ($emergencyLeft restants)")
         }
     }
 }
 
 /** Confirmation du déblocage d'urgence : le bouton de confirmation n'est actif qu'après 10 s. */
 @Composable
-private fun EmergencyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun EmergencyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     var secondsLeft by remember { mutableIntStateOf(10) }
     LaunchedEffect(Unit) {
         while (secondsLeft > 0) {
@@ -91,7 +91,7 @@ private fun EmergencyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Déblocage d'urgence") },
+        title = { Text("Joker") },
         text = { Text("Tu auras quelques minutes sans blocage, puis le blocage reviendra. Ton temps du jour n'est pas remis à zéro.") },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = secondsLeft == 0) {

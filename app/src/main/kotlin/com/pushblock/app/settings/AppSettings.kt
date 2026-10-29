@@ -8,6 +8,8 @@ data class AppSettings(
     /** Applis surveillées -> seuil quotidien propre à chacune, en minutes. */
     val apps: Map<String, Int> = Constants.DEFAULT_MONITORED_PACKAGES.associateWith { DEFAULT_THRESHOLD_MIN },
     val pushUps: Int = DEFAULT_PUSHUPS,
+    /** Objectif quotidien de pompes (toutes pompes du jour confondues). */
+    val dailyGoal: Int = DEFAULT_DAILY_GOAL,
     val emergencyPerDay: Int = DEFAULT_EMERGENCY_PER_DAY,
     val emergencyMin: Int = DEFAULT_EMERGENCY_MIN,
     val defaultMode: ViewMode = ViewMode.FRONT,
@@ -22,6 +24,7 @@ data class AppSettings(
     fun clamped() = copy(
         apps = apps.mapValues { it.value.coerceIn(THRESHOLD_RANGE) },
         pushUps = pushUps.coerceIn(PUSHUPS_RANGE),
+        dailyGoal = dailyGoal.coerceIn(DAILY_GOAL_RANGE),
         emergencyPerDay = emergencyPerDay.coerceIn(EMERGENCY_PER_DAY_RANGE),
         emergencyMin = emergencyMin.coerceIn(EMERGENCY_MIN_RANGE),
     )
@@ -31,10 +34,13 @@ data class AppSettings(
     companion object {
         const val DEFAULT_THRESHOLD_MIN = 15
         const val DEFAULT_PUSHUPS = 10
+        const val DEFAULT_DAILY_GOAL = 50
         const val DEFAULT_EMERGENCY_PER_DAY = 2
         const val DEFAULT_EMERGENCY_MIN = 5
         val THRESHOLD_RANGE = 5..120
         val PUSHUPS_RANGE = 5..50
+        val DAILY_GOAL_RANGE = 10..300
+        const val DAILY_GOAL_STEP = 10
         val EMERGENCY_PER_DAY_RANGE = 0..5
         val EMERGENCY_MIN_RANGE = 1..15
     }
@@ -78,6 +84,8 @@ data class SettingsState(
                 if (old != null && new != null) minOf(old, new) else new ?: old!!
             },
             pushUps = maxOf(a.pushUps, d.pushUps),
+            // Objectif plus haut = plus dur : immédiat ; plus bas : demain.
+            dailyGoal = maxOf(a.dailyGoal, d.dailyGoal),
             emergencyPerDay = minOf(a.emergencyPerDay, d.emergencyPerDay),
             emergencyMin = minOf(a.emergencyMin, d.emergencyMin),
             progressive = a.progressive || d.progressive,
@@ -104,8 +112,9 @@ data class SettingsState(
             if (act != null && act != req) add(PendingChange("Seuil ${AppLabels.of(pkg)}", "$act", "$req min"))
         }
         if (requested.pushUps != active.pushUps) add(PendingChange("Pompes par défi", "${active.pushUps}", "${requested.pushUps}"))
-        if (requested.emergencyPerDay != active.emergencyPerDay) add(PendingChange("Urgences par jour", "${active.emergencyPerDay}", "${requested.emergencyPerDay}"))
-        if (requested.emergencyMin != active.emergencyMin) add(PendingChange("Durée d'une urgence", "${active.emergencyMin}", "${requested.emergencyMin} min"))
+        if (requested.dailyGoal != active.dailyGoal) add(PendingChange("Objectif quotidien", "${active.dailyGoal}", "${requested.dailyGoal}"))
+        if (requested.emergencyPerDay != active.emergencyPerDay) add(PendingChange("Jokers par jour", "${active.emergencyPerDay}", "${requested.emergencyPerDay}"))
+        if (requested.emergencyMin != active.emergencyMin) add(PendingChange("Durée d'un joker", "${active.emergencyMin}", "${requested.emergencyMin} min"))
         if (requested.progressive != active.progressive) add(PendingChange("Difficulté progressive", "activée", "désactivée"))
         val removed = packagesPendingRemoval()
         if (removed.isNotEmpty()) add(PendingChange("Applis surveillées", "${active.apps.size}", "${requested.apps.size} (${removed.size} retirée(s))"))
@@ -149,8 +158,9 @@ data class SettingsState(
                 if (from != to) add(SettingChange("Seuil ${AppLabels.of(pkg)}", "$from min", "$to min", immediate = to <= (a.apps[pkg] ?: Int.MAX_VALUE)))
             }
             if (d.pushUps != r.pushUps) add(SettingChange("Pompes par défi", "${r.pushUps}", "${d.pushUps}", d.pushUps >= a.pushUps))
-            if (d.emergencyPerDay != r.emergencyPerDay) add(SettingChange("Urgences par jour", "${r.emergencyPerDay}", "${d.emergencyPerDay}", d.emergencyPerDay <= a.emergencyPerDay))
-            if (d.emergencyMin != r.emergencyMin) add(SettingChange("Durée d'une urgence", "${r.emergencyMin} min", "${d.emergencyMin} min", d.emergencyMin <= a.emergencyMin))
+            if (d.dailyGoal != r.dailyGoal) add(SettingChange("Objectif quotidien", "${r.dailyGoal}", "${d.dailyGoal}", d.dailyGoal >= a.dailyGoal))
+            if (d.emergencyPerDay != r.emergencyPerDay) add(SettingChange("Jokers par jour", "${r.emergencyPerDay}", "${d.emergencyPerDay}", d.emergencyPerDay <= a.emergencyPerDay))
+            if (d.emergencyMin != r.emergencyMin) add(SettingChange("Durée d'un joker", "${r.emergencyMin} min", "${d.emergencyMin} min", d.emergencyMin <= a.emergencyMin))
             if (d.progressive != r.progressive) add(SettingChange("Difficulté progressive", onOff(r.progressive), onOff(d.progressive), d.progressive || !a.progressive))
             if (d.defaultMode != r.defaultMode) add(SettingChange("Mode caméra par défaut", r.defaultMode.name, d.defaultMode.name, true))
             if (d.beep != r.beep) add(SettingChange("Bip à chaque pompe", onOff(r.beep), onOff(d.beep), true))
@@ -176,6 +186,7 @@ data class SettingsState(
         return draft.copy(
             apps = apps,
             pushUps = if (draft.pushUps == r.pushUps) a.pushUps else draft.pushUps,
+            dailyGoal = if (draft.dailyGoal == r.dailyGoal) a.dailyGoal else draft.dailyGoal,
             emergencyPerDay = if (draft.emergencyPerDay == r.emergencyPerDay) a.emergencyPerDay else draft.emergencyPerDay,
             emergencyMin = if (draft.emergencyMin == r.emergencyMin) a.emergencyMin else draft.emergencyMin,
             progressive = if (draft.progressive == r.progressive) a.progressive else draft.progressive,

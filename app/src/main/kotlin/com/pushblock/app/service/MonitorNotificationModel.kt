@@ -30,14 +30,14 @@ data class MonitorNotificationModel(
                 val label = AppLabels.of(fg)
                 return when {
                     s.graceOf(fg) > nowMs ->
-                        MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "$label débloquée — temps avant fin de l'urgence", s.graceOf(fg))
+                        MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "$label débloquée — temps avant fin du joker", s.graceOf(fg))
                     s.isBlocked(fg) -> blockedText(label)
                     else -> MonitorNotificationModel(Kind.COUNTDOWN_BLOCK, "$label — temps restant avant blocage", nowMs + s.remainingMs(fg))
                 }
             }
             val graced = s.usage.keys.filter { s.graceOf(it) > nowMs && s.isBlocked(it) }.maxByOrNull { s.graceOf(it) }
             if (graced != null) {
-                return MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "${AppLabels.of(graced)} débloquée — temps avant fin de l'urgence", s.graceOf(graced))
+                return MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "${AppLabels.of(graced)} débloquée — temps avant fin du joker", s.graceOf(graced))
             }
             val blocked = s.blocked.firstOrNull { it in s.usage }
             if (blocked != null) return blockedText(AppLabels.of(blocked))

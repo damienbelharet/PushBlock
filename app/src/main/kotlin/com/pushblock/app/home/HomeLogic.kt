@@ -1,0 +1,113 @@
+package com.pushblock.app.home
+
+import com.pushblock.app.stats.StatsData
+
+/** Couleur d'usage d'une barre de temps, par rapport à la limite. */
+enum class UsageLevel { GREEN, YELLOW, ORANGE, RED }
+
+/** Une appli surveillée telle que l'Accueil l'affiche. */
+data class AppRow(
+    val pkg: String,
+    val label: String,
+    val usedMs: Long,
+    val thresholdMs: Long,
+    val blocked: Boolean,
+    /** Temps de joker restant (ms) ; 0 hors joker. */
+    val jokerLeftMs: Long = 0L,
+    /** Durée totale du joker en cours (ms), pour la barre qui se vide. */
+    val jokerTotalMs: Long = 0L,
+) {
+    /** Un joker est en cours sur cette appli (elle reste « bloquée » pour le minuteur, mais utilisable). */
+    val jokerActive: Boolean get() = blocked && jokerLeftMs > 0L
+    /** Part du joker restante, bornée à 0..1. */
+    val jokerFraction: Float get() = if (jokerTotalMs <= 0L) 0f else (jokerLeftMs.toFloat() / jokerTotalMs).coerceIn(0f, 1f)
+
+    val remainingMs: Long get() = (thresholdMs - usedMs).coerceAtLeast(0L)
+    /** Part de la limite consommée, bornée à 0..1 (pour la longueur de la barre). */
+    val fraction: Float get() = if (thresholdMs <= 0L) 1f else (usedMs.toFloat() / thresholdMs).coerceIn(0f, 1f)
+    val level: UsageLevel get() = if (blocked) UsageLevel.RED else HomeLogic.usageLevel(usedMs, thresholdMs)
+}
+
+data class HomeSummary(val title: String, val subtitle: String)
+
+/** Logique pure de l'Accueil : couleur d'usage, série de jours, phrase-résumé. */
+object HomeLogic {
+    /** Vert < 70 % · jaune 70-90 % · orange 90-100 % · rouge dès 100 % (limite atteinte ou dépassée). */
+    fun usageLevel(usedMs: Long, thresholdMs: Long): UsageLevel = when {
+        thresholdMs <= 0L || usedMs >= thresholdMs -> UsageLevel.RED
+        usedMs * 100 >= thresholdMs * 90 -> UsageLevel.ORANGE
+        usedMs * 100 >= thresholdMs * 70 -> UsageLevel.YELLOW
+        else -> UsageLevel.GREEN
+    }
+
+    /**
+     * Nombre de jours d'affilée sous les limites, aujourd'hui compris. Un jour est « sous les limites » si aucun défi
+     * ni joker n'a été utilisé et qu'aucune appli actuellement surveillée n'a atteint sa limite. Les jours sans
+     * statistiques comptent (aucun usage), mais pas ceux d'avant la première statistique enregistrée.
+     * Si une appli est bloquée en ce moment, aujourd'hui échoue : série à 0.
+     */
+    fun streak(stats: StatsData, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean): Int {
+        if (blockedNow) return 0
+        val first = stats.days.keys.minOrNull() ?: today
+        var n = 0
+        var day = today
+        while (day >= first && underLimits(stats, day, thresholdsMs)) {
+            n++
+            day--
+        }
+        return n
+    }
+
+    private fun underLimits(stats: StatsData, day: Long, thresholdsMs: Map<String, Long>): Boolean {
+        val d = stats.days[day] ?: return true
+        if (d.challenges > 0 || d.emergencies > 0) return false
+        if (d.perApp.isEmpty()) {
+            // Ancienne ligne sans détail par appli : on compare le total à la plus petite limite.
+            val min = thresholdsMs.values.minOrNull() ?: return true
+            return d.usageMs < min
+        }
+        return d.perApp.none { (pkg, ms) -> thresholdsMs[pkg]?.let { ms >= it } == true }
+    }
+
+    /** « N jours d'affilée sous tes limites. » (ou invitation à lancer la série). */
+    fun streakLine(streak: Int): String = when {
+        streak <= 0 -> "Reste sous tes limites pour lancer ta série."
+        streak == 1 -> "1 jour d'affilée sous tes limites."
+        else -> "$streak jours d'affilée sous tes limites."
+    }
+
+    /**
+     * Phrase-résumé : « X bloquée » si une appli est bloquée ; « Tout est sous contrôle » s'il reste de la marge
+     * partout (toutes les applis en vert) ; sinon « Plus que N min sur X aujourd'hui » pour l'appli la plus proche
+     * de sa limite.
+     */
+    fun summary(apps: List<AppRow>, streak: Int): HomeSummary {
+        val line = streakLine(streak)
+        val jokers = apps.filter { it.jokerActive }
+        val blocked = apps.filter { it.blocked && !it.jokerActive }
+        val title = when {
+            apps.isEmpty() -> "Aucune appli surveillée"
+            blocked.isEmpty() && jokers.isNotEmpty() -> "Joker actif sur ${jokers[0].label} · ${clock(jokers[0].jokerLeftMs)}"
+            blocked.size == 1 -> "${blocked[0].label} bloquée"
+            blocked.size > 1 -> "${blocked.size} applis bloquées"
+            else -> {
+                val closest = apps.maxBy { if (it.thresholdMs <= 0L) 1.0 else it.usedMs.toDouble() / it.thresholdMs }
+                if (closest.level == UsageLevel.GREEN) "Tout est sous contrôle"
+                else "Plus que ${minutesCeil(closest.remainingMs)} min sur ${closest.label} aujourd'hui"
+            }
+        }
+        return HomeSummary(title, line)
+    }
+
+    /** Objectif quotidien atteint : les pompes du jour (tous défis) égalent ou dépassent l'objectif. */
+    fun goalReached(pushUpsToday: Int, goal: Int): Boolean = pushUpsToday > 0 && pushUpsToday >= goal
+
+    /** Décompte « m:ss », à la seconde (arrondi au-dessus : jamais 0:00 tant qu'il reste du temps). */
+    fun clock(ms: Long): String {
+        val s = (ms.coerceAtLeast(0L) + 999L) / 1000L
+        return "%d:%02d".format(s / 60, s % 60)
+    }
+
+    /** Minutes entières arrondies au-dessus (jamais 0 tant qu'il reste du temps). */
+    fun minutesCeil(ms: Long): Long = (ms + 59_999L) / 60_000L
+}

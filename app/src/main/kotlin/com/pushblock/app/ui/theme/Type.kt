@@ -36,11 +36,12 @@ val PushBlockTypography = Typography(
         fontSize = 32.sp,
         lineHeight = 40.sp,
     ),
+    // Phrase-résumé d'un onglet.
     headlineMedium = TextStyle(
         fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 28.sp,
-        lineHeight = 36.sp,
+        lineHeight = 34.sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.Default,
@@ -48,10 +49,11 @@ val PushBlockTypography = Typography(
         fontSize = 24.sp,
         lineHeight = 32.sp,
     ),
+    // Titre d'onglet.
     titleLarge = TextStyle(
         fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
         lineHeight = 28.sp,
     ),
     titleMedium = TextStyle(
@@ -90,3 +92,13 @@ val PushBlockTypography = Typography(
         letterSpacing = 0.5.sp
     )
 )
+
+/** Styles de docs/DESIGN.md qui n'ont pas d'équivalent Material. */
+object PbText {
+    /** Sous-titre sous la phrase-résumé (couleur secondaire à appliquer). */
+    val Subtitle = TextStyle(fontFamily = FontFamily.Default, fontSize = 16.sp, lineHeight = 23.sp)
+    /** Grands chiffres (28 à 34 sp). */
+    val BigNumber = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 34.sp, lineHeight = 40.sp)
+    val Label = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 20.sp)
+    val Badge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp)
+}

@@ -72,7 +72,7 @@ fun StatsScreen(onBack: () -> Unit) {
         }
 
         HorizontalDivider()
-        TableRow("Jour", "Temps", "Défis", "Pompes", "Urgences", header = true)
+        TableRow("Jour", "Temps", "Défis", "Pompes", "Jokers", header = true)
         week.reversed().forEach { (day, s) -> TableRow(dayLabel(day), minutes(s.usageMs), "${s.challenges}", "${s.pushUps}", "${s.emergencies}") }
         // Détail du jour : le temps par appli (la colonne « Temps » du tableau reste le total).
         val perApp = data.today(today).perApp.entries.sortedByDescending { it.value }

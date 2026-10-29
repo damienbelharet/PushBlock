@@ -98,7 +98,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
                     (if (graceLeft > 0) " · grâce ${mmss(graceLeft)}" else ""),
             )
         }
-        Text("Urgences restantes : ${state.emergencyLeft} / ${state.emergencyPerDay} (durée ${block.emergencyMs / 1000} s)")
+        Text("Jokers restants : ${state.emergencyLeft} / ${state.emergencyPerDay} (durée ${block.emergencyMs / 1000} s)")
         Text("Désactivations de l'accessibilité : $disableCount")
         if (!autoTime) Text("⚠ Heure automatique désactivée : l'horloge peut être modifiée à la main", color = MaterialTheme.colorScheme.error)
         Text("Défis réussis aujourd'hui : ${state.challengesToday}")
@@ -117,11 +117,11 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
                 }
             },
         ) { Text("Défi par défaut (10 pompes, grâce 0)") }
-        Button(onClick = { BlockSettings.update(context) { it.copy(emergencyMs = 30_000L) } }) { Text("Durée d'urgence = 30 s (test)") }
+        Button(onClick = { BlockSettings.update(context) { it.copy(emergencyMs = 30_000L) } }) { Text("Durée de joker = 30 s (test)") }
         OutlinedButton(onClick = { BlockSettings.update(context) { it.copy(emergencyMs = BlockConfig.DEFAULT_EMERGENCY_MS) } }) {
-            Text("Durée d'urgence par défaut (5 min)")
+            Text("Durée de joker par défaut (5 min)")
         }
-        Button(onClick = { UsageTracker.reloadEmergencies() }) { Text("Recharger les urgences") }
+        Button(onClick = { UsageTracker.reloadEmergencies() }) { Text("Recharger les jokers") }
         Button(onClick = { choosingBlock = true }, enabled = state.usage.isNotEmpty()) { Text("Forcer le blocage…") }
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")

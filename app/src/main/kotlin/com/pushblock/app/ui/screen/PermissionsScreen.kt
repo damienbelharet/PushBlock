@@ -41,8 +41,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.pushblock.app.permissions.PermissionChecker
 import com.pushblock.app.permissions.PermissionStatus
 
-val StatusGreen = Color(0xFF2E7D32)
-val StatusRed = Color(0xFFC62828)
+val StatusGreen = com.pushblock.app.ui.theme.PbColors.UsageGreen
+val StatusRed = com.pushblock.app.ui.theme.PbColors.UsageRed
 
 /** Parcours des permissions : une ligne par élément, statut revérifié à chaque retour sur l'écran. */
 @SuppressLint("BatteryLife")

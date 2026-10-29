@@ -80,17 +80,17 @@ class BlockOverlay(
         })
         val left = UsageTracker.state.value.emergencyLeft
         root.addView(Button(context).apply {
-            text = "Déblocage d'urgence ($left restants)"
+            text = "Joker ($left restants)"
             isEnabled = left > 0
             setOnClickListener { renderConfirm() }
         })
     }
 
-    /** Confirmation du déblocage d'urgence : le bouton n'est actif qu'après 10 s. */
+    /** Confirmation du joker : le bouton n'est actif qu'après 10 s. */
     private fun renderConfirm() {
         val root = content ?: return
         root.removeAllViews()
-        root.addView(text("Déblocage d'urgence", 28f, bold = true))
+        root.addView(text("Joker", 28f, bold = true))
         root.addView(text("Tu auras quelques minutes sans blocage, puis le blocage reviendra. Ton temps du jour n'est pas remis à zéro.", 18f)
             .apply { setPadding(0, dp(24), 0, dp(24)) })
         val confirm = Button(context).apply { isEnabled = false; setOnClickListener { onEmergency() } }

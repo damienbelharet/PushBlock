@@ -55,7 +55,7 @@ class SettingsDraftTest {
         assertFalse(find("Seuil Instagram Lite").immediate)
         assertTrue(find("Appli ajoutée").immediate)
         assertFalse(find("Pompes par défi").immediate)
-        assertTrue(find("Urgences par jour").immediate)
+        assertTrue(find("Jokers par jour").immediate)
         assertTrue(find("Mode caméra par défaut").immediate)
         assertEquals(6, changes.size)
 
