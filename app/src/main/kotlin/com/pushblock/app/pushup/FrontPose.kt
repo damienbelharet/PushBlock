@@ -19,12 +19,19 @@ enum class FrontSignal(val label: String, val isAngle: Boolean) {
 
 /** Réglages du mode FACE (valeurs provisoires, à affiner avec tes enregistrements). */
 data class FrontConfig(
-    val signal: FrontSignal = FrontSignal.WRIST_RATIO,
-    /** Position normalisée (0 = bas calibré, 1 = haut calibré) au-dessus de laquelle on est "en haut". */
-    val upFraction: Double = 0.7,
-    /** Position normalisée en dessous de laquelle on est "en bas". */
-    val downFraction: Double = 0.3,
-    val smoothingAlpha: Double = 0.5,
+    val signal: FrontSignal = FrontSignal.ELBOW_2D,
+    /** RELATIVE : amplitude relative seule ; ABSOLUTE : seuils fixes seuls ; EITHER : le premier qui se déclenche. */
+    val detectionMode: RepDetectionMode = RepDetectionMode.RELATIVE,
+    /** Position normalisée (0 = bas calibré, 1 = haut calibré) au-dessus de laquelle on est "en haut" (seuils fixes). */
+    val upFraction: Double = 0.55,
+    /** Position normalisée en dessous de laquelle on est "en bas" (seuils fixes). */
+    val downFraction: Double = 0.40,
+    /** Amplitude relative : fraction de la plage calibrée à descendre puis à remonter pour une rep. */
+    val repAmplitudeFraction: Double = 0.5,
+    /** Après la calibration, haut/bas = médiane des sommets/creux des [adaptReps] dernières reps. */
+    val adaptRange: Boolean = true,
+    val adaptReps: Int = 3,
+    val smoothingAlpha: Double = 0.7,
     val minRepDurationMs: Long = 350,
     val positionToleranceMs: Long = 400,
     val minInFrameLikelihood: Float = 0.5f,
@@ -43,6 +50,8 @@ data class FrontConfig(
     init {
         require(downFraction < upFraction) { "downFraction doit être < upFraction" }
         require(smoothingAlpha > 0.0 && smoothingAlpha <= 1.0)
+        require(repAmplitudeFraction > 0.0 && repAmplitudeFraction < 1.0)
+        require(adaptReps >= 1)
     }
 
     fun minAmplitude(signal: FrontSignal) = if (signal.isAngle) minAmplitudeDeg else minAmplitudeRatio
@@ -164,7 +173,7 @@ data class FrontState(
 
 /**
  * Compteur provisoire du mode FACE : calibration sur [FrontConfig.calibrationReps] pompes (haut/bas appris),
- * puis seuils relatifs à la plage avec hystérésis (70 % / 30 %). Garde-fou : épaules visibles et horizontales,
+ * puis détection par amplitude relative (X % de la plage) et/ou seuils fixes avec hystérésis, plage adaptée au rythme. Garde-fou : épaules visibles et horizontales,
  * poignets sous les épaules, pas de déplacement latéral, amplitude minimale. Pur Kotlin.
  */
 class FrontCounter(config: FrontConfig = FrontConfig()) {
@@ -190,6 +199,18 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
     private var top = 0.0
     private var bottom = 0.0
     private var upSinceMs = 0L
+    private var calibAmplitude = 0.0
+    /** Extrêmes du signal filtré depuis le début de la calibration / de la dernière rep de calibration. */
+    private var winMax = 0.0
+    private var winMin = 0.0
+    // Amplitude relative : sommet / creux courants (en position normalisée) et valeurs brutes filtrées associées
+    private var peakPos = 0.0
+    private var troughPos = 0.0
+    private var peakValue = 0.0
+    private var troughValue = 0.0
+    private var peakTimeMs = 0L
+    private val recentTops = ArrayDeque<Double>()
+    private val recentBottoms = ArrayDeque<Double>()
 
     fun updateConfig(c: FrontConfig) {
         val signalChanged = c.signal != config.signal
@@ -201,6 +222,7 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
     fun recalibrate() {
         filter.reset(); startSamples.clear(); armed = false
         topSum = 0.0; bottomSum = 0.0; calibReps = 0
+        recentTops.clear(); recentBottoms.clear()
         inExcursion = false; excursionExtreme = 0.0; lateralRefX = null; invalidSinceMs = null
         state = FrontState(count = state.count)
     }
@@ -236,11 +258,15 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
 
     private fun waitingStart(v: Double): FrontState {
         startSamples.add(v)
-        if (startSamples.size < START_SAMPLES) {
+        // niveau de départ = fenêtre stable : on ne calibre pas pendant que le signal bouge encore
+        while (startSamples.size > START_SAMPLES) startSamples.removeAt(0)
+        if (startSamples.size < START_SAMPLES ||
+            startSamples.max() - startSamples.min() > START_STABILITY * config.minAmplitude(config.signal)) {
             state = state.copy(filtered = v, message = MSG_HOLD_TOP)
             return state
         }
         start = startSamples.sorted()[startSamples.size / 2]
+        winMax = startSamples.max(); winMin = startSamples.min()
         armed = true
         state = state.copy(stage = FrontStage.CALIBRATING, filtered = v,
             message = calibMessage(0))
@@ -250,6 +276,7 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
     private fun calibrating(v: Double): FrontState {
         val minAmp = config.minAmplitude(config.signal)
         val dev = v - start
+        winMax = maxOf(winMax, v); winMin = minOf(winMin, v)
         if (!inExcursion) {
             if (abs(dev) < minAmp) armed = true
             else if (armed) { inExcursion = true; excursionExtreme = dev }
@@ -258,8 +285,11 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
             // retour au haut : écart redescendu sous 40 % de l'excursion
             if (abs(dev) <= 0.4 * abs(excursionExtreme)) {
                 calibReps++
-                topSum += start
-                bottomSum += start + excursionExtreme
+                // haut = extrême du côté opposé à l'excursion (le niveau initial peut être pris en pleine montée)
+                val down = excursionExtreme < 0
+                topSum += if (down) winMax else winMin
+                bottomSum += if (down) winMin else winMax
+                winMax = v; winMin = v
                 inExcursion = false; excursionExtreme = 0.0; armed = false
                 if (calibReps >= config.calibrationReps) return finishCalibration(v)
             }
@@ -277,10 +307,13 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
             return state
         }
         upSinceMs = 0L
+        calibAmplitude = abs(top - bottom)
+        peakPos = position(v); troughPos = peakPos; peakValue = v; troughValue = v; peakTimeMs = 0L
         state = state.copy(
-            stage = FrontStage.COUNTING, phase = PushUpPhase.UP, filtered = v,
+            // la fin de la calibration tombe en pleine remontée : on attend d'être revenu en haut avant de compter
+            stage = FrontStage.COUNTING, phase = PushUpPhase.NOT_IN_POSITION, filtered = v,
             calibrationRepsDone = calibReps, topValue = top, bottomValue = bottom,
-            position = position(v), message = null,
+            position = position(v), message = MSG_EXTEND,
         )
         return state
     }
@@ -292,21 +325,54 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
         val pos = position(v)
         var phase = state.phase
         var count = state.count
+        val c = config
+        val useAbs = c.detectionMode != RepDetectionMode.RELATIVE
+        val useRel = c.detectionMode != RepDetectionMode.ABSOLUTE
+        val x = c.repAmplitudeFraction
         when (phase) {
-            PushUpPhase.NOT_IN_POSITION -> if (pos >= config.upFraction) { phase = PushUpPhase.UP; upSinceMs = t }
-            PushUpPhase.UP -> {
-                if (pos > config.upFraction) upSinceMs = t   // dernier instant "en haut"
-                if (pos <= config.downFraction) phase = PushUpPhase.DOWN
+            PushUpPhase.NOT_IN_POSITION -> if (pos >= c.upFraction || (useRel && pos >= 1 - x)) {
+                phase = PushUpPhase.UP; upSinceMs = t; startPeak(pos, v, t)
             }
-            PushUpPhase.DOWN -> if (pos >= config.upFraction) {
-                phase = PushUpPhase.UP
-                if (t - upSinceMs >= config.minRepDurationMs) count++
-                upSinceMs = t
+            PushUpPhase.UP -> {
+                if (pos > c.upFraction) upSinceMs = t   // dernier instant "en haut"
+                if (pos >= peakPos) startPeak(pos, v, t)
+                if ((useAbs && pos <= c.downFraction) || (useRel && peakPos - pos >= x)) {
+                    phase = PushUpPhase.DOWN; troughPos = pos; troughValue = v
+                }
+            }
+            PushUpPhase.DOWN -> {
+                if (pos <= troughPos) { troughPos = pos; troughValue = v }
+                if ((useAbs && pos >= c.upFraction) || (useRel && pos - troughPos >= x)) {
+                    phase = PushUpPhase.UP
+                    val sinceUp = if (useRel) t - peakTimeMs else t - upSinceMs
+                    if (sinceUp >= c.minRepDurationMs) {
+                        count++
+                        adaptRange(peakValue, troughValue)
+                    }
+                    upSinceMs = t; startPeak(pos, v, t)
+                }
             }
         }
-        state = state.copy(count = count, phase = phase, filtered = v, position = pos,
+        state = state.copy(count = count, phase = phase, filtered = v, position = position(v),
+            topValue = top, bottomValue = bottom,
             message = if (phase == PushUpPhase.NOT_IN_POSITION) MSG_EXTEND else null)
         return state
+    }
+
+    private fun startPeak(pos: Double, v: Double, t: Long) {
+        peakPos = pos; peakValue = v; peakTimeMs = t
+    }
+
+    /** Haut/bas = médiane des sommets/creux des dernières reps (rythme réel, pas le niveau statique). */
+    private fun adaptRange(topV: Double, bottomV: Double) {
+        if (!config.adaptRange) return
+        recentTops.addLast(topV); recentBottoms.addLast(bottomV)
+        while (recentTops.size > config.adaptReps) { recentTops.removeFirst(); recentBottoms.removeFirst() }
+        val newTop = recentTops.sorted()[recentTops.size / 2]
+        val newBottom = recentBottoms.sorted()[recentBottoms.size / 2]
+        // garde-fou : une série de demi-pompes ne doit pas faire fondre la plage
+        if (abs(newTop - newBottom) < MIN_ADAPT_RATIO * calibAmplitude) return
+        top = newTop; bottom = newBottom
     }
 
     private fun invalid(t: Long, message: String): FrontState {
@@ -329,6 +395,10 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
 
     companion object {
         const val START_SAMPLES = 8
+        /** Étendue max de la fenêtre de départ, en fraction de l'amplitude minimale. */
+        const val START_STABILITY = 0.5
+        /** La plage adaptée ne peut pas descendre sous cette part de l'amplitude calibrée. */
+        const val MIN_ADAPT_RATIO = 0.6
         const val MSG_FACE_CAMERA = "Mets-toi face à la caméra, bras tendus"
         const val MSG_HOLD_TOP = "Bras tendus, reste immobile…"
         const val MSG_SHOULDERS = "Épaules non visibles : recule un peu"

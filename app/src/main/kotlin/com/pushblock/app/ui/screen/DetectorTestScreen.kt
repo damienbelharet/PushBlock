@@ -448,7 +448,8 @@ private fun FrontMetrics(snapshot: DetectorSnapshot?, config: FrontConfig) {
         "d) coude 2D         ${f1(sig?.elbow2dDeg)}° ${mark(FrontSignal.ELBOW_2D)}",
         "── signal piloté ──",
         "filtré ${f2(fr?.filtered)}  haut ${f2(fr?.topValue)}  bas ${f2(fr?.bottomValue)}",
-        "position calibrée ${f2(fr?.position)}  (haut ≥ ${config.upFraction}, bas ≤ ${config.downFraction})",
+        "position calibrée ${f2(fr?.position)}  (${config.detectionMode.name}: X ${Math.round(config.repAmplitudeFraction * 100)} %, " +
+            "fixes haut ≥ ${config.upFraction}, bas ≤ ${config.downFraction})",
         "── garde-fou ──",
         "épaules ${f1(sig?.shoulderTiltDeg)}° ${sig?.shouldersOk?.let { if (it) "ok" else "NON" } ?: "—"}  " +
             "poignets ${sig?.wristsOk?.let { if (it) "ok" else "NON" } ?: "—"}  largeur ${f1(sig?.shoulderWidth)} px",
@@ -470,6 +471,22 @@ private fun FrontSettings(config: FrontConfig, onChange: (FrontConfig) -> Unit, 
                     else OutlinedButton(onClick = { onChange(config.copy(signal = sgn)) }) { Text(sgn.label, fontSize = 11.sp) }
                 }
             }
+        }
+        Text("Détection des reps", style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RepDetectionMode.entries.forEach { mode ->
+                val sel = config.detectionMode == mode
+                (if (sel) Button(onClick = { onChange(config.copy(detectionMode = mode)) }) { Text(mode.name, fontSize = 11.sp) }
+                else OutlinedButton(onClick = { onChange(config.copy(detectionMode = mode)) }) { Text(mode.name, fontSize = 11.sp) })
+            }
+        }
+        SettingSlider("Amplitude relative X (% de la plage)", config.repAmplitudeFraction.toFloat(), 0.2f..0.8f, 11,
+            "${Math.round(config.repAmplitudeFraction * 100)} %") {
+            onChange(config.copy(repAmplitudeFraction = (Math.round(it * 20) / 20.0).coerceIn(0.2, 0.8)))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Switch(checked = config.adaptRange, onCheckedChange = { onChange(config.copy(adaptRange = it)) })
+            Text("Plage adaptée au rythme (médiane des ${config.adaptReps} dernières reps)", fontSize = 12.sp)
         }
         SettingSlider("Seuil haut (fraction de la plage)", config.upFraction.toFloat(), 0.5f..0.95f, 8,
             String.format(Locale.US, "%.2f", config.upFraction)) {

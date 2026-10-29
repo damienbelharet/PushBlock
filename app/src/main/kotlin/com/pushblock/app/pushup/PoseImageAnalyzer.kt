@@ -40,6 +40,10 @@ class PoseImageAnalyzer(
     @Volatile
     private var closed = false
 
+    /** Détection de visages une frame sur [FACE_DETECTION_INTERVAL] seulement (coûteuse) ; dernier compte conservé entre-temps. */
+    private var framesSinceFaces = FACE_DETECTION_INTERVAL
+    private var lastPersonCount = 1
+
     private val faceDetector by lazy {
         FaceDetection.getClient(
             FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST).build(),
@@ -66,16 +70,21 @@ class PoseImageAnalyzer(
             val useMirror = mirror
             val input = InputImage.fromMediaImage(media, rotation)
             val poseTask = poseDetector.process(input)
-            val faceTask = if (detectFaces) faceDetector.process(input) else null
+            val faceTask = if (detectFaces && ++framesSinceFaces >= FACE_DETECTION_INTERVAL) {
+                framesSinceFaces = 0
+                faceDetector.process(input)
+            } else null
+            if (!detectFaces) { framesSinceFaces = FACE_DETECTION_INTERVAL; lastPersonCount = 1 }
             Tasks.whenAllComplete(listOfNotNull(poseTask, faceTask))
                 .addOnCompleteListener(executor) {
                     try {
                         val pose: Pose? = if (poseTask.isSuccessful) poseTask.result else null
                         val frame = pose?.let { MlKitPoseAdapter.toFrame(it, timestampMs, w, useMirror) }
-                        val persons = if (faceTask != null && faceTask.isSuccessful) {
+                        if (faceTask != null && faceTask.isSuccessful) {
                             val widths = faceTask.result.map { f -> f.boundingBox.width().toFloat() }
-                            if (widths.isEmpty()) 1 else PersonCounter.count(widths, otherPersonFaceRatio)
-                        } else 1
+                            lastPersonCount = if (widths.isEmpty()) 1 else PersonCounter.count(widths, otherPersonFaceRatio)
+                        }
+                        val persons = lastPersonCount
                         onSnapshot(detector.process(frame, timestampMs, w, h, rotation, persons))
                     } finally {
                         imageProxy.close()
@@ -84,6 +93,11 @@ class PoseImageAnalyzer(
         } catch (e: Exception) {
             imageProxy.close()
         }
+    }
+
+    companion object {
+        /** ~1 s à 29 FPS. */
+        const val FACE_DETECTION_INTERVAL = 10
     }
 
     fun close() {
