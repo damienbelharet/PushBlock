@@ -31,14 +31,16 @@ class BlockOverlay(
     private var content: LinearLayout? = null
     private var required = 0
     private var challengeLabel: String? = null
+    private var appName: String? = null
     private val handler = Handler(Looper.getMainLooper())
 
     val isShown: Boolean get() = view != null
 
-    fun show(required: Int, challengeLabel: String? = null) {
+    fun show(required: Int, challengeLabel: String? = null, appName: String? = null) {
         if (view != null) return
         this.required = required
         this.challengeLabel = challengeLabel
+        this.appName = appName
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -69,6 +71,7 @@ class BlockOverlay(
         handler.removeCallbacksAndMessages(null)
         root.removeAllViews()
         root.addView(text("Temps écoulé", 34f, bold = true))
+        appName?.let { root.addView(text(it, 22f).apply { setPadding(0, dp(8), 0, 0) }) }
         challengeLabel?.let { root.addView(text(it, 18f).apply { setPadding(0, dp(8), 0, 0) }) }
         root.addView(text("Fais $required pompes pour continuer.", 20f).apply { setPadding(0, dp(24), 0, dp(24)) })
         root.addView(Button(context).apply {

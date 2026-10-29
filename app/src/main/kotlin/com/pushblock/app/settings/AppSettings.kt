@@ -5,26 +5,28 @@ import com.pushblock.app.util.Constants
 
 /** Réglages de l'utilisateur (valeurs en unités d'affichage : minutes, pompes…). */
 data class AppSettings(
-    val thresholdMin: Int = DEFAULT_THRESHOLD_MIN,
+    /** Applis surveillées -> seuil quotidien propre à chacune, en minutes. */
+    val apps: Map<String, Int> = Constants.DEFAULT_MONITORED_PACKAGES.associateWith { DEFAULT_THRESHOLD_MIN },
     val pushUps: Int = DEFAULT_PUSHUPS,
-    val packages: Set<String> = Constants.DEFAULT_MONITORED_PACKAGES,
     val emergencyPerDay: Int = DEFAULT_EMERGENCY_PER_DAY,
     val emergencyMin: Int = DEFAULT_EMERGENCY_MIN,
     val defaultMode: ViewMode = ViewMode.FRONT,
-    /** +5 pompes par défi réussi aujourd'hui, max 30 (voir ChallengeProgression). */
+    /** +5 pompes par défi réussi aujourd'hui (toutes applis confondues), max 30 (voir ChallengeProgression). */
     val progressive: Boolean = false,
     /** Bip à chaque pompe comptée pendant le défi. */
     val beep: Boolean = false,
 ) {
+    val packages: Set<String> get() = apps.keys
+
     /** Même réglages avec les valeurs ramenées dans leurs bornes. */
     fun clamped() = copy(
-        thresholdMin = thresholdMin.coerceIn(THRESHOLD_RANGE),
+        apps = apps.mapValues { it.value.coerceIn(THRESHOLD_RANGE) },
         pushUps = pushUps.coerceIn(PUSHUPS_RANGE),
         emergencyPerDay = emergencyPerDay.coerceIn(EMERGENCY_PER_DAY_RANGE),
         emergencyMin = emergencyMin.coerceIn(EMERGENCY_MIN_RANGE),
     )
 
-    fun timerSettings() = TimerSettings(thresholdMin * 60_000L, packages, emergencyPerDay)
+    fun timerSettings() = TimerSettings(apps.mapValues { it.value * 60_000L }, emergencyPerDay)
 
     companion object {
         const val DEFAULT_THRESHOLD_MIN = 15
@@ -38,20 +40,27 @@ data class AppSettings(
     }
 }
 
-/** La part des réglages que lit le minuteur. */
-data class TimerSettings(val thresholdMs: Long, val packages: Set<String>, val emergencyPerDay: Int)
+/** La part des réglages que lit le minuteur : seuil de chaque appli (ms) et urgences par jour. */
+data class TimerSettings(val thresholds: Map<String, Long>, val emergencyPerDay: Int) {
+    val packages: Set<String> get() = thresholds.keys
+}
 
 /** Réglage en attente pour demain, prêt à afficher ("15 → 30 min demain"). */
 data class PendingChange(val label: String, val from: String, val to: String) {
     fun text() = "$from → $to demain"
 }
 
+/** Un changement du brouillon, pour le récapitulatif : [immediate] = appliqué tout de suite, sinon au prochain vrai minuit. */
+data class SettingChange(val label: String, val from: String, val to: String, val immediate: Boolean) {
+    fun text() = "$label : $from → $to"
+}
+
 /**
  * Réglages actifs ([active], appliqués maintenant) et réglages demandés ([requested]). Ils diffèrent seulement
  * pour les assouplissements en attente du prochain vrai minuit. Logique pure, sans Android.
  *
- * Règle : un changement qui DURCIT s'applique tout de suite ; un changement qui ASSOUPLIT est mémorisé dans
- * [requested] et n'atteint [active] qu'à [applyMidnight].
+ * Règle, appliquée appli par appli pour les seuils : un changement qui DURCIT s'applique tout de suite ; un changement
+ * qui ASSOUPLIT est mémorisé dans [requested] et n'atteint [active] qu'à [applyMidnight].
  */
 data class SettingsState(
     val active: AppSettings = AppSettings(),
@@ -62,10 +71,13 @@ data class SettingsState(
         val d = desired.clamped()
         val a = active
         val newActive = a.copy(
-            thresholdMin = minOf(a.thresholdMin, d.thresholdMin),
+            // Appli ajoutée : surveillée tout de suite ; seuil baissé : tout de suite ; seuil monté ou appli retirée : minuit.
+            apps = (a.apps.keys + d.apps.keys).associateWith { pkg ->
+                val old = a.apps[pkg]
+                val new = d.apps[pkg]
+                if (old != null && new != null) minOf(old, new) else new ?: old!!
+            },
             pushUps = maxOf(a.pushUps, d.pushUps),
-            // Une appli ajoutée est surveillée tout de suite ; une appli retirée reste surveillée jusqu'à minuit.
-            packages = a.packages + d.packages,
             emergencyPerDay = minOf(a.emergencyPerDay, d.emergencyPerDay),
             emergencyMin = minOf(a.emergencyMin, d.emergencyMin),
             progressive = a.progressive || d.progressive,
@@ -78,8 +90,8 @@ data class SettingsState(
 
     /** Retire silencieusement les packages [forbidden] des réglages actifs ET demandés. */
     fun withoutPackages(forbidden: Set<String>) = SettingsState(
-        active.copy(packages = active.packages - forbidden),
-        requested.copy(packages = requested.packages - forbidden),
+        active.copy(apps = active.apps - forbidden),
+        requested.copy(apps = requested.apps - forbidden),
     )
 
     /** Vrai minuit : les assouplissements en attente deviennent actifs. */
@@ -87,17 +99,112 @@ data class SettingsState(
 
     /** Assouplissements en attente, pour l'affichage. */
     fun pending(): List<PendingChange> = buildList {
-        if (requested.thresholdMin != active.thresholdMin) add(PendingChange("Seuil quotidien", "${active.thresholdMin}", "${requested.thresholdMin} min"))
+        for ((pkg, req) in requested.apps) {
+            val act = active.apps[pkg]
+            if (act != null && act != req) add(PendingChange("Seuil ${AppLabels.of(pkg)}", "$act", "$req min"))
+        }
         if (requested.pushUps != active.pushUps) add(PendingChange("Pompes par défi", "${active.pushUps}", "${requested.pushUps}"))
         if (requested.emergencyPerDay != active.emergencyPerDay) add(PendingChange("Urgences par jour", "${active.emergencyPerDay}", "${requested.emergencyPerDay}"))
         if (requested.emergencyMin != active.emergencyMin) add(PendingChange("Durée d'une urgence", "${active.emergencyMin}", "${requested.emergencyMin} min"))
         if (requested.progressive != active.progressive) add(PendingChange("Difficulté progressive", "activée", "désactivée"))
-        val removed = active.packages - requested.packages
-        if (removed.isNotEmpty()) add(PendingChange("Applis surveillées", "${active.packages.size}", "${requested.packages.size} (${removed.size} retirée(s))"))
+        val removed = packagesPendingRemoval()
+        if (removed.isNotEmpty()) add(PendingChange("Applis surveillées", "${active.apps.size}", "${requested.apps.size} (${removed.size} retirée(s))"))
     }
 
     fun pendingFor(label: String) = pending().firstOrNull { it.label == label }
 
+    /** Seuil d'une appli en attente (minutes demandées), null s'il n'y en a pas. */
+    fun pendingThresholdFor(pkg: String): Int? {
+        val act = active.apps[pkg] ?: return null
+        return requested.apps[pkg]?.takeIf { it != act }
+    }
+
     /** Packages retirés par l'utilisateur mais encore surveillés jusqu'à minuit. */
-    fun packagesPendingRemoval(): Set<String> = active.packages - requested.packages
+    fun packagesPendingRemoval(): Set<String> = active.apps.keys - requested.apps.keys
+
+    // --- Brouillon ---
+
+    /** Le brouillon [draft] diffère-t-il de ce qui est demandé actuellement ? */
+    fun isDirty(draft: AppSettings) = draft.clamped() != requested
+
+    /**
+     * Changements du brouillon par rapport aux réglages demandés. Un changement est « immédiat » si le brouillon
+     * est aussi strict ou plus strict que le réglage ACTIF (y compris annuler une attente), sinon il attend minuit.
+     */
+    fun changes(draft: AppSettings): List<SettingChange> {
+        val d = draft.clamped()
+        val r = requested
+        val a = active
+        return buildList {
+            for (pkg in d.apps.keys - r.apps.keys) {
+                add(SettingChange("Appli ajoutée", AppLabels.of(pkg), "${d.apps.getValue(pkg)} min", immediate = true))
+            }
+            for (pkg in r.apps.keys - d.apps.keys) {
+                // Retirer une appli ne prend effet qu'à minuit (elle reste surveillée d'ici là).
+                add(SettingChange("Appli retirée", AppLabels.of(pkg), "plus surveillée", immediate = pkg !in a.apps))
+            }
+            for (pkg in d.apps.keys.intersect(r.apps.keys)) {
+                val from = r.apps.getValue(pkg)
+                val to = d.apps.getValue(pkg)
+                if (from != to) add(SettingChange("Seuil ${AppLabels.of(pkg)}", "$from min", "$to min", immediate = to <= (a.apps[pkg] ?: Int.MAX_VALUE)))
+            }
+            if (d.pushUps != r.pushUps) add(SettingChange("Pompes par défi", "${r.pushUps}", "${d.pushUps}", d.pushUps >= a.pushUps))
+            if (d.emergencyPerDay != r.emergencyPerDay) add(SettingChange("Urgences par jour", "${r.emergencyPerDay}", "${d.emergencyPerDay}", d.emergencyPerDay <= a.emergencyPerDay))
+            if (d.emergencyMin != r.emergencyMin) add(SettingChange("Durée d'une urgence", "${r.emergencyMin} min", "${d.emergencyMin} min", d.emergencyMin <= a.emergencyMin))
+            if (d.progressive != r.progressive) add(SettingChange("Difficulté progressive", onOff(r.progressive), onOff(d.progressive), d.progressive || !a.progressive))
+            if (d.defaultMode != r.defaultMode) add(SettingChange("Mode caméra par défaut", r.defaultMode.name, d.defaultMode.name, true))
+            if (d.beep != r.beep) add(SettingChange("Bip à chaque pompe", onOff(r.beep), onOff(d.beep), true))
+        }
+    }
+
+    /**
+     * Annule dans le brouillon les assouplissements déjà en attente : chaque réglage en attente retrouve sa valeur active
+     * (c'est un durcissement, donc immédiat une fois validé). Les autres modifications du brouillon sont conservées.
+     */
+    fun cancelPendingIn(draft: AppSettings): AppSettings {
+        val r = requested
+        val a = active
+        var apps = draft.apps
+        for (pkg in a.apps.keys) {
+            val act = a.apps.getValue(pkg)
+            if (pkg !in r.apps) {
+                if (pkg !in apps) apps = apps + (pkg to act) // retrait en attente annulé
+            } else if (r.apps.getValue(pkg) != act && pkg in apps && apps.getValue(pkg) == r.apps.getValue(pkg)) {
+                apps = apps + (pkg to act)
+            }
+        }
+        return draft.copy(
+            apps = apps,
+            pushUps = if (draft.pushUps == r.pushUps) a.pushUps else draft.pushUps,
+            emergencyPerDay = if (draft.emergencyPerDay == r.emergencyPerDay) a.emergencyPerDay else draft.emergencyPerDay,
+            emergencyMin = if (draft.emergencyMin == r.emergencyMin) a.emergencyMin else draft.emergencyMin,
+            progressive = if (draft.progressive == r.progressive) a.progressive else draft.progressive,
+        )
+    }
+
+    private fun onOff(b: Boolean) = if (b) "activée" else "désactivée"
+}
+
+/**
+ * Brouillon des réglages : une copie locale que l'utilisateur modifie librement. Rien n'est appliqué tant que
+ * l'appelant n'a pas confirmé (SettingsRepository.request). Pur, donc testable.
+ */
+class SettingsDraft(private val baseline: () -> AppSettings) {
+    /** Le brouillon modifié, null tant que rien n'a été touché. */
+    var edited: AppSettings? = null
+        private set
+
+    /** Valeurs affichées : le brouillon, ou les réglages demandés s'il n'y a pas de modification. */
+    val current: AppSettings get() = edited ?: baseline()
+
+    fun edit(f: (AppSettings) -> AppSettings) {
+        edited = f(current)
+    }
+
+    /** « Annuler les modifications » / abandon : retour à l'état actuel. */
+    fun reset() {
+        edited = null
+    }
+
+    fun isDirty(state: SettingsState) = edited?.let { state.isDirty(it) } ?: false
 }

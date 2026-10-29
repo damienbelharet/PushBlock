@@ -18,6 +18,7 @@ import com.pushblock.app.block.BlockController
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.ChallengeProgression
 import com.pushblock.app.block.BlockUiState
+import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.usage.UsageTracker
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -119,12 +120,13 @@ class PushBlockAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         overlay?.let { o ->
             // La surcouche disparaît si le blocage n'est plus requis, ou si l'utilisateur a quitté l'écran (Accueil...).
-            if (o.isShown && (!s.blockRequired || now < s.graceUntilMs || (now - overlayShownAtMs > OVERLAY_SETTLE_MS && s.foregroundPackage != overlayForeground))) {
+            if (o.isShown && (s.blockTarget(now) == null || (now - overlayShownAtMs > OVERLAY_SETTLE_MS && s.foregroundPackage != overlayForeground))) {
                 o.hide()
             }
         }
         if (!s.screenOn || s.keyguardLocked) return
-        if (!BlockController.shouldLaunch(s.foregroundPackage, s.packages, s.blockRequired, s.graceUntilMs, now, BlockUiState.isShown(), lastLaunchMs)) return
+        val fg = s.foregroundPackage
+        if (!BlockController.shouldLaunch(fg, s.blocked, if (fg == null) 0L else s.graceOf(fg), now, BlockUiState.isShown(), lastLaunchMs)) return
         lastLaunchMs = now
         launchBlockActivity()
     }
@@ -145,7 +147,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
             when {
                 BlockController.launchSucceeded(active, packageName) || BlockUiState.activityVisible ->
                     Log.i(TAG, "Chemin utilisé : ACTIVITÉ (fenêtre active = $active)")
-                !UsageTracker.state.value.blockRequired -> Log.i(TAG, "Blocage plus requis, plan B inutile")
+                UsageTracker.state.value.blockTarget(System.currentTimeMillis()) == null -> Log.i(TAG, "Blocage plus requis, plan B inutile")
                 else -> fallbackToOverlay("fenêtre active = $active 1,5 s après startActivity")
             }
         }
@@ -168,8 +170,10 @@ class PushBlockAccessibilityService : AccessibilityService() {
     /** Affiche la surcouche avec le nombre exact de pompes requis (difficulté progressive comprise). */
     private fun showOverlay(o: BlockOverlay) {
         val config = BlockSettings.config.value
-        val done = UsageTracker.state.value.challengesToday
-        o.show(config.requiredFor(done), ChallengeProgression.label(done, config.progressive))
+        val s = UsageTracker.state.value
+        val done = s.challengesToday
+        val app = s.blockTarget(System.currentTimeMillis())?.let { AppLabels.of(it) }
+        o.show(config.requiredFor(done), ChallengeProgression.label(done, config.progressive), app)
     }
 
     /** Bouton de la surcouche : ouvre le défi (la surcouche est une fenêtre visible de l'appli). */
@@ -184,9 +188,10 @@ class PushBlockAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Déblocage d'urgence confirmé sur la surcouche : grâce sans remise à zéro du cumul. */
+    /** Déblocage d'urgence confirmé sur la surcouche : grâce de l'appli bloquée seulement, sans remise à zéro de son cumul. */
     private fun emergencyFromOverlay() {
-        val ok = UsageTracker.useEmergency(BlockSettings.config.value.emergencyMs)
+        val pkg = UsageTracker.state.value.blockTarget(System.currentTimeMillis())
+        val ok = pkg != null && UsageTracker.useEmergency(pkg, BlockSettings.config.value.emergencyMs)
         Log.i(TAG, "Déblocage d'urgence (surcouche) : ${if (ok) "accordé" else "refusé, plus d'urgence"}")
         if (ok) overlay?.hide()
     }

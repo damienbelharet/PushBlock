@@ -6,13 +6,13 @@ import org.junit.Test
 
 class BlockControllerTest {
     private val ig = "com.instagram.android"
-    private val monitored = setOf(ig)
     private val now = 1_000_000L
 
     private fun launch(
         pkg: String? = ig, blockRequired: Boolean = true, graceUntil: Long = 0L,
         shown: Boolean = false, lastLaunch: Long = 0L, at: Long = now,
-    ) = BlockController.shouldLaunch(pkg, monitored, blockRequired, graceUntil, at, shown, lastLaunch)
+        blocked: Set<String> = if (blockRequired) setOf(ig) else emptySet(),
+    ) = BlockController.shouldLaunch(pkg, blocked, graceUntil, at, shown, lastLaunch)
 
     @Test fun instagram_and_block_required_launches() = assertTrue(launch())
 
@@ -20,6 +20,13 @@ class BlockControllerTest {
         assertFalse(launch(pkg = "com.android.launcher"))
         assertFalse(launch(pkg = "com.pushblock.app"))
         assertFalse(launch(pkg = null))
+    }
+
+    @Test fun only_the_blocked_app_triggers_the_block() {
+        // TikTok bloquée, Instagram non : ouvrir Instagram ne bloque pas, ouvrir TikTok oui.
+        val tiktok = "com.zhiliaoapp.musically"
+        assertFalse(launch(pkg = ig, blocked = setOf(tiktok)))
+        assertTrue(launch(pkg = tiktok, blocked = setOf(tiktok)))
     }
 
     @Test fun no_block_required_does_nothing() = assertFalse(launch(blockRequired = false))

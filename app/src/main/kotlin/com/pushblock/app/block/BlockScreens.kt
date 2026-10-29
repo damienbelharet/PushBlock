@@ -56,7 +56,7 @@ import java.util.concurrent.Executors
 
 /** Écran « Temps écoulé » : nombre de pompes requis et bouton pour démarrer le défi. */
 @Composable
-fun BlockScreen(required: Int, challengeLabel: String?, emergencyLeft: Int, onStart: () -> Unit, onEmergency: () -> Unit) {
+fun BlockScreen(appName: String?, required: Int, challengeLabel: String?, emergencyLeft: Int, onStart: () -> Unit, onEmergency: () -> Unit) {
     var confirming by remember { mutableStateOf(false) }
     if (confirming) EmergencyDialog(onConfirm = { confirming = false; onEmergency() }, onDismiss = { confirming = false })
     Column(
@@ -65,6 +65,7 @@ fun BlockScreen(required: Int, challengeLabel: String?, emergencyLeft: Int, onSt
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Temps écoulé", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        appName?.let { Text(it, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp)) }
         challengeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
         Text(
             "Fais $required pompes pour continuer.",

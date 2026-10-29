@@ -4,11 +4,13 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.pushblock.app.block.BlockSettings
+import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.settings.AppSettings
 import com.pushblock.app.settings.MonitorableApps
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.stats.StatsRepository
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,7 +40,7 @@ object UsageTracker {
             eventLog.add(EventLogEntry(System.currentTimeMillis(), null, null, false, msg))
             _events.value = eventLog.snapshot()
         },
-        onUsage = { day, ms -> StatsRepository.addUsage(day, ms) },
+        onUsage = { day, pkg, ms -> StatsRepository.addUsage(day, pkg, ms) },
         // Vrai minuit (anti-horloge déjà appliqué par le minuteur) : les assouplissements en attente deviennent actifs.
         onRealMidnight = { SettingsRepository.applyMidnight(appContext) },
     )
@@ -70,6 +72,7 @@ object UsageTracker {
     suspend fun ensureLoaded(context: Context) {
         val ctx = context.applicationContext
         if (synchronized(lock) { appContext = ctx; loaded }) return
+        installLabelResolver(ctx)
         val snapshot = UsageStore.load(ctx)
         BlockSettings.ensureLoaded(ctx)
         StatsRepository.ensureLoaded(ctx)
@@ -80,9 +83,8 @@ object UsageTracker {
             // Premier lancement des réglages : reprise des valeurs déjà utilisées (minuteur et défi).
             val block = BlockSettings.config.value
             val legacy = AppSettings(
-                thresholdMin = ((snapshot?.thresholdMs ?: UsageTimer.DEFAULT_THRESHOLD_MS) / 60_000L).toInt(),
+                apps = snapshot?.thresholds?.mapValues { (it.value / 60_000L).toInt() } ?: AppSettings().apps,
                 pushUps = block.requiredPushUps,
-                packages = snapshot?.packages ?: AppSettings().packages,
                 emergencyPerDay = snapshot?.emergencyPerDay ?: UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
                 emergencyMin = (block.emergencyMs / 60_000L).toInt(),
                 defaultMode = block.lastMode,
@@ -96,6 +98,15 @@ object UsageTracker {
             loaded = true
             lastSaveMs = now
             publish()
+        }
+    }
+
+    /** Noms des applis tels qu'installés sur le téléphone (mis en cache) pour tous les écrans et la notification. */
+    private fun installLabelResolver(ctx: Context) {
+        val cache = ConcurrentHashMap<String, String>()
+        val pm = ctx.packageManager
+        AppLabels.resolver = { pkg ->
+            cache[pkg] ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()?.also { cache[pkg] = it }
         }
     }
 
@@ -126,20 +137,21 @@ object UsageTracker {
         _events.value = eventLog.snapshot()
     }
 
-    fun resetAfterChallenge() = mutate(save = true) { timer.resetAfterChallenge(it) }
+    /** Debug : remet TOUS les cumuls à zéro. */
+    fun resetAll() = mutate(save = true) { timer.resetAll(it) }
 
-    /** Défi réussi : cumul à 0, blockRequired à faux, et grâce jusqu'à maintenant + [graceMs] (une seule mutation). */
-    fun completeChallenge(graceMs: Long, pushUps: Int = 0) = mutate(save = true) {
+    /** Défi réussi pour [pkg] : son cumul à 0, son blocage levé, et sa grâce jusqu'à maintenant + [graceMs] (une seule mutation). */
+    fun completeChallenge(pkg: String, graceMs: Long, pushUps: Int = 0) = mutate(save = true) {
         StatsRepository.addChallenge(pushUps)
-        timer.completeChallenge(it)
-        timer.setGraceUntil(it + graceMs, it)
+        timer.completeChallenge(pkg, it)
+        timer.setGraceUntil(pkg, it + graceMs, it)
     }
 
-    /** Déblocage d'urgence (grâce de [graceMs], cumul conservé). Faux s'il n'en reste plus. */
-    fun useEmergency(graceMs: Long): Boolean {
+    /** Déblocage d'urgence pour [pkg] seulement (grâce de [graceMs], cumul conservé). Faux s'il n'en reste plus ou si [pkg] n'est pas bloquée. */
+    fun useEmergency(pkg: String, graceMs: Long): Boolean {
         var ok = false
         mutate(save = true) {
-            ok = timer.useEmergency(it, graceMs)
+            ok = timer.useEmergency(pkg, it, graceMs)
             if (ok) StatsRepository.addEmergency()
         }
         return ok
@@ -156,20 +168,19 @@ object UsageTracker {
         _events.value = eventLog.snapshot()
     }
 
-    /** Debug : cumul = seuil. */
-    fun forceBlock() = mutate(save = true) { timer.forceBlock(it) }
+    /** Debug : cumul de [pkg] = son seuil. */
+    fun forceBlock(pkg: String) = mutate(save = true) { timer.forceBlock(pkg, it) }
 
-    /** Réglages actifs (écran Réglages) : seuil, packages surveillés, urgences par jour. */
+    /** Réglages actifs (écran Réglages) : seuil de chaque appli, urgences par jour. */
     fun applySettings(s: TimerSettings) = mutate(save = true) { timer.applySettings(s, it) }
 
     /** Avance le minuteur (changement de jour compris) : appelé quand l'appli revient au premier plan. */
     fun refresh() = mutate { timer.refresh(it) }
 
-    fun setThreshold(ms: Long) = mutate(save = true) { timer.setThreshold(ms, it) }
-
-    fun setPackages(packages: Set<String>) = mutate(save = true) { timer.setPackages(packages, it) }
-
-    fun setGraceUntil(untilMs: Long) = mutate(save = true) { timer.setGraceUntil(untilMs, it) }
+    /** Debug : même seuil pour toutes les applis surveillées. */
+    fun setAllThresholds(ms: Long) = mutate(save = true) { now ->
+        timer.state().packages.forEach { timer.setThreshold(it, ms, now) }
+    }
 
     fun simulateMidnight() = mutate(save = true) { timer.simulateMidnight(it) }
 

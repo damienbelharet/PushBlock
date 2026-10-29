@@ -25,8 +25,8 @@ class MonitorableAppsTest {
 
     @Test fun stored_forbidden_apps_removed_silently_from_active_and_requested() {
         val base = SettingsState(
-            active = AppSettings(packages = setOf("com.instagram.android", "com.android.settings")),
-            requested = AppSettings(packages = setOf("com.instagram.android", "com.google.android.dialer")),
+            active = AppSettings(apps = mapOf("com.instagram.android" to 15, "com.android.settings" to 15)),
+            requested = AppSettings(apps = mapOf("com.instagram.android" to 15, "com.google.android.dialer" to 15)),
         )
         val clean = base.withoutPackages(forbidden)
         assertEquals(setOf("com.instagram.android"), clean.active.packages)

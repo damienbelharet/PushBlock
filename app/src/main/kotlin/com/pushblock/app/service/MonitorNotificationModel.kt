@@ -1,5 +1,6 @@
 package com.pushblock.app.service
 
+import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.usage.UsageState
 
 /** Ce que la notification permanente doit afficher ; pur pour être testable. */
@@ -17,25 +18,35 @@ data class MonitorNotificationModel(
     val stateKey: Pair<Kind, String> get() = kind to text
 
     companion object {
+        /**
+         * - appli surveillée au premier plan : son compte à rebours (« TikTok — temps restant avant blocage »), ou
+         *   « X bloquée — défi requis » si elle est bloquée, ou le temps d'urgence restant ;
+         * - sinon : urgence en cours, ou « X bloquée — défi requis », ou le restant de chaque appli
+         *   (« Instagram 12:00 · TikTok 25:00 »).
+         */
         fun from(s: UsageState, nowMs: Long): MonitorNotificationModel {
-            val app = appLabel(s)
-            val remaining = (s.thresholdMs - s.usedMs).coerceAtLeast(0L)
-            return when {
-                s.graceUntilMs > nowMs ->
-                    MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "$app débloqué — temps avant fin de l'urgence", s.graceUntilMs)
-                s.blockRequired || remaining == 0L ->
-                    MonitorNotificationModel(Kind.FIXED, "$app bloqué — défi requis", 0L)
-                s.counting ->
-                    MonitorNotificationModel(Kind.COUNTDOWN_BLOCK, "$app — temps restant avant blocage", nowMs + remaining)
-                else ->
-                    MonitorNotificationModel(Kind.FIXED, "${mmss(remaining)} restantes aujourd'hui", 0L)
+            val fg = s.foregroundPackage?.takeIf { it in s.usage }
+            if (fg != null && s.counting) {
+                val label = AppLabels.of(fg)
+                return when {
+                    s.graceOf(fg) > nowMs ->
+                        MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "$label débloquée — temps avant fin de l'urgence", s.graceOf(fg))
+                    s.isBlocked(fg) -> blockedText(label)
+                    else -> MonitorNotificationModel(Kind.COUNTDOWN_BLOCK, "$label — temps restant avant blocage", nowMs + s.remainingMs(fg))
+                }
             }
+            val graced = s.usage.keys.filter { s.graceOf(it) > nowMs && s.isBlocked(it) }.maxByOrNull { s.graceOf(it) }
+            if (graced != null) {
+                return MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "${AppLabels.of(graced)} débloquée — temps avant fin de l'urgence", s.graceOf(graced))
+            }
+            val blocked = s.blocked.firstOrNull { it in s.usage }
+            if (blocked != null) return blockedText(AppLabels.of(blocked))
+            if (s.usage.isEmpty()) return MonitorNotificationModel(Kind.FIXED, "Aucune appli surveillée", 0L)
+            val list = s.usage.entries.joinToString(" · ") { (pkg, u) -> "${AppLabels.of(pkg)} ${mmss(u.remainingMs)}" }
+            return MonitorNotificationModel(Kind.FIXED, list, 0L)
         }
 
-        private fun appLabel(s: UsageState): String {
-            val pkg = s.foregroundPackage?.takeIf { it in s.packages } ?: s.packages.firstOrNull() ?: return "Instagram"
-            return if (pkg.contains("instagram")) "Instagram" else pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
-        }
+        private fun blockedText(label: String) = MonitorNotificationModel(Kind.FIXED, "$label bloquée — défi requis", 0L)
 
         fun mmss(ms: Long): String {
             val s = ms / 1000

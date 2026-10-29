@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.ui.theme.PushBlockTheme
 import com.pushblock.app.usage.UsageTracker
 import kotlinx.coroutines.launch
@@ -40,11 +41,16 @@ class BlockActivity : ComponentActivity() {
                     when (page) {
                         BlockPage.BLOCK -> {
                             BackHandler { } // le bouton retour ne ferme pas l'écran de blocage
+                            val target = usage.blockTarget(System.currentTimeMillis())
                             BlockScreen(
+                                target?.let { AppLabels.of(it) },
                                 config.requiredFor(usage.challengesToday),
                                 ChallengeProgression.label(usage.challengesToday, config.progressive),
                                 usage.emergencyLeft,
-                                onStart = { vm.startChallenge(BlockSettings.config.value, UsageTracker.state.value.challengesToday) },
+                                onStart = {
+                                    val s = UsageTracker.state.value
+                                    vm.startChallenge(BlockSettings.config.value, s.challengesToday, s.blockTarget(System.currentTimeMillis()))
+                                },
                                 onEmergency = ::onEmergency,
                             )
                         }
@@ -59,17 +65,23 @@ class BlockActivity : ComponentActivity() {
         }
     }
 
-    /** Déblocage d'urgence confirmé : grâce sans remise à zéro du cumul, le blocage reviendra à la fin. */
+    /** Déblocage d'urgence confirmé : grâce de l'appli bloquée seulement, sans remise à zéro de son cumul ; le blocage reviendra à la fin. */
     private fun onEmergency() {
-        val ok = UsageTracker.useEmergency(BlockSettings.config.value.emergencyMs)
+        val pkg = UsageTracker.state.value.blockTarget(System.currentTimeMillis())
+        val ok = pkg != null && UsageTracker.useEmergency(pkg, BlockSettings.config.value.emergencyMs)
         Log.i("PushBlockA11y", "Déblocage d'urgence (activité) : ${if (ok) "accordé" else "refusé, plus d'urgence"}")
         if (ok) finish()
     }
 
     private fun onChallengeSuccess() {
         val grace = BlockSettings.config.value.graceMs
-        Log.i("PushBlockA11y", "Défi réussi : cumul à 0, grâce ${grace / 1000} s")
-        UsageTracker.completeChallenge(grace, vm.required)
+        val pkg = vm.targetPackage
+        if (pkg != null) {
+            Log.i("PushBlockA11y", "Défi réussi ($pkg) : cumul de cette appli à 0, grâce ${grace / 1000} s")
+            UsageTracker.completeChallenge(pkg, grace, vm.required)
+        } else {
+            Log.w("PushBlockA11y", "Défi réussi sans appli bloquée : rien à remettre à zéro")
+        }
         finish()
     }
 

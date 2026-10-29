@@ -33,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.permissions.PermissionChecker
+import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.usage.UsageTracker
 
@@ -55,7 +56,6 @@ fun HomeScreen(
     var taps by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
     val today = stats.today(StatsRepository.todayEpoch())
-    val remainingMs = (usage.thresholdMs - usage.usedMs).coerceAtLeast(0L)
     val protectedOk = perms.canFinish
 
     Column(
@@ -93,10 +93,15 @@ fun HomeScreen(
                 } else if (!perms.batteryExempt) {
                     Text("Conseil : désactive l'optimisation de batterie pour une surveillance fiable.", color = Color.Black, style = MaterialTheme.typography.bodySmall)
                 }
-                Text(
-                    if (usage.blockRequired) "Blocage actif : un défi est requis" else "Temps restant aujourd'hui : ${duration(remainingMs)}",
-                    color = Color.Black,
-                )
+                if (usage.usage.isEmpty()) Text("Aucune appli surveillée", color = Color.Black)
+                // Une ligne par appli surveillée : temps restant avant son blocage, ou « bloquée ».
+                usage.usage.forEach { (pkg, u) ->
+                    val blocked = usage.isBlocked(pkg)
+                    Text(
+                        "${AppLabels.of(pkg)} : ${if (blocked) "bloquée" else duration(u.remainingMs)}",
+                        color = if (blocked) StatusRed else Color.Black,
+                    )
+                }
                 Text("Défis réussis aujourd'hui : ${today.challenges}", color = Color.Black)
                 Text("Urgences restantes : ${usage.emergencyLeft} / ${usage.emergencyPerDay}", color = Color.Black)
             }

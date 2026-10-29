@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import com.pushblock.app.settings.AppLabels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -42,7 +45,8 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val disableCount by remember { UsageStore.disableCount(context) }.collectAsStateWithLifecycle(0)
     var autoTime by remember { mutableStateOf(true) }
-    LaunchedEffect(state.usedMs / 5000) {
+    var choosingBlock by remember { mutableStateOf(false) }
+    LaunchedEffect(state.usage.values.sumOf { it.usedMs } / 5000) {
         autoTime = Settings.Global.getInt(context.contentResolver, Settings.Global.AUTO_TIME, 1) != 0
     }
     LaunchedEffect(Unit) {
@@ -50,12 +54,31 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         BlockSettings.ensureLoaded(context)
     }
     // Horloge locale de l'écran, seulement tant qu'une grâce est en cours.
-    LaunchedEffect(state.graceUntilMs) {
-        while (System.currentTimeMillis() < state.graceUntilMs) {
+    val lastGrace = state.graceUntil.values.maxOrNull() ?: 0L
+    LaunchedEffect(lastGrace) {
+        while (System.currentTimeMillis() < lastGrace) {
             nowMs = System.currentTimeMillis()
             delay(500)
         }
         nowMs = System.currentTimeMillis()
+    }
+
+    if (choosingBlock) {
+        AlertDialog(
+            onDismissRequest = { choosingBlock = false },
+            title = { Text("Forcer le blocage de quelle appli ?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    state.usage.keys.forEach { pkg ->
+                        OutlinedButton(onClick = { UsageTracker.forceBlock(pkg); choosingBlock = false }, modifier = Modifier.fillMaxWidth()) {
+                            Text(AppLabels.of(pkg))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { choosingBlock = false }) { Text("Annuler") } },
+        )
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -67,21 +90,24 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Text("Appli au premier plan : ${state.foregroundPackage ?: "—"}")
         Text("Écran : ${if (state.screenOn) "allumé" else "éteint"} · comptage : ${if (state.counting) "en cours" else "arrêté"}")
         Text("Verrouillage : ${if (state.keyguardLocked) "verrouillé" else "déverrouillé"}")
-        Text("Cumul du jour : ${mmss(state.usedMs)}")
-        Text("Seuil : ${mmss(state.thresholdMs)}")
-        Text("blockRequired : ${state.blockRequired}")
-        val graceLeft = state.graceUntilMs - nowMs
-        Text(if (graceLeft > 0) "Grâce : ${mmss(graceLeft)} restantes" else "Grâce : aucune")
-        if (state.graceUntilMs > nowMs && state.blockRequired) Text("Urgence : ${mmss(state.graceUntilMs - nowMs)} restantes")
+        state.usage.forEach { (pkg, u) ->
+            val graceLeft = state.graceOf(pkg) - nowMs
+            Text(
+                "${AppLabels.of(pkg)} : cumul ${mmss(u.usedMs)} / seuil ${mmss(u.thresholdMs)}" +
+                    (if (state.isBlocked(pkg)) " · BLOQUÉE" else "") +
+                    (if (graceLeft > 0) " · grâce ${mmss(graceLeft)}" else ""),
+            )
+        }
         Text("Urgences restantes : ${state.emergencyLeft} / ${state.emergencyPerDay} (durée ${block.emergencyMs / 1000} s)")
         Text("Désactivations de l'accessibilité : $disableCount")
         if (!autoTime) Text("⚠ Heure automatique désactivée : l'horloge peut être modifiée à la main", color = MaterialTheme.colorScheme.error)
+        Text("Défis réussis aujourd'hui : ${state.challengesToday}")
         Text("Défi : ${block.requiredPushUps} pompes · grâce ${block.graceMs / 1000} s · mode ${block.lastMode.name}")
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { UsageTracker.resetAfterChallenge() }) { Text("Remise à zéro") }
+            Button(onClick = { UsageTracker.resetAll() }) { Text("Remise à zéro (toutes)") }
             Button(onClick = { UsageTracker.simulateMidnight() }) { Text("Simuler minuit") }
         }
-        Button(onClick = { UsageTracker.setThreshold(60_000L) }) { Text("Seuil = 1 min (test)") }
+        Button(onClick = { UsageTracker.setAllThresholds(60_000L) }) { Text("Seuil = 1 min (toutes, test)") }
         Button(onClick = { BlockSettings.update(context) { it.copy(requiredPushUps = 3) } }) { Text("N pompes = 3 (test)") }
         Button(onClick = { BlockSettings.update(context) { it.copy(graceMs = 30_000L) } }) { Text("Grâce = 30 s (test)") }
         OutlinedButton(
@@ -96,7 +122,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
             Text("Durée d'urgence par défaut (5 min)")
         }
         Button(onClick = { UsageTracker.reloadEmergencies() }) { Text("Recharger les urgences") }
-        Button(onClick = { UsageTracker.forceBlock() }) { Text("Forcer le blocage") }
+        Button(onClick = { choosingBlock = true }, enabled = state.usage.isNotEmpty()) { Text("Forcer le blocage…") }
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")
         }

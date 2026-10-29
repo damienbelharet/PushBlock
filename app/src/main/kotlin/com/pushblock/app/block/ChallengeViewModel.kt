@@ -33,6 +33,11 @@ class ChallengeViewModel : ViewModel() {
     var beepEnabled: Boolean = false
         private set
 
+    /** Appli bloquée que ce défi débloque : seul son cumul sera remis à zéro. Figée au début du défi. */
+    @Volatile
+    var targetPackage: String? = null
+        private set
+
     private var succeeded = false
 
     fun onSnapshot(s: DetectorSnapshot) {
@@ -40,8 +45,9 @@ class ChallengeViewModel : ViewModel() {
     }
 
     /** Démarre un défi : mode retenu, compteur à zéro. */
-    fun startChallenge(config: BlockConfig, challengesToday: Int) {
+    fun startChallenge(config: BlockConfig, challengesToday: Int, target: String?) {
         required = config.requiredFor(challengesToday)
+        targetPackage = target
         beepEnabled = config.beep
         succeeded = false
         applyMode(config.lastMode)

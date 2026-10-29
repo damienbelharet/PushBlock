@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +25,7 @@ import com.pushblock.app.ui.screen.HomeScreen
 import com.pushblock.app.ui.screen.PermissionsScreen
 import com.pushblock.app.ui.screen.SessionHistoryScreen
 import com.pushblock.app.ui.screen.SettingsScreen
+import com.pushblock.app.ui.screen.SettingsViewModel
 import com.pushblock.app.ui.screen.StatsScreen
 import com.pushblock.app.ui.theme.PushBlockTheme
 import com.pushblock.app.usage.UsageTracker
@@ -36,6 +38,8 @@ enum class Screen(val parent: Screen?) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val settingsVm: SettingsViewModel by viewModels()
+
     /** Retour au premier plan : relance le service de premier plan si besoin et revérifie la protection. */
     override fun onResume() {
         super.onResume()
@@ -78,7 +82,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onBack = if (onboardingDone == true) ({ screen = Screen.HOME }) else null,
                             )
-                            Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
+                            Screen.SETTINGS -> SettingsScreen(settingsVm, onBack = { screen = Screen.HOME })
                             Screen.STATS -> StatsScreen(onBack = { screen = Screen.HOME })
                             Screen.DEV_TOOLS -> DeveloperToolsScreen(
                                 onOpenDetectorTest = { screen = Screen.DETECTOR_TEST },

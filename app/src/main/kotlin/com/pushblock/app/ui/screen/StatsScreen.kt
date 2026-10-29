@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.stats.DayStats
 import com.pushblock.app.stats.StatsRepository
 import java.time.LocalDate
@@ -73,6 +74,18 @@ fun StatsScreen(onBack: () -> Unit) {
         HorizontalDivider()
         TableRow("Jour", "Temps", "Défis", "Pompes", "Urgences", header = true)
         week.reversed().forEach { (day, s) -> TableRow(dayLabel(day), minutes(s.usageMs), "${s.challenges}", "${s.pushUps}", "${s.emergencies}") }
+        // Détail du jour : le temps par appli (la colonne « Temps » du tableau reste le total).
+        val perApp = data.today(today).perApp.entries.sortedByDescending { it.value }
+        if (perApp.isNotEmpty()) {
+            Text("Aujourd'hui, par appli", style = MaterialTheme.typography.titleMedium)
+            perApp.forEach { (pkg, ms) ->
+                Row(Modifier.fillMaxWidth()) {
+                    Text(AppLabels.of(pkg), Modifier.weight(2f))
+                    Text(minutes(ms), Modifier.weight(1.2f), textAlign = TextAlign.End)
+                }
+            }
+        }
+
         HorizontalDivider()
         Totals("Total 7 jours", data.totals(today, 7))
         Totals("Total 30 jours", data.totals(today, 30))

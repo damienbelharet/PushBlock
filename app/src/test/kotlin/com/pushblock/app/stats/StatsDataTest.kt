@@ -7,27 +7,29 @@ import org.junit.Test
 
 class StatsDataTest {
     private val today = 20_000L
+    private val ig = "com.instagram.android"
+    private val tt = "com.zhiliaoapp.musically"
 
     @Test fun records_per_day_and_changes_day() {
         val s = StatsData()
-            .addUsage(today, 60_000).addUsage(today, 30_000)
+            .addUsage(today, ig, 60_000).addUsage(today, ig, 30_000)
             .addChallenge(today, 10).addEmergency(today)
-            .addUsage(today + 1, 5_000).addChallenge(today + 1, 12)
-        assertEquals(DayStats(90_000, 1, 10, 1), s.days[today])
-        assertEquals(DayStats(5_000, 1, 12, 0), s.days[today + 1])
+            .addUsage(today + 1, ig, 5_000).addChallenge(today + 1, 12)
+        assertEquals(DayStats(90_000, 1, 10, 1, mapOf(ig to 90_000L)), s.days[today])
+        assertEquals(DayStats(5_000, 1, 12, 0, mapOf(ig to 5_000L)), s.days[today + 1])
     }
 
     @Test fun aggregates_7_and_30_days_with_empty_days() {
         var s = StatsData()
-        for (i in 0 until 40) s = s.addUsage(today - i, 60_000).addChallenge(today - i, 10)
+        for (i in 0 until 40) s = s.addUsage(today - i, ig, 60_000).addChallenge(today - i, 10)
         val week = s.lastDays(today, 7)
         assertEquals(7, week.size)
         assertEquals(today - 6, week.first().first)
         assertEquals(today, week.last().first)
-        assertEquals(DayStats(7 * 60_000L, 7, 70, 0), s.totals(today, 7))
-        assertEquals(DayStats(30 * 60_000L, 30, 300, 0), s.totals(today, 30))
+        assertEquals(DayStats(7 * 60_000L, 7, 70, 0, mapOf(ig to 7 * 60_000L)), s.totals(today, 7))
+        assertEquals(DayStats(30 * 60_000L, 30, 300, 0, mapOf(ig to 30 * 60_000L)), s.totals(today, 30))
         // Jours sans données : zéros, pas de trou.
-        val sparse = StatsData().addUsage(today - 3, 1_000)
+        val sparse = StatsData().addUsage(today - 3, ig, 1_000)
         assertEquals(7, sparse.lastDays(today, 7).size)
         assertEquals(1_000L, sparse.totals(today, 7).usageMs)
         assertEquals(DayStats(), sparse.today(today))
@@ -35,7 +37,7 @@ class StatsDataTest {
 
     @Test fun purges_beyond_90_days() {
         var s = StatsData()
-        for (i in 0 until 95) s = s.addUsage(today - 94 + i, 1_000) // ajouts du plus ancien au plus récent
+        for (i in 0 until 95) s = s.addUsage(today - 94 + i, ig, 1_000) // ajouts du plus ancien au plus récent
         assertEquals(90, s.days.size)
         assertFalse((today - 90) in s.days)
         assertTrue((today - 89) in s.days)
@@ -45,9 +47,26 @@ class StatsDataTest {
     }
 
     @Test fun encode_decode_roundtrip_ignores_garbage() {
-        val s = StatsData().addUsage(today, 1234).addChallenge(today, 10).addEmergency(today - 1)
+        val s = StatsData().addUsage(today, ig, 1234).addChallenge(today, 10).addEmergency(today - 1)
         assertEquals(s, StatsData.decode(s.encode()))
         assertEquals(s, StatsData.decode(s.encode() + "\nabc;1\n;;;;"))
         assertEquals(StatsData(), StatsData.decode(""))
+    }
+
+    @Test fun usage_is_detailed_per_app_and_total_stays_the_sum() {
+        val s = StatsData().addUsage(today, ig, 60_000).addUsage(today, tt, 30_000).addUsage(today, ig, 10_000)
+        val d = s.today(today)
+        assertEquals(100_000L, d.usageMs)
+        assertEquals(mapOf(ig to 70_000L, tt to 30_000L), d.perApp)
+        assertEquals(StatsData.decode(s.encode()), s)
+        // Les totaux sur plusieurs jours fusionnent aussi le détail.
+        val two = s.addUsage(today - 1, tt, 5_000)
+        assertEquals(mapOf(ig to 70_000L, tt to 35_000L), two.totals(today, 7).perApp)
+    }
+
+    @Test fun old_lines_without_per_app_detail_are_still_read_without_losing_totals() {
+        val old = StatsData.decode("$today;120000;2;20;1")
+        assertEquals(DayStats(120_000L, 2, 20, 1), old.today(today))
+        assertTrue(old.today(today).perApp.isEmpty())
     }
 }

@@ -9,9 +9,11 @@ import org.junit.Test
 
 class MonitorNotificationModelTest {
     private val now = 1_000_000L
+    private val ig = "com.instagram.android"
+    private val tt = "com.zhiliaoapp.musically"
     private val base = UsageState(
-        foregroundPackage = "com.instagram.android", usedMs = 60_000L, thresholdMs = 300_000L,
-        packages = setOf("com.instagram.android"),
+        foregroundPackage = ig,
+        usage = mapOf(ig to AppUsage(60_000L, 300_000L)),
     )
 
     @Test fun countingGivesCountdownToBlock() {
@@ -25,25 +27,52 @@ class MonitorNotificationModelTest {
     @Test fun notCountingGivesFixedRemaining() {
         val m = MonitorNotificationModel.from(base.copy(foregroundPackage = "com.other"), now)
         assertEquals(Kind.FIXED, m.kind)
-        assertEquals("04:00 restantes aujourd'hui", m.text)
+        assertEquals("Instagram 04:00", m.text)
         assertFalse(m.usesChronometer)
     }
 
     @Test fun graceCountsDownToGraceEnd() {
-        val m = MonitorNotificationModel.from(base.copy(counting = true, graceUntilMs = now + 30_000L), now)
+        val m = MonitorNotificationModel.from(base.copy(counting = true, graceUntil = mapOf(ig to now + 30_000L)), now)
         assertEquals(Kind.COUNTDOWN_GRACE, m.kind)
         assertEquals(now + 30_000L, m.endMs)
     }
 
     @Test fun blockRequiredIsFixed() {
-        val m = MonitorNotificationModel.from(base.copy(usedMs = 300_000L, blockRequired = true), now)
+        val m = MonitorNotificationModel.from(base.copy(usage = mapOf(ig to AppUsage(300_000L, 300_000L)), blocked = setOf(ig)), now)
         assertEquals(Kind.FIXED, m.kind)
-        assertEquals("Instagram bloqué — défi requis", m.text)
+        assertEquals("Instagram bloquée — défi requis", m.text)
     }
 
     @Test fun stateKeyIgnoresEndDrift() {
         val a = MonitorNotificationModel.from(base.copy(counting = true), now)
-        val b = MonitorNotificationModel.from(base.copy(counting = true, usedMs = 61_000L), now + 1_000L)
+        val b = MonitorNotificationModel.from(base.copy(counting = true, usage = mapOf(ig to AppUsage(61_000L, 300_000L))), now + 1_000L)
         assertEquals(a.stateKey, b.stateKey)
+    }
+
+    private val two = UsageState(
+        foregroundPackage = "com.other",
+        usage = mapOf(ig to AppUsage(180_000L, 300_000L), tt to AppUsage(300_000L, 1_500_000L)),
+    )
+
+    @Test fun countdownIsForTheForegroundAppOnly() {
+        val m = MonitorNotificationModel.from(two.copy(foregroundPackage = tt, counting = true), now)
+        assertEquals(Kind.COUNTDOWN_BLOCK, m.kind)
+        assertEquals("TikTok — temps restant avant blocage", m.text)
+        assertEquals(now + 1_200_000L, m.endMs)
+    }
+
+    @Test fun outsideCountingEveryAppShowsItsRemainingTime() {
+        val m = MonitorNotificationModel.from(two, now)
+        assertEquals(Kind.FIXED, m.kind)
+        assertEquals("Instagram 02:00 · TikTok 20:00", m.text)
+    }
+
+    @Test fun blockedAppIsNamedAndOthersAreNot() {
+        val s = two.copy(blocked = setOf(tt))
+        assertEquals("TikTok bloquée — défi requis", MonitorNotificationModel.from(s, now).text)
+        // Instagram au premier plan et en comptage : son propre compte à rebours, TikTok bloquée n'y change rien.
+        val ig = MonitorNotificationModel.from(s.copy(foregroundPackage = this.ig, counting = true), now)
+        assertEquals(Kind.COUNTDOWN_BLOCK, ig.kind)
+        assertEquals("Instagram — temps restant avant blocage", ig.text)
     }
 }

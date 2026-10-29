@@ -6,26 +6,54 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
 
+/** Cumul du jour et seuil d'une appli surveillée. */
+data class AppUsage(val usedMs: Long, val thresholdMs: Long) {
+    val remainingMs: Long get() = (thresholdMs - usedMs).coerceAtLeast(0L)
+}
+
 /** Photo de l'état du minuteur (immuable, exposée par UsageTracker). */
 data class UsageState(
     val foregroundPackage: String? = null,
-    val usedMs: Long = 0L,
-    val thresholdMs: Long = UsageTimer.DEFAULT_THRESHOLD_MS,
-    val blockRequired: Boolean = false,
-    val graceUntilMs: Long = 0L,
+    /** Dernière appli surveillée vue au premier plan : c'est elle que l'écran de blocage concerne (le premier plan devient PushBlock). */
+    val lastMonitoredPackage: String? = null,
+    /** Cumul et seuil de chaque appli surveillée (ordre stable). */
+    val usage: Map<String, AppUsage> = UsageTimer.defaultThresholds().mapValues { AppUsage(0L, it.value) },
+    /** Applis dont le cumul a atteint le seuil (le blocage les concerne, chacune pour elle-même). */
+    val blocked: Set<String> = emptySet(),
+    /** Fin de grâce / d'urgence de chaque appli (0 ou absent = aucune). */
+    val graceUntil: Map<String, Long> = emptyMap(),
     val screenOn: Boolean = true,
     /** true quand le keyguard (écran de verrouillage) est affiché : le comptage est suspendu. */
     val keyguardLocked: Boolean = false,
-    /** true quand un package surveillé est au premier plan et l'écran allumé (le service tique alors chaque seconde). */
+    /** true quand une appli surveillée est au premier plan et l'écran allumé (le service tique alors chaque seconde). */
     val counting: Boolean = false,
-    val packages: Set<String> = Constants.DEFAULT_MONITORED_PACKAGES,
     val serviceConnected: Boolean = false,
-    /** Déblocages d'urgence restants aujourd'hui. */
+    /** Déblocages d'urgence restants aujourd'hui (quota commun à toutes les applis). */
     val emergencyLeft: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
     val emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
-    /** Défis réussis aujourd'hui (difficulté progressive) ; les urgences n'en font pas partie. */
+    /** Défis réussis aujourd'hui, toutes applis confondues (difficulté progressive) ; les urgences n'en font pas partie. */
     val challengesToday: Int = 0,
-)
+) {
+    val packages: Set<String> get() = usage.keys
+
+    fun usedMs(pkg: String) = usage[pkg]?.usedMs ?: 0L
+    fun thresholdMs(pkg: String) = usage[pkg]?.thresholdMs ?: UsageTimer.DEFAULT_THRESHOLD_MS
+    fun remainingMs(pkg: String) = usage[pkg]?.remainingMs ?: 0L
+    fun isBlocked(pkg: String) = pkg in blocked
+    fun graceOf(pkg: String) = graceUntil[pkg] ?: 0L
+
+    /** Au moins une appli est bloquée (même en urgence). */
+    val anyBlocked: Boolean get() = blocked.isNotEmpty()
+
+    /**
+     * L'appli concernée par l'écran de blocage à l'instant [now] : bloquée et hors urgence/grâce. Préfère la dernière
+     * appli surveillée vue au premier plan ; null si aucune n'est à bloquer.
+     */
+    fun blockTarget(now: Long): String? {
+        val active = blocked.filter { graceOf(it) <= now }
+        return lastMonitoredPackage?.takeIf { it in active } ?: active.firstOrNull()
+    }
+}
 
 /** Décision du minuteur pour un événement de fenêtre (pour le journal de diagnostic). */
 data class EventVerdict(val accepted: Boolean, val reason: String)
@@ -41,11 +69,10 @@ data class EventLogEntry(
 
 /** Ce qui est sauvegardé sur disque. */
 data class UsageSnapshot(
-    val usedMs: Long,
+    val used: Map<String, Long>,
     val dayEpoch: Long,
-    val thresholdMs: Long,
-    val packages: Set<String>,
-    val graceUntilMs: Long,
+    val thresholds: Map<String, Long>,
+    val graceUntil: Map<String, Long>,
     /** Dernier couple (heure murale, elapsedRealtime) vu : sert à détecter une modification manuelle de l'horloge. MIN_VALUE = inconnu. */
     val lastWallMs: Long = Long.MIN_VALUE,
     val lastElapsedMs: Long = Long.MIN_VALUE,
@@ -53,7 +80,26 @@ data class UsageSnapshot(
     val emergencyLeft: Int = -1,
     val emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
     val challengesToday: Int = 0,
-)
+) {
+    companion object {
+        /**
+         * Migration de l'ancien format (un cumul, un seuil et une fin de grâce uniques) : le seuil et la grâce sont
+         * attribués à chaque appli déjà surveillée ; le cumul existant va à Instagram s'il est surveillé, sinon tout est à zéro.
+         */
+        fun fromLegacy(
+            usedMs: Long, dayEpoch: Long, thresholdMs: Long, packages: Set<String>, graceUntilMs: Long,
+            lastWallMs: Long = Long.MIN_VALUE, lastElapsedMs: Long = Long.MIN_VALUE,
+            emergencyLeft: Int = -1, emergencyPerDay: Int = UsageTimer.DEFAULT_EMERGENCY_PER_DAY, challengesToday: Int = 0,
+        ) = UsageSnapshot(
+            used = packages.associateWith { if (it == Constants.DEFAULT_MONITORED_PACKAGE) usedMs else 0L },
+            dayEpoch = dayEpoch,
+            thresholds = packages.associateWith { thresholdMs },
+            graceUntil = packages.associateWith { graceUntilMs },
+            lastWallMs = lastWallMs, lastElapsedMs = lastElapsedMs,
+            emergencyLeft = emergencyLeft, emergencyPerDay = emergencyPerDay, challengesToday = challengesToday,
+        )
+    }
+}
 
 /** Journal borné des derniers événements (le plus récent en premier). */
 class EventLog(private val capacity: Int = 30) {
@@ -70,17 +116,18 @@ class EventLog(private val capacity: Int = 30) {
 /**
  * Logique pure du minuteur d'usage (sans Android) : l'horloge (ms epoch) est passée à chaque appel
  * pour pouvoir tout tester. Non thread-safe : UsageTracker sérialise les accès.
+ * Chaque appli surveillée a son seuil et son cumul ; le cumul ne compte que pour l'appli au premier plan.
  *
  * @param isIgnoredPackage vrai pour les packages qui ne changent pas l'appli au premier plan (clavier actif…) ;
  *   com.android.systemui est toujours ignoré.
  * @param isForegroundCandidate vrai pour les packages qui peuvent devenir l'appli au premier plan (appli lançable ou
  *   lanceur) ; tous les autres (overlays, services système, gms, as…) sont ignorés.
  * @param activeWindowPackage package de la fenêtre d'application réellement active (getWindows), null si inconnu.
- * @param onBlockRequired appelé UNE fois au passage du cumul au-dessus du seuil.
+ * @param onBlockRequired appelé UNE fois (avec le package) au passage du cumul d'une appli au-dessus de son seuil.
  * @param elapsedNow elapsedRealtime (ms, ne saute pas quand on change l'heure, diminue au redémarrage) ; null = on suppose
  *   l'horloge murale cohérente (pas de détection).
  * @param onLog message de diagnostic (horloge modifiée…).
- * @param onUsage (jour local en epoch day, durée comptée en ms) : alimente les statistiques.
+ * @param onUsage (jour local en epoch day, package, durée comptée en ms) : alimente les statistiques.
  * @param onRealMidnight appelé à chaque VRAI minuit (jamais sur horloge modifiée) ; renvoie les réglages en attente
  *   à appliquer maintenant (avant le rechargement des urgences), ou null.
  */
@@ -89,31 +136,44 @@ class UsageTimer(
     private val isIgnoredPackage: (String) -> Boolean = { false },
     private val isForegroundCandidate: (String) -> Boolean = { true },
     private val activeWindowPackage: () -> String? = { null },
-    private val onBlockRequired: () -> Unit = {},
+    private val onBlockRequired: (String) -> Unit = {},
     private val elapsedNow: (() -> Long)? = null,
     private val onLog: (String) -> Unit = {},
-    private val onUsage: (Long, Long) -> Unit = { _, _ -> },
+    private val onUsage: (Long, String, Long) -> Unit = { _, _, _ -> },
     private val onRealMidnight: () -> TimerSettings? = { null },
 ) {
     private var foreground: String? = null
+    private var lastMonitored: String? = null
     private var screenOn = true
     private var keyguardLocked = false
-    private var usedMs = 0L
+    private var thresholds: Map<String, Long> = defaultThresholds()
+    private val used = LinkedHashMap<String, Long>().also { m -> thresholds.keys.forEach { m[it] = 0L } }
+    private val blocked = LinkedHashSet<String>()
+    private val graceUntil = HashMap<String, Long>()
     private var dayEpoch: Long = Long.MIN_VALUE
-    private var thresholdMs = DEFAULT_THRESHOLD_MS
-    private var packages: Set<String> = Constants.DEFAULT_MONITORED_PACKAGES
-    private var graceUntilMs = 0L
-    private var blockRequired = false
     private var lastWallMs = Long.MIN_VALUE
     private var lastElapsedMs = Long.MIN_VALUE
     private var emergencyPerDay = DEFAULT_EMERGENCY_PER_DAY
     private var emergencyLeft = DEFAULT_EMERGENCY_PER_DAY
     private var challengesToday = 0
 
-    /** Instant jusqu'auquel le temps a déjà été compté ; null si on ne comptait pas. */
+    /** Instant jusqu'auquel le temps a déjà été compté, et pour quelle appli ; null si on ne comptait pas. */
     private var countedUntil: Long? = null
+    private var countedPkg: String? = null
 
-    private fun isCounting() = screenOn && !keyguardLocked && foreground in packages
+    private fun isCounting() = screenOn && !keyguardLocked && foreground in thresholds
+
+    private fun restartCounting(now: Long) {
+        if (isCounting()) {
+            countedUntil = now
+            countedPkg = foreground
+        } else {
+            countedUntil = null
+            countedPkg = null
+        }
+    }
+
+    private fun graceOf(pkg: String) = graceUntil[pkg] ?: 0L
 
     private fun dayOf(now: Long) = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
 
@@ -131,6 +191,25 @@ class UsageTimer(
         return abs((now - lastWallMs) - (elapsed - lastElapsedMs)) <= CLOCK_TOLERANCE_MS
     }
 
+    /** Pose les seuils : les nouvelles applis démarrent à 0, les applis retirées disparaissent (cumul, blocage). */
+    private fun applyThresholds(newThresholds: Map<String, Long>) {
+        thresholds = newThresholds
+        for (pkg in newThresholds.keys) used.putIfAbsent(pkg, 0L)
+        used.keys.retainAll(newThresholds.keys)
+        blocked.retainAll(newThresholds.keys)
+        if (lastMonitored !in newThresholds) lastMonitored = null
+    }
+
+    /** Chaque appli dont le cumul a atteint le seuil est bloquée, avec un événement unique. */
+    private fun checkBlocks() {
+        for ((pkg, limit) in thresholds) {
+            if (pkg !in blocked && (used[pkg] ?: 0L) >= limit) {
+                blocked.add(pkg)
+                onBlockRequired(pkg)
+            }
+        }
+    }
+
     /** Intègre le temps écoulé depuis le dernier point (si on comptait) et gère le changement de jour. */
     private fun advance(now: Long) {
         val elapsed = elapsedNow?.invoke() ?: now
@@ -139,15 +218,17 @@ class UsageTimer(
         if (today != dayEpoch) {
             if (isRealDayChange(now, elapsed)) {
                 // Le temps compté avant minuit appartient encore à la veille (statistiques).
-                countedUntil?.let { from ->
-                    val d = startOfDay(today) - maxOf(from, graceUntilMs)
-                    if (d > 0) onUsage(dayEpoch, d)
+                val from0 = countedUntil
+                val pkg0 = countedPkg
+                if (from0 != null && pkg0 != null) {
+                    val d = startOfDay(today) - maxOf(from0, graceOf(pkg0))
+                    if (d > 0) onUsage(dayEpoch, pkg0, d)
                 }
-                // Minuit passé : on repart de zéro ; seul le temps après minuit compte pour le nouveau jour.
+                // Minuit passé : tous les cumuls repartent de zéro ; seul le temps après minuit compte pour le nouveau jour.
                 dayEpoch = today
-                usedMs = 0L
-                blockRequired = false
-                onRealMidnight()?.let { thresholdMs = it.thresholdMs; packages = it.packages; emergencyPerDay = it.emergencyPerDay }
+                for (k in used.keys) used[k] = 0L
+                blocked.clear()
+                onRealMidnight()?.let { applyThresholds(it.thresholds); emergencyPerDay = it.emergencyPerDay }
                 emergencyLeft = emergencyPerDay
                 challengesToday = 0
                 countedUntil = countedUntil?.let { maxOf(it, startOfDay(today)) }
@@ -160,19 +241,17 @@ class UsageTimer(
         lastWallMs = now
         lastElapsedMs = elapsed
         val from = countedUntil
-        if (from != null && now > from) {
-            // Pendant la grâce, le minuteur est suspendu.
-            val effectiveFrom = maxOf(from, graceUntilMs)
+        val pkg = countedPkg
+        if (from != null && pkg != null && pkg in thresholds && now > from) {
+            // Pendant la grâce de CETTE appli, son minuteur est suspendu.
+            val effectiveFrom = maxOf(from, graceOf(pkg))
             if (now > effectiveFrom) {
-                usedMs += now - effectiveFrom
-                onUsage(dayEpoch, now - effectiveFrom)
+                used[pkg] = (used[pkg] ?: 0L) + (now - effectiveFrom)
+                onUsage(dayEpoch, pkg, now - effectiveFrom)
             }
         }
-        countedUntil = if (isCounting()) now else null
-        if (!blockRequired && usedMs >= thresholdMs) {
-            blockRequired = true
-            onBlockRequired()
-        }
+        restartCounting(now)
+        checkBlocks()
     }
 
     fun onForegroundChanged(packageName: String?, now: Long): EventVerdict {
@@ -182,12 +261,13 @@ class UsageTimer(
         if (isIgnoredPackage(packageName)) return EventVerdict(false, "clavier ignoré")
         if (!isForegroundCandidate(packageName)) return EventVerdict(false, "non lançable (overlay/service)")
         // Événement vers une autre appli pendant le comptage : on vérifie la fenêtre réellement active.
-        if (packageName !in packages && isCounting()) {
+        if (packageName !in thresholds && isCounting()) {
             val active = activeWindowPackage()
-            if (active != null && active in packages) return EventVerdict(false, "vérif active : $active toujours actif")
+            if (active != null && active in thresholds) return EventVerdict(false, "vérif active : $active toujours actif")
         }
         foreground = packageName
-        countedUntil = if (isCounting()) now else null
+        if (packageName in thresholds) lastMonitored = packageName
+        restartCounting(now)
         return EventVerdict(true, "premier plan")
     }
 
@@ -196,19 +276,20 @@ class UsageTimer(
         advance(now)
         foreground = null
         countedUntil = null
+        countedPkg = null
     }
 
     fun onScreenChanged(on: Boolean, now: Long) {
         advance(now)
         screenOn = on
-        countedUntil = if (isCounting()) now else null
+        restartCounting(now)
     }
 
     /** Écran verrouillé (keyguard affiché) : le comptage est suspendu, il reprend au déverrouillage. */
     fun onKeyguardChanged(locked: Boolean, now: Long) {
         advance(now)
         keyguardLocked = locked
-        countedUntil = if (isCounting()) now else null
+        restartCounting(now)
     }
 
     /** Relecture de l'état système (écran interactif, keyguard) : à appeler à chaque événement, pas seulement aux transitions. */
@@ -216,7 +297,7 @@ class UsageTimer(
         advance(now)
         screenOn = interactive
         keyguardLocked = locked
-        countedUntil = if (isCounting()) now else null
+        restartCounting(now)
     }
 
     /**
@@ -228,32 +309,41 @@ class UsageTimer(
         val active = activeWindowPackage() ?: return null
         if (active == foreground || active == SYSTEMUI_PACKAGE || isIgnoredPackage(active) || !isForegroundCandidate(active)) return null
         foreground = active
-        countedUntil = if (isCounting()) now else null
+        if (active in thresholds) lastMonitored = active
+        restartCounting(now)
         return EventVerdict(true, "vérif active : premier plan corrigé")
     }
 
-    /** Remise à zéro après un défi réussi (ré-arme aussi blockRequired). */
-    fun resetAfterChallenge(now: Long) {
+    /** Remise à zéro du cumul de [pkg] seulement (ré-arme aussi son blocage). */
+    fun resetAfterChallenge(pkg: String, now: Long) {
         advance(now)
-        usedMs = 0L
-        blockRequired = false
+        if (pkg in used) used[pkg] = 0L
+        blocked.remove(pkg)
     }
 
-    /** Défi réussi : remise à zéro + un défi de plus aujourd'hui. Le compteur se remet à zéro au vrai minuit seulement. */
-    fun completeChallenge(now: Long) {
-        resetAfterChallenge(now)
+    /** Debug : remet TOUS les cumuls à zéro. */
+    fun resetAll(now: Long) {
+        advance(now)
+        for (k in used.keys) used[k] = 0L
+        blocked.clear()
+    }
+
+    /** Défi réussi pour [pkg] : remise à zéro de CETTE appli + un défi de plus aujourd'hui (compteur global, remis à zéro au vrai minuit). */
+    fun completeChallenge(pkg: String, now: Long) {
+        resetAfterChallenge(pkg, now)
         challengesToday++
     }
 
     /**
-     * Déblocage d'urgence : consomme une urgence et suspend le blocage [graceMs] ; le cumul n'est PAS remis à zéro,
-     * blockRequired reste vrai donc le blocage revient à la fin. Faux (rien fait) s'il n'en reste plus.
+     * Déblocage d'urgence pour [pkg], qui doit être bloquée : consomme une urgence (quota commun) et suspend le blocage
+     * de CETTE appli seulement pendant [graceMs] ; son cumul n'est PAS remis à zéro, donc le blocage revient à la fin.
+     * Faux (rien fait) s'il n'en reste plus ou si [pkg] n'est pas bloquée.
      */
-    fun useEmergency(now: Long, graceMs: Long): Boolean {
+    fun useEmergency(pkg: String, now: Long, graceMs: Long): Boolean {
         advance(now)
-        if (emergencyLeft <= 0) return false
+        if (pkg !in blocked || emergencyLeft <= 0) return false
         emergencyLeft--
-        graceUntilMs = now + graceMs
+        graceUntil[pkg] = now + graceMs
         return true
     }
 
@@ -269,51 +359,36 @@ class UsageTimer(
         emergencyLeft = emergencyLeft.coerceAtMost(emergencyPerDay)
     }
 
-    /** Debug : cumul = seuil, donc blockRequired passe à vrai (le blocage reste inactif pendant la grâce). */
-    fun forceBlock(now: Long) {
+    /** Debug : cumul de [pkg] = son seuil, donc elle passe à bloquée (le blocage reste inactif pendant sa grâce). */
+    fun forceBlock(pkg: String, now: Long) {
         advance(now)
-        usedMs = thresholdMs
-        if (!blockRequired) {
-            blockRequired = true
-            onBlockRequired()
-        }
+        val limit = thresholds[pkg] ?: return
+        used[pkg] = limit
+        checkBlocks()
     }
 
-    fun setThreshold(ms: Long, now: Long) {
+    fun setThreshold(pkg: String, ms: Long, now: Long) {
         advance(now)
-        thresholdMs = ms
-        if (!blockRequired && usedMs >= thresholdMs) {
-            blockRequired = true
-            onBlockRequired()
-        }
+        applyThresholds(thresholds + (pkg to ms))
+        checkBlocks()
     }
 
     /** Avance l'horloge interne (changement de jour compris) sans autre effet. */
     fun refresh(now: Long) = advance(now)
 
-    /** Pose les réglages actifs (seuil, packages, urgences par jour) en une fois. */
+    /** Pose les réglages actifs (seuil de chaque appli, urgences par jour) en une fois. */
     fun applySettings(s: TimerSettings, now: Long) {
         advance(now)
-        thresholdMs = s.thresholdMs
-        packages = s.packages
+        applyThresholds(s.thresholds)
         emergencyPerDay = s.emergencyPerDay.coerceAtLeast(0)
         emergencyLeft = emergencyLeft.coerceAtMost(emergencyPerDay)
-        countedUntil = if (isCounting()) now else null
-        if (!blockRequired && usedMs >= thresholdMs) {
-            blockRequired = true
-            onBlockRequired()
-        }
+        restartCounting(now)
+        checkBlocks()
     }
 
-    fun setPackages(newPackages: Set<String>, now: Long) {
+    fun setGraceUntil(pkg: String, until: Long, now: Long) {
         advance(now)
-        packages = newPackages
-        countedUntil = if (isCounting()) now else null
-    }
-
-    fun setGraceUntil(until: Long, now: Long) {
-        advance(now)
-        graceUntilMs = until
+        graceUntil[pkg] = until
     }
 
     /** Debug : fait croire que le jour enregistré est la veille, le prochain avancement passe donc minuit. */
@@ -323,38 +398,39 @@ class UsageTimer(
         advance(now)
     }
 
-    /** Recharge l'état sauvegardé. Un jour différent d'aujourd'hui remet le cumul à zéro. */
+    /** Recharge l'état sauvegardé. Un jour différent d'aujourd'hui remet les cumuls à zéro. */
     fun restore(snapshot: UsageSnapshot, now: Long) {
         dayEpoch = snapshot.dayEpoch
-        usedMs = snapshot.usedMs
-        thresholdMs = snapshot.thresholdMs
-        packages = snapshot.packages
-        graceUntilMs = snapshot.graceUntilMs
+        thresholds = snapshot.thresholds
+        used.clear()
+        for (pkg in thresholds.keys) used[pkg] = snapshot.used[pkg] ?: 0L
+        graceUntil.clear()
+        graceUntil.putAll(snapshot.graceUntil)
         lastWallMs = snapshot.lastWallMs
         lastElapsedMs = snapshot.lastElapsedMs
         emergencyPerDay = snapshot.emergencyPerDay
         emergencyLeft = if (snapshot.emergencyLeft < 0) emergencyPerDay else snapshot.emergencyLeft.coerceAtMost(emergencyPerDay)
         challengesToday = snapshot.challengesToday.coerceAtLeast(0)
         // Déjà au-dessus du seuil avant le redémarrage : l'état est restitué sans ré-émettre l'événement.
-        blockRequired = usedMs >= thresholdMs
-        countedUntil = if (isCounting()) now else null
-        advance(now) // si le jour a changé pendant l'arrêt, remet cumul et blockRequired à zéro
+        blocked.clear()
+        for ((pkg, limit) in thresholds) if ((used[pkg] ?: 0L) >= limit) blocked.add(pkg)
+        restartCounting(now)
+        advance(now) // si le jour a changé pendant l'arrêt, remet cumuls et blocages à zéro
     }
 
     fun snapshot(): UsageSnapshot = UsageSnapshot(
-        usedMs, dayEpoch, thresholdMs, packages, graceUntilMs, lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay, challengesToday,
+        used.toMap(), dayEpoch, thresholds, graceUntil.toMap(), lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay, challengesToday,
     )
 
     fun state(serviceConnected: Boolean = false) = UsageState(
         foregroundPackage = foreground,
-        usedMs = usedMs,
-        thresholdMs = thresholdMs,
-        blockRequired = blockRequired,
-        graceUntilMs = graceUntilMs,
+        lastMonitoredPackage = lastMonitored,
+        usage = thresholds.mapValues { (pkg, limit) -> AppUsage(used[pkg] ?: 0L, limit) },
+        blocked = blocked.toSet(),
+        graceUntil = graceUntil.toMap(),
         screenOn = screenOn,
         keyguardLocked = keyguardLocked,
         counting = isCounting(),
-        packages = packages,
         serviceConnected = serviceConnected,
         emergencyLeft = emergencyLeft,
         emergencyPerDay = emergencyPerDay,
@@ -367,5 +443,8 @@ class UsageTimer(
         /** Écart toléré entre l'heure murale et elapsedRealtime avant de considérer l'horloge modifiée. */
         const val CLOCK_TOLERANCE_MS = 2 * 60 * 1000L
         const val SYSTEMUI_PACKAGE = "com.android.systemui"
+
+        /** Applis surveillées par défaut (Instagram et Instagram Lite), 15 min chacune. */
+        fun defaultThresholds(): Map<String, Long> = Constants.DEFAULT_MONITORED_PACKAGES.associateWith { DEFAULT_THRESHOLD_MS }
     }
 }

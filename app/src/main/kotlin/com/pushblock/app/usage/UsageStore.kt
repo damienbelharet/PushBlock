@@ -14,8 +14,9 @@ import kotlinx.coroutines.flow.first
 
 private val Context.usageDataStore by preferencesDataStore(name = "usage")
 
-/** Persistance DataStore du minuteur : cumul du jour, date, seuil, packages surveillés, fin de grâce. */
+/** Persistance DataStore du minuteur : cumul, seuil et fin de grâce de chaque appli, date, urgences, défis. */
 object UsageStore {
+    // Ancien format (un cumul, un seuil, une liste de packages, une grâce) : lu seulement pour la migration.
     private val USED_MS = longPreferencesKey("used_ms")
     private val DAY_EPOCH = longPreferencesKey("day_epoch")
     private val THRESHOLD_MS = longPreferencesKey("threshold_ms")
@@ -23,6 +24,10 @@ object UsageStore {
     private val GRACE_UNTIL_MS = longPreferencesKey("grace_until_ms")
     private val LAST_WALL_MS = longPreferencesKey("last_wall_ms")
     private val LAST_ELAPSED_MS = longPreferencesKey("last_elapsed_ms")
+    // Format par appli : ensembles de "package=valeur".
+    private val APPS_USED = stringSetPreferencesKey("apps_used_ms")
+    private val APPS_THRESHOLD = stringSetPreferencesKey("apps_threshold_ms")
+    private val APPS_GRACE = stringSetPreferencesKey("apps_grace_until_ms")
     private val EMERGENCY_LEFT = intPreferencesKey("emergency_left")
     private val EMERGENCY_PER_DAY = intPreferencesKey("emergency_per_day")
     private val CHALLENGES_TODAY = intPreferencesKey("challenges_today")
@@ -33,27 +38,45 @@ object UsageStore {
     suspend fun load(context: Context): UsageSnapshot? {
         val p: Preferences = context.usageDataStore.data.first()
         val day = p[DAY_EPOCH] ?: return null
+        val lastWall = p[LAST_WALL_MS] ?: Long.MIN_VALUE
+        val lastElapsed = p[LAST_ELAPSED_MS] ?: Long.MIN_VALUE
+        val emergencyLeft = p[EMERGENCY_LEFT] ?: -1
+        val perDay = p[EMERGENCY_PER_DAY] ?: UsageTimer.DEFAULT_EMERGENCY_PER_DAY
+        val challenges = p[CHALLENGES_TODAY] ?: 0
+        val thresholds = p[APPS_THRESHOLD]
+            ?: return UsageSnapshot.fromLegacy( // sauvegarde d'avant les compteurs par appli
+                usedMs = p[USED_MS] ?: 0L,
+                dayEpoch = day,
+                thresholdMs = p[THRESHOLD_MS] ?: UsageTimer.DEFAULT_THRESHOLD_MS,
+                packages = p[PACKAGES] ?: UsageTimer.defaultThresholds().keys,
+                graceUntilMs = p[GRACE_UNTIL_MS] ?: 0L,
+                lastWallMs = lastWall, lastElapsedMs = lastElapsed,
+                emergencyLeft = emergencyLeft, emergencyPerDay = perDay, challengesToday = challenges,
+            )
         return UsageSnapshot(
-            usedMs = p[USED_MS] ?: 0L,
+            used = decode(p[APPS_USED].orEmpty()),
             dayEpoch = day,
-            thresholdMs = p[THRESHOLD_MS] ?: UsageTimer.DEFAULT_THRESHOLD_MS,
-            packages = p[PACKAGES] ?: UsageTimer().state().packages,
-            graceUntilMs = p[GRACE_UNTIL_MS] ?: 0L,
-            lastWallMs = p[LAST_WALL_MS] ?: Long.MIN_VALUE,
-            lastElapsedMs = p[LAST_ELAPSED_MS] ?: Long.MIN_VALUE,
-            emergencyLeft = p[EMERGENCY_LEFT] ?: -1,
-            emergencyPerDay = p[EMERGENCY_PER_DAY] ?: UsageTimer.DEFAULT_EMERGENCY_PER_DAY,
-            challengesToday = p[CHALLENGES_TODAY] ?: 0,
+            thresholds = decode(thresholds),
+            graceUntil = decode(p[APPS_GRACE].orEmpty()),
+            lastWallMs = lastWall, lastElapsedMs = lastElapsed,
+            emergencyLeft = emergencyLeft, emergencyPerDay = perDay, challengesToday = challenges,
         )
     }
 
+    fun encode(m: Map<String, Long>): Set<String> = m.map { "${it.key}=${it.value}" }.toSet()
+
+    fun decode(raw: Set<String>): Map<String, Long> = raw.sorted().mapNotNull { e ->
+        val i = e.lastIndexOf('=')
+        val v = e.substring(i + 1).toLongOrNull()
+        if (i <= 0 || v == null) null else e.substring(0, i) to v
+    }.toMap()
+
     suspend fun save(context: Context, s: UsageSnapshot) {
         context.usageDataStore.edit {
-            it[USED_MS] = s.usedMs
+            it[APPS_USED] = encode(s.used)
             it[DAY_EPOCH] = s.dayEpoch
-            it[THRESHOLD_MS] = s.thresholdMs
-            it[PACKAGES] = s.packages
-            it[GRACE_UNTIL_MS] = s.graceUntilMs
+            it[APPS_THRESHOLD] = encode(s.thresholds)
+            it[APPS_GRACE] = encode(s.graceUntil)
             it[LAST_WALL_MS] = s.lastWallMs
             it[LAST_ELAPSED_MS] = s.lastElapsedMs
             it[EMERGENCY_LEFT] = s.emergencyLeft

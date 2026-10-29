@@ -99,9 +99,8 @@ object SettingsRepository {
     }
 
     private fun write(p: androidx.datastore.preferences.core.MutablePreferences, k: String, a: AppSettings) {
-        p[intPreferencesKey(k + "threshold_min")] = a.thresholdMin
+        p[stringSetPreferencesKey(k + "apps")] = encodeApps(a.apps)
         p[intPreferencesKey(k + "pushups")] = a.pushUps
-        p[stringSetPreferencesKey(k + "packages")] = a.packages
         p[intPreferencesKey(k + "emergency_per_day")] = a.emergencyPerDay
         p[intPreferencesKey(k + "emergency_min")] = a.emergencyMin
         p[stringPreferencesKey(k + "mode")] = a.defaultMode.name
@@ -112,9 +111,8 @@ object SettingsRepository {
     private fun read(p: Preferences, k: String): AppSettings {
         val d = AppSettings()
         return AppSettings(
-            thresholdMin = p[intPreferencesKey(k + "threshold_min")] ?: d.thresholdMin,
+            apps = readApps(p, k) ?: d.apps,
             pushUps = p[intPreferencesKey(k + "pushups")] ?: d.pushUps,
-            packages = p[stringSetPreferencesKey(k + "packages")] ?: d.packages,
             emergencyPerDay = p[intPreferencesKey(k + "emergency_per_day")] ?: d.emergencyPerDay,
             emergencyMin = p[intPreferencesKey(k + "emergency_min")] ?: d.emergencyMin,
             defaultMode = p[stringPreferencesKey(k + "mode")]?.let { runCatching { ViewMode.valueOf(it) }.getOrNull() } ?: d.defaultMode,
@@ -122,4 +120,20 @@ object SettingsRepository {
             beep = p[booleanPreferencesKey(k + "beep")] ?: d.beep,
         ).clamped()
     }
+
+    /** Ancien format (un seuil unique + une liste de packages) : le seuil est attribué à chaque appli déjà surveillée. */
+    private fun readApps(p: Preferences, k: String): Map<String, Int>? {
+        p[stringSetPreferencesKey(k + "apps")]?.let { return decodeApps(it) }
+        val packages = p[stringSetPreferencesKey(k + "packages")] ?: return null
+        val threshold = p[intPreferencesKey(k + "threshold_min")] ?: AppSettings.DEFAULT_THRESHOLD_MIN
+        return packages.sorted().associateWith { threshold }
+    }
+
+    fun encodeApps(apps: Map<String, Int>): Set<String> = apps.map { "${it.key}=${it.value}" }.toSet()
+
+    fun decodeApps(raw: Set<String>): Map<String, Int> = raw.sorted().mapNotNull { e ->
+        val i = e.lastIndexOf('=')
+        val v = e.substring(i + 1).toIntOrNull()
+        if (i <= 0 || v == null) null else e.substring(0, i) to v
+    }.toMap()
 }

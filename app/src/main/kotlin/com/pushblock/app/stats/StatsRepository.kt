@@ -35,8 +35,8 @@ object StatsRepository {
         loaded = true
     }
 
-    fun addUsage(day: Long, ms: Long) {
-        _data.update { it.addUsage(day, ms) }
+    fun addUsage(day: Long, pkg: String, ms: Long) {
+        _data.update { it.addUsage(day, pkg, ms) }
         dirty.set(true)
     }
 
