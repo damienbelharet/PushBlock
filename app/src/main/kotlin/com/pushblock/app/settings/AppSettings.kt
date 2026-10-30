@@ -11,6 +11,8 @@ data class AppSettings(
     val pushUps: Int = DEFAULT_PUSHUPS,
     /** Objectif quotidien de pompes (toutes pompes du jour confondues). */
     val dailyGoal: Int = DEFAULT_DAILY_GOAL,
+    /** Objectif hebdomadaire de pompes ; 0 = auto (objectif quotidien × 7). Affichage seulement : jamais d'effet sur le blocage. */
+    val weeklyGoal: Int = WEEKLY_GOAL_AUTO,
     val emergencyPerDay: Int = DEFAULT_EMERGENCY_PER_DAY,
     val emergencyMin: Int = DEFAULT_EMERGENCY_MIN,
     val defaultMode: ViewMode = ViewMode.FRONT,
@@ -23,11 +25,15 @@ data class AppSettings(
 ) {
     val packages: Set<String> get() = apps.keys
 
+    /** Objectif hebdomadaire réellement appliqué (auto = quotidien × 7). */
+    val effectiveWeeklyGoal: Int get() = if (weeklyGoal <= WEEKLY_GOAL_AUTO) dailyGoal * 7 else weeklyGoal
+
     /** Même réglages avec les valeurs ramenées dans leurs bornes. */
     fun clamped() = copy(
         apps = apps.mapValues { it.value.coerceIn(THRESHOLD_RANGE) },
         pushUps = pushUps.coerceIn(PUSHUPS_RANGE),
         dailyGoal = dailyGoal.coerceIn(DAILY_GOAL_RANGE),
+        weeklyGoal = if (weeklyGoal <= WEEKLY_GOAL_AUTO) WEEKLY_GOAL_AUTO else weeklyGoal.coerceIn(WEEKLY_GOAL_RANGE),
         emergencyPerDay = emergencyPerDay.coerceIn(EMERGENCY_PER_DAY_RANGE),
         emergencyMin = emergencyMin.coerceIn(EMERGENCY_MIN_RANGE),
         screenLimitMin = screenLimitMin.coerceIn(SCREEN_LIMIT_RANGE),
@@ -61,6 +67,9 @@ data class AppSettings(
         val PUSHUPS_RANGE = 5..50
         val DAILY_GOAL_RANGE = 10..300
         const val DAILY_GOAL_STEP = 10
+        const val WEEKLY_GOAL_AUTO = 0
+        val WEEKLY_GOAL_RANGE = 10..2100
+        const val WEEKLY_GOAL_STEP = 10
         val EMERGENCY_PER_DAY_RANGE = 0..5
         val EMERGENCY_MIN_RANGE = 1..15
     }
@@ -114,6 +123,7 @@ data class SettingsState(
             beep = d.beep,
             // Ne bloque jamais (couleur seulement) : appliquée tout de suite dans les deux sens.
             screenLimitMin = d.screenLimitMin,
+            weeklyGoal = d.weeklyGoal,
         )
         return SettingsState(newActive, d)
     }
@@ -186,6 +196,7 @@ data class SettingsState(
             if (d.progressive != r.progressive) add(SettingChange("Difficulté progressive", onOff(r.progressive), onOff(d.progressive), d.progressive || !a.progressive))
             if (d.defaultMode != r.defaultMode) add(SettingChange("Mode caméra par défaut", r.defaultMode.name, d.defaultMode.name, true))
             if (d.beep != r.beep) add(SettingChange("Bip à chaque pompe", onOff(r.beep), onOff(d.beep), true))
+            if (d.weeklyGoal != r.weeklyGoal) add(SettingChange("Objectif hebdomadaire", weeklyLabel(r.weeklyGoal), weeklyLabel(d.weeklyGoal), true))
             if (d.screenLimitMin != r.screenLimitMin) add(SettingChange("Limite d'écran indicative", HomeLogic.durationLabel(r.screenLimitMin * 60_000L), HomeLogic.durationLabel(d.screenLimitMin * 60_000L), true))
         }
     }
@@ -215,6 +226,8 @@ data class SettingsState(
             progressive = if (draft.progressive == r.progressive) a.progressive else draft.progressive,
         )
     }
+
+    private fun weeklyLabel(v: Int) = if (v <= AppSettings.WEEKLY_GOAL_AUTO) "auto" else "$v"
 
     private fun onOff(b: Boolean) = if (b) "activée" else "désactivée"
 }

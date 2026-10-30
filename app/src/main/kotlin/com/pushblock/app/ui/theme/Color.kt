@@ -80,11 +80,13 @@ data class TilePalette(
     val background: Color, val gaugeLight: Color, val capsule: Color, val icon: Color, val label: Color, val value: Color,
 )
 
-/** Palettes des tuiles, inspirées de Google Health (violet, sarcelle, gris, ambre, bleu). */
+/** Palettes des tuiles : [TilePalette.background] = reste (foncé), [TilePalette.gaugeLight] = progression (claire). */
 object PbTiles {
-    val Purple = TilePalette(Color(0xFF8B5AC8), Color(0xFF8B5AC8), Color(0xFFE5CCFF), Color(0xFF3E1C6E), Color(0xFFF0E2FF), Color(0xFFF6ECFF))
-    val Teal = TilePalette(Color(0xFF0A4C57), Color(0xFF0E7C8B), Color(0xFF062E35), Color(0xFF7FE3F2), Color(0xFFA3EEF8), Color(0xFFE3FBFF))
-    val Gray = TilePalette(Color(0xFF36373A), Color(0xFF36373A), Color(0xFF232426), Color(0xFFC4C7C5), Color(0xFFC4C7C5), Color(0xFFE3E3E3))
-    val Amber = TilePalette(Color(0xFF5C4300), Color(0xFF8A6700), Color(0xFF3A2B00), Color(0xFFFFD966), Color(0xFFFFE9A8), Color(0xFFFFF3CF))
-    val Blue = TilePalette(Color(0xFF0B3AA0), Color(0xFF3367D6), Color(0xFF072A75), Color(0xFFAEC6FF), Color(0xFFDCE6FF), Color(0xFFEFF3FF))
+    val Purple = TilePalette(Color(0xFF3B2763), Color(0xFF7B4FC0), Color(0xFF22103F), Color(0xFFE5CCFF), Color(0xFFE3D0FF), Color(0xFFF6ECFF))
+    val Green = TilePalette(Color(0xFF173F29), Color(0xFF2E7D4F), Color(0xFF0B2416), Color(0xFF9BE5B3), Color(0xFFB5F0C8), Color(0xFFE6FFEE))
+    val Amber = TilePalette(Color(0xFF4A3700), Color(0xFF8A6700), Color(0xFF2D2100), Color(0xFFFFD966), Color(0xFFFFE9A8), Color(0xFFFFF3CF))
+    val Red = TilePalette(Color(0xFF5A1A15), Color(0xFFB3392F), Color(0xFF330D0A), Color(0xFFFFB4AB), Color(0xFFFFC9C2), Color(0xFFFFEDEA))
+    val Blue = TilePalette(Color(0xFF1A2F66), Color(0xFF3367D6), Color(0xFF0E1B40), Color(0xFFAEC6FF), Color(0xFFDCE6FF), Color(0xFFEFF3FF))
+    val Teal = TilePalette(Color(0xFF0F4A45), Color(0xFF1F8F86), Color(0xFF07302C), Color(0xFF4FD6C9), Color(0xFF9FEAE3), Color(0xFFE0FBF8))
+    val Gray = TilePalette(Color(0xFF2A2B2D), Color(0xFF45464A), Color(0xFF1B1C1D), Color(0xFFC4C7C5), Color(0xFFC4C7C5), Color(0xFFE3E3E3))
 }

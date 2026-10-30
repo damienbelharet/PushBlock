@@ -102,6 +102,7 @@ object SettingsRepository {
         p[stringSetPreferencesKey(k + "apps")] = encodeApps(a.apps)
         p[intPreferencesKey(k + "pushups")] = a.pushUps
         p[intPreferencesKey(k + "daily_goal")] = a.dailyGoal
+        p[intPreferencesKey(k + "weekly_goal")] = a.weeklyGoal
         p[intPreferencesKey(k + "emergency_per_day")] = a.emergencyPerDay
         p[intPreferencesKey(k + "emergency_min")] = a.emergencyMin
         p[stringPreferencesKey(k + "mode")] = a.defaultMode.name
@@ -116,6 +117,7 @@ object SettingsRepository {
             apps = readApps(p, k) ?: d.apps,
             pushUps = p[intPreferencesKey(k + "pushups")] ?: d.pushUps,
             dailyGoal = p[intPreferencesKey(k + "daily_goal")] ?: d.dailyGoal,
+            weeklyGoal = p[intPreferencesKey(k + "weekly_goal")] ?: d.weeklyGoal,
             emergencyPerDay = p[intPreferencesKey(k + "emergency_per_day")] ?: d.emergencyPerDay,
             emergencyMin = p[intPreferencesKey(k + "emergency_min")] ?: d.emergencyMin,
             defaultMode = p[stringPreferencesKey(k + "mode")]?.let { runCatching { ViewMode.valueOf(it) }.getOrNull() } ?: d.defaultMode,

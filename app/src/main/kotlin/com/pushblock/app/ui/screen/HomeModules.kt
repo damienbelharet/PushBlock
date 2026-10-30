@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,105 +16,92 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pushblock.app.home.AppRow
 import com.pushblock.app.home.GoalKind
-import com.pushblock.app.home.HomeLogic
-import com.pushblock.app.home.LevelProgress
+import com.pushblock.app.home.RingUiState
+import com.pushblock.app.home.TileUiState
 import com.pushblock.app.home.WeeklyGoal
 import com.pushblock.app.ui.components.CookieShape
+import com.pushblock.app.ui.components.HomeTile
 import com.pushblock.app.ui.components.ModuleDims
-import com.pushblock.app.ui.components.ModuleTile
 import com.pushblock.app.ui.components.PageIndicator
-import com.pushblock.app.ui.components.PushUpRing
+import com.pushblock.app.ui.components.PbSheet
+import com.pushblock.app.ui.components.RingGauge
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
-import com.pushblock.app.ui.theme.PbTiles
 
-/** Chiffres affichés par les modules de l'Accueil (tout est calculé par de la logique pure avant l'affichage). */
-data class ModulesData(
-    val pushUpsToday: Int,
-    val dailyGoal: Int,
-    val screenTodayMs: Long,
-    /** Appli surveillée la plus proche de sa limite (null = aucune appli). */
-    val closestApp: AppRow?,
-    val jokersLeft: Int,
-    val streak: Int,
-    val level: LevelProgress,
-    val challengesToday: Int,
-    val weekPushUps: Int,
-    val weekAverageScreenMs: Long,
-    val bestStreak: Int,
-)
-
-/** Module principal : carrousel de 2 pages (anneau + 3 tuiles, puis grille 2 × 3) et indicateur de pages. */
+/**
+ * Module principal : carrousel de 2 pages de même gabarit (anneau carré à gauche, 3 tuiles empilées à droite, de la hauteur
+ * de l'anneau) et indicateur de pages. [disabled] : tout en gris (protection coupée).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeModules(d: ModulesData) {
+fun HomeModules(state: HomeUiState, disabled: Boolean = false, onOpenProgress: () -> Unit = {}) {
+    var sheet by remember { mutableStateOf<ModuleSheet?>(null) }
+    sheet?.let { ModuleDetailSheet(it, onDismiss = { sheet = null }) }
     val pager = rememberPagerState { 2 }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(pager, Modifier.fillMaxWidth().height(ModuleDims.ModuleHeight), verticalAlignment = Alignment.CenterVertically) { page ->
-            if (page == 0) MainPage(d) else GridPage(d)
-        }
-        PageIndicator(2, pager.currentPage)
-    }
-}
-
-@Composable
-private fun MainPage(d: ModulesData) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PushUpRing(d.pushUpsToday, d.dailyGoal)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-            ModuleTile(PbTiles.Purple, Icons.Filled.PhoneAndroid, HomeLogic.durationLabel(d.screenTodayMs), "Écran du jour", valueFirst = true, cookieBadge = true)
-            d.closestApp?.let { app ->
-                val t = HomeLogic.appTile(app)
-                ModuleTile(PbTiles.Teal, Icons.Filled.HourglassTop, t.value, t.label, gauge = t.gauge)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Un Canvas n'a pas de taille intrinsèque : le diamètre de l'anneau est calculé ici (46 % de la largeur).
+        val ring = maxWidth * ModuleDims.RingShare
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            HorizontalPager(pager, Modifier.fillMaxWidth().height(ring)) { page ->
+                if (page == 0) {
+                    RingPage(state.dailyRing, state.page1, ring, disabled, onOpenProgress) { i ->
+                        when (i) {
+                            0 -> onOpenProgress
+                            1 -> ({ sheet = ModuleSheet.App(state.page1[1].label) })
+                            else -> ({ sheet = ModuleSheet.Jokers })
+                        }
+                    }
+                } else {
+                    RingPage(state.weeklyRing, state.page2, ring, disabled, onOpenProgress) { null }
+                }
             }
-            ModuleTile(PbTiles.Gray, Icons.Filled.Style, HomeLogic.jokersLabel(d.jokersLeft), "Jokers")
+            PageIndicator(2, pager.currentPage)
         }
     }
 }
 
-/** Page 2 : grille de 2 colonnes × 3 lignes (voisines de couleurs différentes). */
+/** Une page du carrousel : l'anneau et ses trois tuiles ([tileClick] donne le tap de la tuile n, null = aucun). */
 @Composable
-private fun GridPage(d: ModulesData) {
-    val weekGoal = d.dailyGoal * 7
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-            ModuleTile(PbTiles.Amber, Icons.Filled.LocalFireDepartment, "${d.streak} j", "Série", Modifier.weight(1f))
-            ModuleTile(
-                PbTiles.Teal, Icons.Filled.Flag, "${d.level.total} / ${d.level.to}", "Niveau ${d.level.level}",
-                Modifier.weight(1f), gauge = d.level.fraction,
-            )
+private fun RingPage(
+    ring: RingUiState, tiles: List<TileUiState>, diameter: androidx.compose.ui.unit.Dp, disabled: Boolean,
+    onRing: () -> Unit, tileClick: (Int) -> (() -> Unit)?,
+) {
+    Row(Modifier.fillMaxWidth().height(diameter), horizontalArrangement = Arrangement.spacedBy(ModuleDims.Gap)) {
+        RingGauge(ring, diameter, disabled = disabled, onClick = onRing)
+        Column(Modifier.weight(1f).height(diameter), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
+            tiles.forEachIndexed { i, t -> HomeTile(t, Modifier.weight(1f).fillMaxWidth(), disabled, tileClick(i)) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-            ModuleTile(PbTiles.Gray, Icons.Filled.Bolt, "${d.challengesToday}", "Défis du jour", Modifier.weight(1f))
-            ModuleTile(
-                PbTiles.Blue, Icons.Filled.FitnessCenter, "${d.weekPushUps}", "Pompes semaine", Modifier.weight(1f),
-                gauge = if (weekGoal <= 0) null else d.weekPushUps.toFloat() / weekGoal,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-            ModuleTile(PbTiles.Teal, Icons.Filled.BarChart, HomeLogic.durationLabel(d.weekAverageScreenMs), "Écran moy./jour", Modifier.weight(1f))
-            ModuleTile(PbTiles.Amber, Icons.Filled.EmojiEvents, "${d.bestStreak} j", "Meilleure série", Modifier.weight(1f))
+    }
+}
+
+/** Feuille ouverte par une tuile de la page 1. */
+private sealed interface ModuleSheet {
+    data class App(val name: String) : ModuleSheet
+    data object Jokers : ModuleSheet
+}
+
+/** Feuille de base (le détail et l'édition viendront plus tard). */
+@Composable
+private fun ModuleDetailSheet(sheet: ModuleSheet, onDismiss: () -> Unit) {
+    PbSheet(onDismiss) {
+        when (sheet) {
+            is ModuleSheet.App -> Text("Détails de ${sheet.name} et raccourci pour changer la limite", fontSize = 16.sp, color = PbColors.TextPrimary)
+            ModuleSheet.Jokers -> Text("Historique des jokers", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
         }
     }
 }

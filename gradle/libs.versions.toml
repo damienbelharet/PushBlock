@@ -18,6 +18,7 @@ mlkitPoseDetection = "18.0.0-beta5"
 mlkitFaceDetection = "16.1.7"
 datastore = "1.1.4"
 work = "2.10.0"
+graphicsShapes = "1.1.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
@@ -51,6 +52,7 @@ mlkit-face-detection = { module = "com.google.mlkit:face-detection", version.ref
 mlkit-pose-detection-accurate = { module = "com.google.mlkit:pose-detection-accurate", version.ref = "mlkitPoseDetection" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-graphics-shapes = { module = "androidx.graphics:graphics-shapes", version.ref = "graphicsShapes" }
 androidx-lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "androidxLifecycle" }
 
 [plugins]

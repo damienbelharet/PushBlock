@@ -217,6 +217,23 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             IntStepperRow("Objectif quotidien", draft.dailyGoal, AppSettings.DAILY_GOAL_RANGE, AppSettings.DAILY_GOAL_STEP, " pompes", state.pendingFor("Objectif quotidien")?.text()) { v ->
                 change { it.copy(dailyGoal = v) }
             }
+            Column {
+                StepperRow(
+                    "Objectif hebdomadaire",
+                    if (draft.weeklyGoal <= AppSettings.WEEKLY_GOAL_AUTO) "Auto · ${draft.effectiveWeeklyGoal}" else "${draft.weeklyGoal} pompes", null,
+                    canMinus = draft.effectiveWeeklyGoal > AppSettings.WEEKLY_GOAL_RANGE.first,
+                    canPlus = draft.effectiveWeeklyGoal < AppSettings.WEEKLY_GOAL_RANGE.last,
+                    onMinus = { change { it.copy(weeklyGoal = (it.effectiveWeeklyGoal - AppSettings.WEEKLY_GOAL_STEP).coerceIn(AppSettings.WEEKLY_GOAL_RANGE)) } },
+                    onPlus = { change { it.copy(weeklyGoal = (it.effectiveWeeklyGoal + AppSettings.WEEKLY_GOAL_STEP).coerceIn(AppSettings.WEEKLY_GOAL_RANGE)) } },
+                )
+                if (draft.weeklyGoal > AppSettings.WEEKLY_GOAL_AUTO) {
+                    PbPillButton(
+                        "Auto (quotidien × 7)", onClick = { change { it.copy(weeklyGoal = AppSettings.WEEKLY_GOAL_AUTO) } },
+                        filled = false, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    )
+                }
+                Text("Sert seulement à l'anneau de la semaine, ne bloque jamais.", style = PbText.Badge, fontWeight = FontWeight.Normal, color = PbColors.TextSecondary, modifier = Modifier.padding(top = 2.dp))
+            }
             SwitchRow("Difficulté progressive (+5 pompes par défi, max 30)", draft.progressive, state.pendingFor("Difficulté progressive")?.text()) { v ->
                 change { it.copy(progressive = v) }
             }

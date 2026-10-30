@@ -36,7 +36,8 @@ object ProtectionMonitor {
         return try {
             val enabled = isAccessibilityEnabled(ctx)
             val incremented = UsageStore.recordProtection(ctx, enabled)
-            if (enabled) cancelAlert(ctx) else showAlert(ctx)
+            // Une seule notification par désactivation (pas de rappel toutes les 15 min).
+            if (enabled) cancelAlert(ctx) else if (incremented) showAlert(ctx)
             if (incremented) Log.w(TAG, "Protection désactivée détectée (compteur incrémenté)")
             enabled
         } catch (e: Exception) {
@@ -53,7 +54,8 @@ object ProtectionMonitor {
         )
         val n = NotificationCompat.Builder(context, Constants.ALERT_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Protection désactivée — touche pour réactiver")
+            .setContentTitle("PushBlock ne te protège plus")
+            .setContentText("Touche pour réactiver la protection")
             .setContentIntent(open)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)

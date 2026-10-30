@@ -101,7 +101,7 @@ fun MainShell(
             ) { t ->
                 TintedBackground(t.tint) {
                     when (t) {
-                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge)
+                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge, onOpenProgress = { onTab(Tab.PROGRESS) })
                         Tab.PROGRESS -> ProgressScreen()
                         Tab.JOURNEY -> JourneyScreen()
                         Tab.SETTINGS -> SettingsScreen(settingsVm, onBack = { onTab(Tab.HOME) })

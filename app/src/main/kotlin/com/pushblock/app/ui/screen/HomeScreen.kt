@@ -1,6 +1,14 @@
 package com.pushblock.app.ui.screen
 
+import android.content.Intent
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.runtime.DisposableEffect
+import com.pushblock.app.home.ProtectionBanner
+import com.pushblock.app.ui.components.AlertCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pushblock.app.BuildConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.EmergencyDialog
@@ -92,57 +101,25 @@ fun HomeScreen(
     onDevTools: () -> Unit,
     onFreeChallenge: (FreeOption) -> Unit,
     onBlockedChallenge: (String) -> Unit,
+    onOpenProgress: () -> Unit = {},
+    vm: HomeViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
-    val stats by StatsRepository.data.collectAsStateWithLifecycle()
-    val config by BlockSettings.config.collectAsStateWithLifecycle()
+    val ui by vm.state.collectAsStateWithLifecycle()
     var perms by remember { mutableStateOf(PermissionChecker.read(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { perms = PermissionChecker.read(context) }
-
-    // Horloge à la seconde, seulement tant qu'un joker est en cours (décompte de la ligne et de la phrase-résumé).
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val jokerRunning = usage.blocked.any { usage.graceOf(it) > nowMs }
-    LaunchedEffect(jokerRunning, usage.graceUntil) {
-        nowMs = System.currentTimeMillis()
-        while (usage.blocked.any { usage.graceOf(it) > nowMs }) {
-            delay(250)
-            nowMs = System.currentTimeMillis()
+    // L'état du service d'accessibilité est aussi suivi en direct (retour des réglages, coupure pendant que l'Accueil est ouvert).
+    DisposableEffect(context) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { perms = PermissionChecker.read(context) }
         }
+        context.contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, observer)
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
     }
-    val apps = usage.usage.map { (pkg, u) ->
-        val blocked = usage.isBlocked(pkg)
-        AppRow(
-            pkg, AppLabels.of(pkg), u.usedMs, u.thresholdMs, blocked,
-            jokerLeftMs = if (blocked) (usage.graceOf(pkg) - nowMs).coerceAtLeast(0L) else 0L,
-            jokerTotalMs = config.emergencyMs,
-        )
-    }
-    val streak = HomeLogic.streak(
-        stats, StatsRepository.todayEpoch(), usage.usage.mapValues { it.value.thresholdMs }, blockedNow = usage.anyBlocked,
-    )
-    val summary = HomeLogic.summary(apps, streak)
-    val todayEpoch = StatsRepository.todayEpoch()
-    val today = stats.today(todayEpoch)
-    val thresholds = usage.usage.mapValues { it.value.thresholdMs }
-    // Semaine des objectifs : le lundi mémorisé par le minuteur (n'avance qu'au vrai minuit) ; inconnu = lundi d'aujourd'hui.
-    val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(todayEpoch) else usage.weekStart
-    val week = WeeklyGoals.weekTotals(stats, weekStart, todayEpoch)
-    val goals = WeeklyGoals.compute(stats, weekStart, todayEpoch, thresholds, usage.anyBlocked, freeChallengesThisWeek = week.freeChallenges)
-    // Total de pompes à vie (compteur persistant) ; tant que le Parcours n'est pas chargé, total des statistiques conservées.
-    val journey by JourneyRepository.state.collectAsStateWithLifecycle()
-    val lifetime = if (journey.ready) journey.pushUps else stats.totals(todayEpoch, StatsData.KEEP_DAYS).pushUps
-    val modules = ModulesData(
-        pushUpsToday = today.pushUps, dailyGoal = config.dailyGoal,
-        screenTodayMs = today.screenMs, closestApp = HomeLogic.closestApp(apps), jokersLeft = usage.emergencyLeft,
-        streak = streak,
-        level = JourneyLevels.progress(lifetime),
-        challengesToday = usage.challengesToday,
-        weekPushUps = week.pushUps,
-        weekAverageScreenMs = WeeklyGoals.averageScreenMs(stats, weekStart, todayEpoch),
-        bestStreak = HomeLogic.bestStreak(stats, todayEpoch, thresholds, usage.anyBlocked),
-    )
+    val banner = ProtectionBanner.of(perms)
+    val nowMs = ui.nowMs
     // Le joker ne s'utilise que sur une appli bloquée (même flux que l'écran de blocage).
     val jokerTarget = usage.blockTarget(nowMs)
     var confirmingJoker by remember { mutableStateOf(false) }
@@ -172,14 +149,19 @@ fun HomeScreen(
                 .padding(horizontal = PbDims.ScreenMargin).padding(top = 10.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(PbDims.BlockSpacing),
         ) {
-            TopRow(streak, protectedOk = perms.canFinish, onPermissions = onPermissions, onDevTools = onDevTools)
+            TopRow(ui.streak, onDevTools = onDevTools)
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(summary.title, style = MaterialTheme.typography.headlineMedium, color = PbColors.TextPrimary)
-                Text(summary.subtitle, style = PbText.Subtitle, color = PbColors.TextSecondary)
+            banner?.let { b ->
+                AlertCard(b, onAction = {
+                    val intent = when (b) {
+                        ProtectionBanner.ACCESSIBILITY_OFF -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        ProtectionBanner.NOTIFICATIONS_OFF -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    }
+                    runCatching { context.startActivity(intent) }
+                })
             }
 
-            HomeModules(modules)
+            HomeModules(ui, disabled = banner?.greysOut == true, onOpenProgress = onOpenProgress)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 PbPillButton(
@@ -202,29 +184,34 @@ fun HomeScreen(
                 ) { Icon(Icons.Filled.Edit, "Personnaliser les modules", Modifier.size(20.dp), tint = PbColors.TextPrimary) }
             }
 
-            if (apps.isNotEmpty()) TimeLeftCard(apps)
+            if (ui.apps.isNotEmpty()) TimeLeftCard(ui.apps)
 
-            GoalsSection(goals)
+            GoalsSection(ui.goals)
         }
     }
 }
 
-/** Ligne du haut : pastille série, « PushBlock » au centre (7 appuis = outils développeur en debug), état de la protection. */
+/**
+ * Ligne du haut : pastille série à gauche, « PushBlock » au centre (7 appuis = outils développeur en debug). Le coin haut-droit
+ * reste vide : il est réservé au futur avatar du compte.
+ */
 @Composable
-private fun TopRow(streak: Int, protectedOk: Boolean, onPermissions: () -> Unit, onDevTools: () -> Unit) {
+private fun TopRow(streak: Int, onDevTools: () -> Unit) {
     val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
-    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PbBadge(
-            "Série $streak j", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL, Modifier,
-            Icons.Filled.LocalFireDepartment, if (streak > 0) PbColors.Flame else PbColors.TextSecondary,
-        )
-        // Le titre prend la place restante entre les deux pastilles : rien ne déborde ni ne le recouvre.
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Deux côtés de même poids : le titre reste centré sans que la pastille puisse le recouvrir.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            PbBadge(
+                "Série $streak j", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL, Modifier,
+                Icons.Filled.LocalFireDepartment, if (streak > 0) PbColors.Flame else PbColors.TextSecondary,
+            )
+        }
         Text(
             "PushBlock", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 if (!BuildConfig.DEBUG) return@clickable // release : pas d'outils développeur
                 val now = System.currentTimeMillis()
                 taps = if (now - lastTapMs > 2_000L) 1 else taps + 1
@@ -236,15 +223,7 @@ private fun TopRow(streak: Int, protectedOk: Boolean, onPermissions: () -> Unit,
                 }
             },
         )
-        if (protectedOk) {
-            PbBadge("Actif", BadgeKind.SUCCESS, Modifier, Icons.Filled.Security)
-        } else {
-            PbBadge(
-                "Protection coupée", BadgeKind.ERROR,
-                Modifier.clip(RoundedCornerShape(PbDims.BadgeRadius)).clickable(onClick = onPermissions),
-                Icons.Filled.Warning,
-            )
-        }
+        Spacer(Modifier.weight(1f))
     }
 }
 

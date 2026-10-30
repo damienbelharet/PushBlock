@@ -55,3 +55,21 @@ class DailyGoalTest {
         assertTrue(HomeLogic.goalReached(72, 50))
     }
 }
+
+class WeeklyGoalSettingTest {
+    @Test fun autoIsDailyTimesSeven() {
+        assertEquals(350, AppSettings(dailyGoal = 50).effectiveWeeklyGoal)
+        assertEquals(500, AppSettings(dailyGoal = 50, weeklyGoal = 500).effectiveWeeklyGoal)
+    }
+
+    @Test fun clampKeepsAutoAndBoundsTheRest() {
+        assertEquals(0, AppSettings(weeklyGoal = -3).clamped().weeklyGoal)
+        assertEquals(2100, AppSettings(weeklyGoal = 99999).clamped().weeklyGoal)
+        assertEquals(10, AppSettings(weeklyGoal = 3).clamped().weeklyGoal)
+    }
+
+    @Test fun appliedImmediatelyInBothDirections() {
+        val s = SettingsState().request(AppSettings(weeklyGoal = 700)).request(AppSettings(weeklyGoal = 100))
+        assertEquals(100, s.active.weeklyGoal)
+    }
+}
