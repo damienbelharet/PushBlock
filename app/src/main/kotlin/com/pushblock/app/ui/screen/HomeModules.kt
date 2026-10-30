@@ -104,7 +104,7 @@ fun HomePageView(
             if (entry == null) EmptyTile(Modifier.fillMaxSize(), onClick = if (edit == null) onEdit else ({}))
             else {
                 HomeTile(entry.second, Modifier.fillMaxSize(), disabled, if (edit == null) ({ onTile(entry.first) }) else null)
-                if (edit != null) RemoveButton("Retirer ${entry.second.label}", Modifier.align(Alignment.TopEnd)) { edit.onRemoveTile(i) }
+                if (edit != null) RemoveButton("Retirer ${entry.second.label}", dims.ring, Modifier.align(Alignment.TopEnd)) { edit.onRemoveTile(i) }
             }
         }
     }
@@ -120,15 +120,14 @@ fun HomePageView(
             Box(Modifier.weight(1f).height(dims.column), contentAlignment = Alignment.Center) {
                 val r = page.ring
                 val kind = page.ringKind
-                Box(Modifier.size(dims.ring)) {
-                    if (r == null || kind == null) EmptyRing(dims.ring, disabled, onClick = if (edit == null) onEdit else ({}))
-                    else {
-                        RingGauge(
-                            r, dims.ring, disabled = disabled, style = if (kind == HomeRing.DAILY) RingStyle.DAILY else RingStyle.WEEKLY,
-                            onClick = if (edit == null) ({ onRing(kind) }) else null,
-                        )
-                        if (edit != null) RemoveButton("Retirer l'anneau ${r.topLabel}", Modifier.align(Alignment.TopEnd)) { edit.onRemoveRing() }
-                    }
+                if (r == null || kind == null) EmptyRing(dims.ring, disabled, onClick = if (edit == null) onEdit else ({}))
+                else {
+                    RingGauge(
+                        r, dims.ring, disabled = disabled, style = if (kind == HomeRing.DAILY) RingStyle.DAILY else RingStyle.WEEKLY,
+                        onClick = if (edit == null) ({ onRing(kind) }) else null,
+                    )
+                    // « − » en haut à droite de la colonne (à la hauteur de celui des tuiles), pas du cercle (docs/ref/health_edit_1.jpeg).
+                    if (edit != null) RemoveButton("Retirer l'anneau ${r.topLabel}", dims.ring, Modifier.align(Alignment.TopEnd)) { edit.onRemoveRing() }
                 }
             }
             Column(Modifier.weight(1f).height(dims.column), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {

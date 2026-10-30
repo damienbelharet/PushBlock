@@ -10,7 +10,7 @@ Pas de commit automatique : l'utilisateur commite lui-même. Arrêts accessibili
 - [x] **D** — Actions au tap (`HomeScreen.onTile`, `ProgressFocus` + carte « Série » dans Progrès)
 - [x] **E** (codée, en attente de validation sur téléphone) — Écran « Modifier l'accueil » (`EditHomeScreen`) *(lire health_edit_2.jpeg, health_edit_3.jpeg, health_goals.jpeg avant)* — **arrêt accessibilité + résumé pour commit**
 - [x] **F** (codée, en attente de validation sur téléphone) — Détail des objectifs (`GoalDetailScreen`, `GoalCoaching`, séries 3 × 10 dans `ChallengeFlowScreen`) *(lire les mêmes références avant)* — **arrêt accessibilité + résumé pour commit**
-- [ ] **G** — Captures / mesures
+- [x] **G** (captures faites, corrections installées, à re-vérifier après réactivation de l'accessibilité) — Captures / mesures
 
 ## Décisions validées
 
@@ -89,6 +89,10 @@ Les « + » des emplacements vides de l'Accueil, déjà en place (B), ouvriront 
 - Un anneau n'est placé qu'une fois sur tout l'Accueil (comme les tuiles) ; une nouvelle page est créée vide, sans anneau.
 - Tap des tuiles : toutes ont une action ; `ProgressFocus` amène la carte voulue à l'écran de Progrès (Pompes jour/semaine, Écran, Série).
 - Écran d'édition : `Screen.EDIT_HOME`, ouvert par le crayon et par les « + » des emplacements vides ; boutons « − »/« + » ronds bleu foncé (couleurs `PbColors.EditButton`) ; « Supprimer la page » seulement si la page est vide.
+
+## UI-5g — boutons « − » / « + » (mesures sur health_edit_1/2, 919 px, tuile 421 px de large)
+
+Les boutons ne dépendent pas de la hauteur de la tuile (170 px dans l'aperçu, 148 px dans le catalogue, même bouton) mais de sa largeur W : disque bleu 63–64 px = 0,152 W, contour sombre ≈ 4,5 px = 0,0105 W, centre à 25–26,5 px = 0,0606 W du bord haut et du bord droit de la colonne (anneau compris), donc débordement de ≈ 0,025 W. Signe : 32 px de long, 4 px d'épaisseur. Implémenté dans `EditControls.kt` ; l'aperçu a un pager élargi (`bleed`) pour que le débordement soit visible.
 
 ## Références
 

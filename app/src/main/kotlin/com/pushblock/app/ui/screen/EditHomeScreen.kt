@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -106,9 +110,14 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
             val dims = PageDims.of(maxWidth - PbDims.ScreenMargin * 2)
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()
-                    .padding(horizontal = PbDims.ScreenMargin).padding(top = 8.dp, bottom = 32.dp),
+                    .padding(horizontal = PbDims.ScreenMargin).padding(top = 8.dp - BLEED, bottom = 32.dp),
             ) {
-                HorizontalPager(pager, Modifier.fillMaxWidth().height(dims.column)) { index ->
+                // Les boutons « − » débordent de 5 dp en haut et à droite : le pager est élargi de [BLEED] de chaque côté et garde la
+                // même marge intérieure (contentPadding), donc les tuiles gardent leur taille et leur place ; l'espacement cache la page voisine.
+                HorizontalPager(
+                    pager, Modifier.fillMaxWidth().height(dims.column + BLEED).bleed(BLEED),
+                    contentPadding = PaddingValues(start = BLEED, end = BLEED, top = BLEED), pageSpacing = BLEED * 2,
+                ) { index ->
                     val p = ui.pages.getOrNull(index)
                     if (p != null) HomePageView(
                         p, dims, disabled = false, onTile = {}, onRing = {}, onEdit = {},
@@ -136,8 +145,12 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
                                 val tile = ui.tiles.getValue(id)
                                 val placed = id in layout.used
                                 Box(Modifier.weight(1f).height(dims.tile)) {
-                                    HomeTile(tile, Modifier.fillMaxSize().then(if (placed) Modifier.alpha(0.55f) else Modifier), disabled = placed)
-                                    if (!placed) AddButton("Ajouter ${tile.label}", Modifier.align(Alignment.TopEnd)) {
+                                    // Déjà placée : gris uni sans jauge ni sceau (réf. : fond ≈ #1F2022, texte ≈ #626365).
+                                    HomeTile(
+                                        if (placed) tile.copy(fill = 0f, rewarded = false) else tile,
+                                        Modifier.fillMaxSize().then(if (placed) Modifier.alpha(PLACED_ALPHA) else Modifier), disabled = placed,
+                                    )
+                                    if (!placed) AddButton("Ajouter ${tile.label}", dims.ring, Modifier.align(Alignment.TopEnd)) {
                                         val before = layout
                                         edit { it.addTile(page, id) }
                                         if (HomeLayoutRepository.layout.value == before) toast("Plus d'emplacement libre sur cette page")
@@ -158,9 +171,9 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
                             Box(Modifier.size(dims.ring)) {
                                 RingGauge(
                                     ring, dims.ring, disabled = placed, style = if (kind == HomeRing.DAILY) RingStyle.DAILY else RingStyle.WEEKLY,
-                                    modifier = if (placed) Modifier.alpha(0.55f) else Modifier,
+                                    modifier = if (placed) Modifier.alpha(PLACED_ALPHA) else Modifier,
                                 )
-                                if (!placed) AddButton("Ajouter l'anneau ${ring.topLabel}", Modifier.align(Alignment.TopEnd)) {
+                                if (!placed) AddButton("Ajouter l'anneau ${ring.topLabel}", dims.ring, Modifier.align(Alignment.TopEnd)) {
                                     val before = layout
                                     edit { it.addRing(page, kind) }
                                     if (HomeLayoutRepository.layout.value == before) toast("Pas d'emplacement d'anneau libre sur cette page")
@@ -173,6 +186,19 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
         }
     }
 }
+
+/** Marge visible autour de l'aperçu pour le débordement des boutons « − » (≥ 5 dp de débordement mesuré). */
+private val BLEED = 8.dp
+
+/** Élargit la zone de [by] de chaque côté (le contenu déborde dans la marge de l'écran sans changer la mise en page). */
+private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+    val px = by.roundToPx()
+    val p = measurable.measure(constraints.offset(horizontal = px * 2))
+    layout(constraints.maxWidth, p.height) { p.place(-px, 0) }
+}
+
+/** Opacité d'un élément déjà placé dans le catalogue (mesurée sur docs/ref/health_edit_2.jpeg). */
+private const val PLACED_ALPHA = 0.42f
 
 /** Puce à contour (style « Expanded view » de Health) ; grisée quand elle n'a pas d'effet. */
 @Composable

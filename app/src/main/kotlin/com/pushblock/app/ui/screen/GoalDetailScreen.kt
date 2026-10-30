@@ -44,6 +44,9 @@ import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 import com.pushblock.app.usage.UsageTracker
 
+/** Retrait du texte courant par rapport à la carte : le texte est à 24 dp du bord, la carte à 16 dp (docs/ref/health_goal_detail.jpeg). */
+private val TEXT_INSET = 8.dp
+
 /**
  * Détail d'un objectif (clone de l'écran Health) : carte de l'objectif, coaching préécrit, « Défis suggérés » (Défi rapide, Séries)
  * puis « Ta progression ». Les défis se lancent comme un défi libre.
@@ -71,12 +74,12 @@ fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, on
         ) {
             GoalCard(goal)
             Text(
-                GoalCoaching.coaching(goal, ui.goalContext), fontSize = 17.sp, lineHeight = 26.sp, color = PbColors.TextPrimary,
-                modifier = Modifier.padding(top = 24.dp, start = 4.dp, end = 4.dp),
+                GoalCoaching.coaching(goal, ui.goalContext), fontSize = 18.sp, lineHeight = 27.sp, color = PbColors.TextPrimary,
+                modifier = Modifier.padding(top = 24.dp, start = TEXT_INSET, end = TEXT_INSET),
             )
 
             SectionTitle("Défis suggérés", Modifier.padding(top = 32.dp))
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Suggestion(
                     Icons.Filled.Bolt, "Défi rapide", "${quick.pushUps} pompes · ${FreeChallenge.gainLabel(quickGain)}", onQuick,
                     RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
@@ -90,8 +93,8 @@ fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, on
 
             SectionTitle("Ta progression", Modifier.padding(top = 32.dp))
             Text(
-                GoalCoaching.progress(goal), fontSize = 17.sp, lineHeight = 26.sp, color = PbColors.TextPrimary,
-                modifier = Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp),
+                GoalCoaching.progress(goal), fontSize = 18.sp, lineHeight = 27.sp, color = PbColors.TextPrimary,
+                modifier = Modifier.padding(top = 12.dp, start = TEXT_INSET, end = TEXT_INSET),
             )
         }
     }
@@ -99,7 +102,7 @@ fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, on
 
 @Composable
 private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = modifier.padding(start = 4.dp).semantics { heading() })
+    Text(text, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = modifier.padding(start = TEXT_INSET).semantics { heading() })
 }
 
 /** Ligne de défi suggéré : icône dans un rond teal, titre et sous-titre (style « Workout suggestions »). */
