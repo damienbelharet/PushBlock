@@ -19,9 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.pushblock.app.block.BlockSettings
+import com.pushblock.app.block.ChallengeViewModel
 import com.pushblock.app.service.MonitorForegroundService
 import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.settings.SettingsRepository
+import com.pushblock.app.ui.screen.CelebrationHost
+import com.pushblock.app.ui.screen.ChallengeFlowScreen
 import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
 import com.pushblock.app.ui.screen.MainShell
@@ -37,6 +41,8 @@ import kotlinx.coroutines.launch
 enum class Screen(val parent: Screen?) {
     /** Coque à 4 onglets (Accueil, Progrès, Parcours, Réglages). */
     HOME(null), PERMISSIONS(HOME), DEV_TOOLS(HOME), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST),
+    /** Défi lancé depuis l'Accueil (défi libre, ou « Défi » d'une appli bloquée) avec l'écran de défi existant. */
+    CHALLENGE(HOME),
 }
 
 /** Écrans réservés à la version debug. */
@@ -44,6 +50,7 @@ private val DEV_SCREENS = setOf(Screen.DEV_TOOLS, Screen.DETECTOR_TEST, Screen.H
 
 class MainActivity : ComponentActivity() {
     private val settingsVm: SettingsViewModel by viewModels()
+    private val challengeVm: ChallengeViewModel by viewModels()
 
     /** Retour au premier plan : relance le service de premier plan si besoin et revérifie la protection. */
     override fun onResume() {
@@ -81,13 +88,33 @@ class MainActivity : ComponentActivity() {
                         val firstRun = current == Screen.PERMISSIONS && onboardingDone != true
                         current.parent?.let { parent -> BackHandler(enabled = !firstRun) { screen = parent } }
                         when (current) {
-                            Screen.HOME -> MainShell(
-                                tab = tab,
-                                onTab = { tab = it },
-                                settingsVm = settingsVm,
-                                onPermissions = { screen = Screen.PERMISSIONS },
-                                onDevTools = { screen = Screen.DEV_TOOLS },
-                            )
+                            Screen.HOME -> {
+                                MainShell(
+                                    tab = tab,
+                                    onTab = { tab = it },
+                                    settingsVm = settingsVm,
+                                    onPermissions = { screen = Screen.PERMISSIONS },
+                                    onDevTools = { screen = Screen.DEV_TOOLS },
+                                    onFreeChallenge = { option ->
+                                        challengeVm.startFreeChallenge(BlockSettings.config.value, option.pushUps, option.minutes)
+                                        screen = Screen.CHALLENGE
+                                    },
+                                    onBlockedChallenge = { pkg ->
+                                        // Même nombre de pompes et même effet qu'à l'écran de blocage.
+                                        challengeVm.startChallenge(BlockSettings.config.value, UsageTracker.state.value.challengesToday, pkg)
+                                        screen = Screen.CHALLENGE
+                                    },
+                                )
+                                CelebrationHost()
+                            }
+                            Screen.CHALLENGE -> {
+                                // Après une mort du processus, le défi n'existe plus : retour à l'Accueil.
+                                if (challengeVm.active) {
+                                    ChallengeFlowScreen(challengeVm, onClose = { challengeVm.active = false; screen = Screen.HOME })
+                                } else {
+                                    LaunchedEffect(Unit) { screen = Screen.HOME }
+                                }
+                            }
                             Screen.PERMISSIONS -> PermissionsScreen(
                                 onDone = {
                                     SettingsRepository.markOnboardingDone(applicationContext)

@@ -50,6 +50,11 @@ object StatsRepository {
         dirty.set(true)
     }
 
+    fun addFreeChallenge(pushUps: Int, minutes: Int) {
+        _data.update { it.addFreeChallenge(todayEpoch(), pushUps, minutes) }
+        dirty.set(true)
+    }
+
     fun addEmergency() {
         _data.update { it.addEmergency(todayEpoch()) }
         dirty.set(true)

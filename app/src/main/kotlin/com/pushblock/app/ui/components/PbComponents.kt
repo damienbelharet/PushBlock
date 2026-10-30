@@ -16,7 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -140,5 +148,30 @@ fun PbProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) 
     val shape = RoundedCornerShape(PbDims.BarRadius)
     Box(modifier.fillMaxWidth().height(PbDims.BarHeight).clip(shape).background(PbColors.Track)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(PbDims.BarHeight).clip(shape).background(color))
+    }
+}
+
+/**
+ * Feuille du bas au style du thème (fond carte, coins hauts 28 dp). [dismissible] faux : ni glissement ni appui à côté
+ * ne la ferment (choix obligatoire).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PbSheet(onDismiss: () -> Unit, dismissible: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { dismissible || it != SheetValue.Hidden })
+    ModalBottomSheet(
+        onDismissRequest = { if (dismissible) onDismiss() },
+        sheetState = state,
+        containerColor = PbColors.Card,
+        contentColor = PbColors.TextPrimary,
+        shape = RoundedCornerShape(topStart = PbDims.CardRadius, topEnd = PbDims.CardRadius),
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = dismissible),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = PbColors.Outline) },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
     }
 }

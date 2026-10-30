@@ -96,4 +96,13 @@ object WeeklyGoals {
         val n = elapsedDays(weekStart, today).count()
         return if (n == 0) 0L else weekTotals(stats, weekStart, today).usageMs / n
     }
+
+    /**
+     * Temps d'écran TOTAL moyen par jour sur les jours écoulés de la semaine qui ont des données de temps d'écran (les jours
+     * d'avant ce suivi, à 0, sont ignorés comme dans Progrès) ; 0 s'il n'y en a aucun.
+     */
+    fun averageScreenMs(stats: StatsData, weekStart: Long, today: Long): Long {
+        val days = elapsedDays(weekStart, today).map { stats.today(it).screenMs }.filter { it > 0L }
+        return if (days.isEmpty()) 0L else days.sum() / days.size
+    }
 }

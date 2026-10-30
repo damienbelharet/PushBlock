@@ -30,6 +30,15 @@ data class AppRow(
 
 data class HomeSummary(val title: String, val subtitle: String)
 
+/** Ce que lance le bouton de défi de l'Accueil. */
+sealed interface ChallengeAction {
+    /** Aucune appli bloquée : « Défi libre » (feuille de choix, crédit de temps). */
+    data object Free : ChallengeAction
+
+    /** Une appli est bloquée : « Défi » = défi normal de cette appli, sans crédit de temps. */
+    data class Blocked(val pkg: String) : ChallengeAction
+}
+
 /** Logique pure de l'Accueil : couleur d'usage, série de jours, phrase-résumé. */
 object HomeLogic {
     /** Vert < 70 % · jaune 70-90 % · orange 90-100 % · rouge dès 100 % (limite atteinte ou dépassée). */
@@ -140,6 +149,13 @@ object HomeLogic {
         }
         return HomeSummary(title, line)
     }
+
+    /**
+     * Bouton de défi : « Défi libre » sans blocage ; sinon « Défi » pour l'appli à débloquer ([target], la cible de l'écran
+     * de blocage) ou, si toutes les applis bloquées sont sous joker, la première.
+     */
+    fun challengeAction(blocked: Set<String>, target: String?): ChallengeAction =
+        if (blocked.isEmpty()) ChallengeAction.Free else ChallengeAction.Blocked(target?.takeIf { it in blocked } ?: blocked.first())
 
     /** Objectif quotidien atteint : les pompes du jour (tous défis) égalent ou dépassent l'objectif. */
     fun goalReached(pushUpsToday: Int, goal: Int): Boolean = pushUpsToday > 0 && pushUpsToday >= goal

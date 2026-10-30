@@ -25,4 +25,7 @@ object JourneyLevels {
         while (threshold(level) <= t) level++
         return LevelProgress(level, t, threshold(level - 1), threshold(level))
     }
+
+    /** Ce que débloque l'atteinte du niveau [level] (« Débloque le squat »), null si rien ; affiché même si l'exercice n'existe pas encore. */
+    fun unlockLine(level: Int): String? = com.pushblock.app.journey.Exercise.unlockLine(level)
 }

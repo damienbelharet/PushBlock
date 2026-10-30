@@ -56,7 +56,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.BuildConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.EmergencyDialog
+import com.pushblock.app.block.FreeOption
+import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.home.AppRow
+import com.pushblock.app.home.ChallengeAction
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.UsageLevel
@@ -83,7 +86,12 @@ const val DEV_TAPS = 7
 fun usageColor(level: UsageLevel): Color = usageBarColor(level)
 
 @Composable
-fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
+fun HomeScreen(
+    onPermissions: () -> Unit,
+    onDevTools: () -> Unit,
+    onFreeChallenge: (FreeOption) -> Unit,
+    onBlockedChallenge: (String) -> Unit,
+) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
@@ -119,17 +127,19 @@ fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
     val thresholds = usage.usage.mapValues { it.value.thresholdMs }
     // Semaine des objectifs : le lundi mémorisé par le minuteur (n'avance qu'au vrai minuit) ; inconnu = lundi d'aujourd'hui.
     val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(todayEpoch) else usage.weekStart
-    // Défis libres : n'existent pas encore (UI-3), donc 0.
-    val goals = WeeklyGoals.compute(stats, weekStart, todayEpoch, thresholds, usage.anyBlocked, freeChallengesThisWeek = 0)
     val week = WeeklyGoals.weekTotals(stats, weekStart, todayEpoch)
+    val goals = WeeklyGoals.compute(stats, weekStart, todayEpoch, thresholds, usage.anyBlocked, freeChallengesThisWeek = week.freeChallenges)
+    // Total de pompes à vie (compteur persistant) ; tant que le Parcours n'est pas chargé, total des statistiques conservées.
+    val journey by JourneyRepository.state.collectAsStateWithLifecycle()
+    val lifetime = if (journey.ready) journey.pushUps else stats.totals(todayEpoch, StatsData.KEEP_DAYS).pushUps
     val modules = ModulesData(
         pushUpsToday = today.pushUps, dailyGoal = config.dailyGoal,
         screenTodayMs = today.screenMs, closestApp = HomeLogic.closestApp(apps), jokersLeft = usage.emergencyLeft,
         streak = streak,
-        level = JourneyLevels.progress(stats.totals(todayEpoch, StatsData.KEEP_DAYS).pushUps),
+        level = JourneyLevels.progress(lifetime),
         challengesToday = usage.challengesToday,
         weekPushUps = week.pushUps,
-        weekAverageScreenMs = WeeklyGoals.averageUsageMs(stats, weekStart, todayEpoch),
+        weekAverageScreenMs = WeeklyGoals.averageScreenMs(stats, weekStart, todayEpoch),
         bestStreak = HomeLogic.bestStreak(stats, todayEpoch, thresholds, usage.anyBlocked),
     )
     // Le joker ne s'utilise que sur une appli bloquée (même flux que l'écran de blocage).
@@ -144,7 +154,16 @@ fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
             onDismiss = { confirmingJoker = false },
         )
     }
-    val soon = { Toast.makeText(context, "Bientôt disponible", Toast.LENGTH_SHORT).show() }
+    // Une appli bloquée : le bouton devient « Défi » (défi normal de cette appli, sans crédit de temps) ; sinon « Défi libre ».
+    val blockedPkg = (HomeLogic.challengeAction(usage.blocked, usage.blockTarget(nowMs)) as? ChallengeAction.Blocked)?.pkg
+    var showFreeSheet by remember { mutableStateOf(false) }
+    if (showFreeSheet) {
+        FreeChallengeSheet(
+            usage.freeCreditMs,
+            onPick = { showFreeSheet = false; onFreeChallenge(it) },
+            onDismiss = { showFreeSheet = false },
+        )
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -162,7 +181,11 @@ fun HomeScreen(onPermissions: () -> Unit, onDevTools: () -> Unit) {
             HomeModules(modules)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                PbPillButton("Défi libre", onClick = soon, modifier = Modifier.weight(1f), icon = Icons.Filled.Add)
+                PbPillButton(
+                    if (blockedPkg != null) "Défi" else "Défi libre",
+                    onClick = { if (blockedPkg != null) onBlockedChallenge(blockedPkg) else showFreeSheet = true },
+                    modifier = Modifier.weight(1f), icon = Icons.Filled.Add,
+                )
                 val jokerReady = jokerTarget != null && usage.emergencyLeft > 0
                 PbPillButton(
                     "Joker (${usage.emergencyLeft})",

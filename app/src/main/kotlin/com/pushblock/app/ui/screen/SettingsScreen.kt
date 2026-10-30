@@ -239,21 +239,21 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             SwitchRow("Bip à chaque pompe", draft.beep, null) { v -> change { it.copy(beep = v) } }
         }
 
-        PbPillButton("Valider", onClick = { confirming = true }, enabled = dirty, modifier = Modifier.fillMaxWidth())
-        PbPillButton("Annuler les modifications", onClick = { vm.reset() }, filled = false, enabled = dirty, modifier = Modifier.fillMaxWidth())
     }
-    if (dirty) UnsavedBanner(onValidate = { confirming = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = PbDims.ScreenMargin, vertical = 12.dp))
+    if (dirty) UnsavedBanner(onCancel = { vm.reset() }, onValidate = { confirming = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = PbDims.ScreenMargin, vertical = 12.dp))
     }
 }
 
 /** Bandeau discret « Modifications non validées », épinglé en bas tant que le brouillon diffère des réglages actifs. */
 @Composable
-private fun UnsavedBanner(onValidate: () -> Unit, modifier: Modifier = Modifier) {
+private fun UnsavedBanner(onCancel: () -> Unit, onValidate: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(PbDims.PillRadius)).background(PbColors.SurfaceHigh).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Modifications non validées", style = PbText.Label, color = PbColors.TextSecondary, modifier = Modifier.weight(1f))
+        Text("Modifications non validées", style = PbText.Label, color = PbColors.TextSecondary, modifier = Modifier.weight(1f), maxLines = 2)
+        PbPillButton("Annuler", onClick = onCancel, filled = false, modifier = Modifier.height(40.dp))
+        Spacer(Modifier.width(6.dp))
         PbPillButton("Valider", onClick = onValidate, modifier = Modifier.height(40.dp))
     }
 }

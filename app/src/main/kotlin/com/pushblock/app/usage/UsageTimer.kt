@@ -1,5 +1,6 @@
 package com.pushblock.app.usage
 
+import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.home.WeeklyGoals
 import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.util.Constants
@@ -36,6 +37,8 @@ data class UsageState(
     val challengesToday: Int = 0,
     /** Lundi (epoch day) de la semaine des objectifs ; MIN_VALUE = inconnu (l'Accueil prend alors le lundi d'aujourd'hui). */
     val weekStart: Long = Long.MIN_VALUE,
+    /** Temps déjà gagné aujourd'hui par les défis libres (ms, plafonné à FreeChallenge.DAILY_CAP_MS) ; remis à 0 au vrai minuit. */
+    val freeCreditMs: Long = 0L,
 ) {
     val packages: Set<String> get() = usage.keys
 
@@ -85,6 +88,8 @@ data class UsageSnapshot(
     val challengesToday: Int = 0,
     /** Lundi (epoch day) de la semaine des objectifs ; MIN_VALUE = inconnu (calculé au premier avancement). */
     val weekStart: Long = Long.MIN_VALUE,
+    /** Temps gagné aujourd'hui par les défis libres (ms). */
+    val freeCreditMs: Long = 0L,
 ) {
     companion object {
         /**
@@ -162,6 +167,7 @@ class UsageTimer(
     private var emergencyLeft = DEFAULT_EMERGENCY_PER_DAY
     private var challengesToday = 0
     private var weekStart = Long.MIN_VALUE
+    private var freeCreditMs = 0L
 
     /** Instant jusqu'auquel le temps a déjà été compté, et pour quelle appli ; null si on ne comptait pas. */
     private var countedUntil: Long? = null
@@ -238,6 +244,7 @@ class UsageTimer(
                 onRealMidnight()?.let { applyThresholds(it.thresholds); emergencyPerDay = it.emergencyPerDay }
                 emergencyLeft = emergencyPerDay
                 challengesToday = 0
+                freeCreditMs = 0L // le plafond du défi libre repart au vrai minuit seulement (jamais sur horloge modifiée)
                 // La semaine des objectifs ne change qu'au vrai minuit, comme les cumuls (jamais sur horloge modifiée).
                 weekStart = WeeklyGoals.nextWeekStart(weekStart, today)
                 countedUntil = countedUntil?.let { maxOf(it, startOfDay(today)) }
@@ -344,6 +351,37 @@ class UsageTimer(
     }
 
     /**
+     * Défi libre réussi : gagne jusqu'à [requestedMs] de temps, réduit pour ne pas dépasser le plafond du jour
+     * (FreeChallenge.DAILY_CAP_MS). Renvoie le gain réel (0 une fois le plafond atteint). Le temps n'est attribué à une
+     * appli qu'ensuite, par [applyFreeCredit].
+     */
+    fun earnFreeCredit(requestedMs: Long, now: Long): Long {
+        advance(now)
+        val gained = minOf(requestedMs.coerceAtLeast(0L), FreeChallenge.remainingMs(freeCreditMs))
+        freeCreditMs += gained
+        return gained
+    }
+
+    /**
+     * Retire [ms] du cumul du jour de [pkg] (jamais sous 0). Renvoie le temps réellement retiré. Sans effet sur une appli
+     * bloquée (le défi libre n'existe pas pendant un blocage) ou non surveillée.
+     */
+    fun applyFreeCredit(pkg: String, ms: Long, now: Long): Long {
+        advance(now)
+        if (pkg !in used || pkg in blocked) return 0L
+        val before = used[pkg] ?: 0L
+        val after = (before - ms.coerceAtLeast(0L)).coerceAtLeast(0L)
+        used[pkg] = after
+        return before - after
+    }
+
+    /** Debug : remet le plafond du défi libre à zéro gagné. */
+    fun resetFreeCredit(now: Long) {
+        advance(now)
+        freeCreditMs = 0L
+    }
+
+    /**
      * Déblocage d'urgence pour [pkg], qui doit être bloquée : consomme une urgence (quota commun) et suspend le blocage
      * de CETTE appli seulement pendant [graceMs] ; son cumul n'est PAS remis à zéro, donc le blocage revient à la fin.
      * Faux (rien fait) s'il n'en reste plus ou si [pkg] n'est pas bloquée.
@@ -421,6 +459,7 @@ class UsageTimer(
         emergencyLeft = if (snapshot.emergencyLeft < 0) emergencyPerDay else snapshot.emergencyLeft.coerceAtMost(emergencyPerDay)
         challengesToday = snapshot.challengesToday.coerceAtLeast(0)
         weekStart = if (snapshot.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(snapshot.dayEpoch) else snapshot.weekStart
+        freeCreditMs = snapshot.freeCreditMs.coerceIn(0L, FreeChallenge.DAILY_CAP_MS)
         // Déjà au-dessus du seuil avant le redémarrage : l'état est restitué sans ré-émettre l'événement.
         blocked.clear()
         for ((pkg, limit) in thresholds) if ((used[pkg] ?: 0L) >= limit) blocked.add(pkg)
@@ -429,7 +468,7 @@ class UsageTimer(
     }
 
     fun snapshot(): UsageSnapshot = UsageSnapshot(
-        used.toMap(), dayEpoch, thresholds, graceUntil.toMap(), lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay, challengesToday, weekStart,
+        used.toMap(), dayEpoch, thresholds, graceUntil.toMap(), lastWallMs, lastElapsedMs, emergencyLeft, emergencyPerDay, challengesToday, weekStart, freeCreditMs,
     )
 
     fun state(serviceConnected: Boolean = false) = UsageState(
@@ -446,6 +485,7 @@ class UsageTimer(
         emergencyPerDay = emergencyPerDay,
         challengesToday = challengesToday,
         weekStart = weekStart,
+        freeCreditMs = freeCreditMs,
     )
 
     companion object {

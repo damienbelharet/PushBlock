@@ -90,4 +90,34 @@ class StatsDataTest {
         assertEquals(DayStats(120_000L, 2, 20, 1), old.today(today))
         assertEquals(0L, old.today(today - 1).screenMs)
     }
+
+    @Test fun free_challenge_counts_pushups_but_is_not_a_blocking_challenge() {
+        val s = StatsData().addChallenge(today, 10).addFreeChallenge(today, 20, 12).addFreeChallenge(today, 10, 5)
+        val d = s.today(today)
+        assertEquals(1, d.challenges)
+        assertEquals(40, d.pushUps)
+        assertEquals(DayStats(0, 1, 40, 0, freeChallenges = 2, freePushUps = 30, freeMinutes = 17), d)
+        assertEquals(s, StatsData.decode(s.encode()))
+    }
+
+    @Test fun other_exercises_are_kept_apart_from_pushups() {
+        val s = StatsData().addChallenge(today, 10).addChallenge(today, 15, com.pushblock.app.journey.Exercise.SQUAT)
+        val d = s.today(today)
+        assertEquals(10, d.pushUps)
+        assertEquals(15, d.reps(com.pushblock.app.journey.Exercise.SQUAT))
+        assertEquals(10, d.reps(com.pushblock.app.journey.Exercise.POMPE))
+        assertEquals(s, StatsData.decode(s.encode()))
+    }
+
+    @Test fun older_lines_are_still_read_and_new_fields_default_to_zero() {
+        val d = StatsData.decode("20000;1000;2;20;1").today(20_000)
+        assertEquals(DayStats(1000, 2, 20, 1), d)
+        val withScreen = StatsData.decode("20000;1000;2;20;1;$ig=1000;$ig=5000").today(20_000)
+        assertEquals(0, withScreen.freeChallenges)
+        assertEquals(5000L, withScreen.screenMs)
+        // Défi libre sans détail par appli : champs vides conservés pour garder les positions.
+        val onlyFree = StatsData().addFreeChallenge(20_000, 10, 5)
+        assertEquals("20000;0;0;10;0;;;1,10,5", onlyFree.encode())
+        assertEquals(onlyFree, StatsData.decode(onlyFree.encode()))
+    }
 }

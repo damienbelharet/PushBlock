@@ -4,6 +4,11 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.pushblock.app.block.BlockSettings
+import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.journey.BadgeInputs
+import com.pushblock.app.journey.Exercise
+import com.pushblock.app.journey.Journey
+import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.settings.AppSettings
 import com.pushblock.app.settings.MonitorableApps
@@ -113,6 +118,23 @@ object UsageTracker {
             lastSaveMs = now
             publish()
         }
+        // Parcours : total à vie initialisé avec les statistiques existantes, badges déjà mérités acquis en silence.
+        JourneyRepository.ensureLoaded(ctx, StatsRepository.data.value, StatsRepository.todayEpoch(), journeyInputs())
+    }
+
+    /** Données des badges : série sous les limites et jours sans joker, d'après les statistiques et l'état courants. */
+    private fun journeyInputs(): BadgeInputs {
+        val s = _state.value
+        val today = StatsRepository.todayEpoch()
+        val stats = StatsRepository.data.value
+        val thresholds = s.usage.mapValues { it.value.thresholdMs }
+        return BadgeInputs(HomeLogic.streak(stats, today, thresholds, s.anyBlocked), Journey.daysWithoutJoker(stats, today))
+    }
+
+    /** Recalcule les badges (appelé à l'ouverture de l'appli et quand les données changent). */
+    fun evaluateJourney() {
+        val ctx = appContext ?: return
+        JourneyRepository.evaluate(ctx, StatsRepository.todayEpoch(), journeyInputs())
     }
 
     /** Noms des applis tels qu'installés sur le téléphone (mis en cache) pour tous les écrans et la notification. */
@@ -159,7 +181,41 @@ object UsageTracker {
         StatsRepository.addChallenge(pushUps)
         timer.completeChallenge(pkg, it)
         timer.setGraceUntil(pkg, it + graceMs, it)
+    }.also { recordJourney(pushUps, free = false) }
+
+    /**
+     * Défi libre réussi : les pompes comptent (stats, niveaux, badges) et le gain de temps, plafonné à 30 min par jour, est
+     * réservé tout de suite. Renvoie le gain réel en ms (0 si le plafond est atteint ou s'il n'y a aucune appli surveillée) ;
+     * le temps est ensuite attribué à une appli par [applyFreeCredit].
+     */
+    fun completeFreeChallenge(pushUps: Int, rewardMin: Int): Long {
+        var gained = 0L
+        mutate(save = true) {
+            val requested = if (timer.state().packages.isEmpty()) 0L else rewardMin * 60_000L
+            gained = timer.earnFreeCredit(requested, it)
+            StatsRepository.addFreeChallenge(pushUps, (gained / 60_000L).toInt())
+        }
+        recordJourney(pushUps, free = true)
+        return gained
     }
+
+    /** Attribue [ms] de défi libre à [pkg] : son cumul du jour baisse (jamais sous 0). Renvoie le temps retiré. */
+    fun applyFreeCredit(pkg: String, ms: Long): Long {
+        var removed = 0L
+        mutate(save = true) { removed = timer.applyFreeCredit(pkg, ms, it) }
+        return removed
+    }
+
+    /** Debug : remet à zéro le temps gagné aujourd'hui par les défis libres. */
+    fun resetFreeCredit() = mutate(save = true) { timer.resetFreeCredit(it) }
+
+    private fun recordJourney(pushUps: Int, free: Boolean) {
+        val ctx = appContext ?: return
+        JourneyRepository.record(ctx, Exercise.POMPE, pushUps, free, StatsRepository.todayEpoch(), journeyInputs())
+    }
+
+    /** Appelé chaque minute par la notification : enregistre l'intervalle de temps d'écran en cours (jamais plus d'une minute perdue si le processus est tué). */
+    fun heartbeat() = mutate(save = true) { timer.refresh(it) }
 
     /** Déblocage d'urgence pour [pkg] seulement (grâce de [graceMs], cumul conservé). Faux s'il n'en reste plus ou si [pkg] n'est pas bloquée. */
     fun useEmergency(pkg: String, graceMs: Long): Boolean {

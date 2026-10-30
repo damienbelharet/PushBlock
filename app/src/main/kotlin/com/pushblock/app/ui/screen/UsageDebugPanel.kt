@@ -18,6 +18,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.pushblock.app.block.BlockConfig
 import com.pushblock.app.block.BlockSettings
+import com.pushblock.app.block.FreeChallenge
+import com.pushblock.app.home.JourneyLevels
+import com.pushblock.app.journey.Badge
+import com.pushblock.app.journey.BadgeInputs
+import com.pushblock.app.journey.Exercise
+import com.pushblock.app.journey.JourneyRepository
+import com.pushblock.app.stats.StatsRepository
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +49,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
     val events by UsageTracker.events.collectAsStateWithLifecycle()
     var showEvents by remember { mutableStateOf(false) }
     val block by BlockSettings.config.collectAsStateWithLifecycle()
+    val journey by JourneyRepository.state.collectAsStateWithLifecycle()
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val disableCount by remember { UsageStore.disableCount(context) }.collectAsStateWithLifecycle(0)
     var autoTime by remember { mutableStateOf(true) }
@@ -123,6 +131,22 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         }
         Button(onClick = { UsageTracker.reloadEmergencies() }) { Text("Recharger les jokers") }
         Button(onClick = { choosingBlock = true }, enabled = state.usage.isNotEmpty()) { Text("Forcer le blocage…") }
+        Text("Parcours et défi libre (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text("Total de pompes à vie : ${journey.pushUps} · niveau en cours ${JourneyLevels.progress(journey.pushUps).level} · badges ${journey.badgeDates.size}/${Badge.entries.size}")
+        Text("Défi libre : ${state.freeCreditMs / 60_000L} / ${FreeChallenge.DAILY_CAP_MS / 60_000L} min gagnées aujourd'hui")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { JourneyRepository.record(context, Exercise.POMPE, 10, false, StatsRepository.todayEpoch(), BadgeInputs()) }) { Text("+10 pompes") }
+            Button(onClick = { JourneyRepository.record(context, Exercise.POMPE, 100, false, StatsRepository.todayEpoch(), BadgeInputs()) }) { Text("+100 pompes") }
+        }
+        Button(onClick = {
+            val p = JourneyLevels.progress(journey.pushUps)
+            JourneyRepository.debugSetPushUps(context, p.to - 5, StatsRepository.todayEpoch())
+        }) { Text("Total à vie = seuil du niveau − 5 (puis +10)") }
+        Button(onClick = { JourneyRepository.debugUnlockNextBadge(context, StatsRepository.todayEpoch()) }, enabled = journey.badgeDates.size < Badge.entries.size) {
+            Text("Débloquer le prochain badge")
+        }
+        OutlinedButton(onClick = { JourneyRepository.debugReset(context) }) { Text("Réinitialiser le Parcours (niveaux, badges, total)") }
+        Button(onClick = { UsageTracker.resetFreeCredit() }) { Text("Remettre à 0 le temps gagné aujourd'hui (plafond)") }
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")
         }

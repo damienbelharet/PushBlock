@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class BlockPage { BLOCK, CHALLENGE }
 
+/** Origine du défi : écran de blocage (ou « Défi » de l'Accueil, même effet) ou défi libre de l'Accueil. */
+enum class ChallengeKind { BLOCK, FREE }
+
 /** Survit aux rotations : page affichée, détecteur (le même que l'écran de test, sans copie) et dernier snapshot. */
 class ChallengeViewModel : ViewModel() {
     val detector = PushUpDetector()
@@ -38,6 +41,20 @@ class ChallengeViewModel : ViewModel() {
     var targetPackage: String? = null
         private set
 
+    /** Origine du défi en cours (figée au début). */
+    @Volatile
+    var kind: ChallengeKind = ChallengeKind.BLOCK
+        private set
+
+    /** Minutes promises par le choix du défi libre (le gain réel est plafonné à la réussite). */
+    @Volatile
+    var rewardMinutes: Int = 0
+        private set
+
+    /** Un défi lancé depuis l'Accueil est en cours (faux après une mort du processus : l'écran revient alors à l'Accueil). */
+    @Volatile
+    var active: Boolean = false
+
     private var succeeded = false
 
     fun onSnapshot(s: DetectorSnapshot) {
@@ -46,8 +63,22 @@ class ChallengeViewModel : ViewModel() {
 
     /** Démarre un défi : mode retenu, compteur à zéro. */
     fun startChallenge(config: BlockConfig, challengesToday: Int, target: String?) {
-        required = config.requiredFor(challengesToday)
+        kind = ChallengeKind.BLOCK
+        rewardMinutes = 0
+        begin(config.requiredFor(challengesToday), target, config)
+    }
+
+    /** Démarre un défi libre de [pushUps] pompes pour [rewardMin] minutes (aucune appli bloquée : pas de cible). */
+    fun startFreeChallenge(config: BlockConfig, pushUps: Int, rewardMin: Int) {
+        kind = ChallengeKind.FREE
+        rewardMinutes = rewardMin
+        begin(pushUps, null, config)
+    }
+
+    private fun begin(pushUps: Int, target: String?, config: BlockConfig) {
+        required = pushUps
         targetPackage = target
+        active = true
         beepEnabled = config.beep
         succeeded = false
         applyMode(config.lastMode)

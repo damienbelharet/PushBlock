@@ -48,6 +48,8 @@ class MonitorForegroundService : Service() {
             scope.launch {
                 while (true) {
                     delay(UPDATE_EVERY_MS)
+                    // Enregistre l'intervalle de temps d'écran en cours (au plus une minute perdue si le processus est tué).
+                    UsageTracker.heartbeat()
                     update()
                 }
             }

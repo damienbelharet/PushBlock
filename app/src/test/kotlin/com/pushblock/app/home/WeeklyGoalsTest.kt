@@ -166,4 +166,25 @@ class WeeklyGoalsTest {
         t2.restore(snap, at(28, 11, 0))
         assertEquals(monday, t2.state().weekStart)
     }
+
+    @Test fun free_challenges_feed_the_weekly_goal() {
+        val monday = WeeklyGoals.mondayOf(20_000L)
+        val stats = StatsData().addFreeChallenge(monday, 10, 5).addFreeChallenge(monday + 1, 20, 12).addChallenge(monday + 1, 10)
+        val week = WeeklyGoals.weekTotals(stats, monday, monday + 2)
+        assertEquals(2, week.freeChallenges)
+        val goal = WeeklyGoals.compute(stats, monday, monday + 2, emptyMap(), false, week.freeChallenges).first { it.kind == GoalKind.FREE_CHALLENGES }
+        assertEquals(2, goal.done)
+        assertEquals("Encore 1 défi", goal.subtitle)
+    }
+
+    @Test fun average_screen_time_uses_total_screen_time_and_skips_days_without_data() {
+        val monday = WeeklyGoals.mondayOf(20_000L)
+        val stats = StatsData()
+            .addScreenTime(monday, "a", 2 * 3_600_000L).addScreenTime(monday, "b", 1 * 3_600_000L)
+            .addScreenTime(monday + 2, "a", 1 * 3_600_000L)
+            .addUsage(monday + 1, "a", 99 * 60_000L) // temps surveillé seulement : ne compte pas dans le temps d'écran
+        // Lundi 3 h, mardi sans temps d'écran (ignoré), mercredi 1 h : moyenne 2 h.
+        assertEquals(2 * 3_600_000L, WeeklyGoals.averageScreenMs(stats, monday, monday + 2))
+        assertEquals(0L, WeeklyGoals.averageScreenMs(StatsData(), monday, monday + 2))
+    }
 }

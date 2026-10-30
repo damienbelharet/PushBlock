@@ -20,6 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pushblock.app.block.FreeOption
+import com.pushblock.app.journey.JourneyRepository
+import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.usage.UsageTracker
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 
@@ -70,7 +77,16 @@ fun MainShell(
     settingsVm: SettingsViewModel,
     onPermissions: () -> Unit,
     onDevTools: () -> Unit,
+    onFreeChallenge: (FreeOption) -> Unit,
+    onBlockedChallenge: (String) -> Unit,
 ) {
+    // Badges : recalculés à l'ouverture et quand les données changent (série, jours sans joker, total de pompes).
+    val usage by UsageTracker.state.collectAsStateWithLifecycle()
+    val stats by StatsRepository.data.collectAsStateWithLifecycle()
+    val journey by JourneyRepository.state.collectAsStateWithLifecycle()
+    LaunchedEffect(stats, usage.anyBlocked, usage.usage.mapValues { it.value.thresholdMs }, journey.ready, journey.pushUps) {
+        UsageTracker.evaluateJourney()
+    }
     // Retour depuis un autre onglet : retour à l'Accueil (Réglages gère lui-même son brouillon puis appelle onBack).
     BackHandler(enabled = tab != Tab.HOME) { onTab(Tab.HOME) }
     Column(Modifier.fillMaxSize().background(PbColors.Background)) {
@@ -85,9 +101,9 @@ fun MainShell(
             ) { t ->
                 TintedBackground(t.tint) {
                     when (t) {
-                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools)
+                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge)
                         Tab.PROGRESS -> ProgressScreen()
-                        Tab.JOURNEY -> ComingSoonScreen("Parcours")
+                        Tab.JOURNEY -> JourneyScreen()
                         Tab.SETTINGS -> SettingsScreen(settingsVm, onBack = { onTab(Tab.HOME) })
                     }
                 }

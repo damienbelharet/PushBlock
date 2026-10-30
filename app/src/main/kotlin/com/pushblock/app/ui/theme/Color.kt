@@ -63,6 +63,8 @@ object PbColors {
     val JourneyLockedEdge = Color(0xFF1A2120)
     val OnJourneyLocked = Color(0xFFA3A9A8)
     val JourneyPath = Color(0xFF3A4544)
+    /** Numéro sombre du niveau en cours (sur #80D5D0). */
+    val OnJourneyCurrent = Color(0xFF00201F)
 
     // Accueil : anneau des pompes, indicateur de pages, objectifs.
     val RingTrack = Color(0xFF2C2D2F)
