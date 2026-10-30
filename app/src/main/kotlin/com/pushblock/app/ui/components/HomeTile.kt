@@ -97,11 +97,14 @@ private const val VALUE_BASE = 0.474f
 private const val LABEL_BASE = 0.751f
 private const val VALUE_SIZE = 0.293f
 private const val LABEL_SIZE = 0.187f
-private const val ICON = 0.19f
+/** Glyphe de l'icône : ≈ 0,21 h de côté chez Health (pilule comme sceau), soit une boîte Material de 0,25 h. */
+private const val ICON = 0.25f
 /** Largeur de la pilule dans le repère unitaire (hauteur = 2) ; le sceau est ramené à ce diamètre moins un peu de marge. */
 private const val PILL_RATIO = PILL_W / PILL_H
-/** Diamètre du sceau (pointe à pointe) = 0,48 h, plus grand que la pilule (0,385 h) : mesure Health. */
-private const val SEAL_DIAMETER = 0.48f
+/** Sceau (docs/ref/health_tile_rewarded.jpeg) : 0,467 h pointe à pointe, plus grand que la pilule, centré à 0,319 h du bord gauche (la pilule l'est à 0,268 h). */
+private const val SEAL_DIAMETER = 0.467f
+private const val SEAL_CX = 0.319f
+private const val SEAL_SHIFT = SEAL_CX - (PILL_X + PILL_W / 2f)
 
 /** Pilule -> sceau dentelé (10 lobes) : les deux formes sont dans le repère [-1, 1], donc la mise à l'échelle est uniforme. */
 private val PillToSeal: Morph by lazy {
@@ -165,7 +168,7 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
                     val half = size.height / 2f
                     val sealK = size.height / PILL_H * SEAL_DIAMETER / 2f / SealExtent
                     withTransform({
-                        translate(size.width / 2f, size.height / 2f)
+                        translate(size.width / 2f + size.height / PILL_H * SEAL_SHIFT * seal.value, size.height / 2f)
                         rotate(spin.value, Offset.Zero)
                         val k = half + (sealK - half) * seal.value
                         scale(k, k, Offset.Zero)
@@ -173,7 +176,7 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(tile.icon.vector(), null, Modifier.size(h * ICON), tint = iconColor.value)
+                Icon(tile.icon.vector(), null, Modifier.offset(h * SEAL_SHIFT * seal.value).size(h * ICON), tint = iconColor.value)
             }
             Box(Modifier.fillMaxSize().padding(start = h * TEXT_X, end = h * 0.1f)) {
                 with(density) {

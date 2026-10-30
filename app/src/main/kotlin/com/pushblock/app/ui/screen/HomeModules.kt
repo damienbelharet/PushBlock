@@ -150,11 +150,11 @@ private fun GoalSeal() {
     }
 }
 
-/** Cercles « 3 · 2 · 1 » : les [done] premiers sont remplis. */
+/** Cercles « 1 · 2 · 3 » : les [done] premiers (de gauche à droite) sont remplis. */
 @Composable
 private fun CountCircles(done: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(3, 2, 1).forEachIndexed { i, n ->
+        listOf(1, 2, 3).forEachIndexed { i, n ->
             val filled = i < done
             Box(
                 Modifier.size(38.dp).clip(CircleShape).background(if (filled) PbColors.AccentBlue else PbColors.Track),

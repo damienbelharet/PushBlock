@@ -110,7 +110,7 @@ class HomeViewModel : ViewModel() {
         return HomeUiState(
             nowMs = nowMs, streak = streak, apps = apps, goals = goals,
             dailyRing = RingUiState(today.pushUps, config.dailyGoal, "Pompes"),
-            weeklyRing = RingUiState(week.pushUps, config.weeklyGoal, "Semaine"),
+            weeklyRing = RingUiState(week.pushUps, config.weeklyGoal, "Pompes semaine"),
             page1 = HomeTiles.page1(input), page2 = HomeTiles.page2(input),
         )
     }

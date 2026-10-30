@@ -53,6 +53,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -204,7 +206,8 @@ private fun TopRow(streak: Int, onDevTools: () -> Unit) {
         // Deux côtés de même poids : le titre reste centré sans que la pastille puisse le recouvrir.
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             PbBadge(
-                "Série $streak j", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL, Modifier,
+                "$streak", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL,
+                Modifier.semantics(mergeDescendants = true) { contentDescription = "Série de $streak ${if (streak > 1) "jours" else "jour"}" },
                 Icons.Filled.LocalFireDepartment, if (streak > 0) PbColors.Flame else PbColors.TextSecondary,
             )
         }
