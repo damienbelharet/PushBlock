@@ -11,18 +11,29 @@ import androidx.compose.ui.unit.sp
 import com.pushblock.app.R
 
 /**
- * Google Sans Flex (SIL OFL 1.1, docs/ref/OFL_google_sans_flex.txt), police variable : chiffres et textes de l'anneau et des tuiles
- * de l'Accueil. Normal = chiffres, SemiBold = libellés de tuile, Bold + arrondi maximal (ROND 100) = libellés courbes comme Health.
+ * Google Sans Flex (SIL OFL 1.1, docs/ref/OFL_google_sans_flex.txt), police variable. Les axes de chaque style viennent d'un
+ * balayage sur les captures Health (graisse de fût / capitale et largeur, voir docs/ref) : wght, ROND, opsz, wdth.
  */
 @OptIn(ExperimentalTextApi::class)
-val GoogleSansFlex = FontFamily(
-    Font(R.font.google_sans_flex, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
-    Font(R.font.google_sans_flex, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+private fun flex(wght: Int, rond: Int, opsz: Int, wdth: Int) = FontFamily(
     Font(
-        R.font.google_sans_flex, FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(700), FontVariation.Setting("ROND", 100f)),
+        R.font.google_sans_flex, FontWeight.Normal,
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(wght), FontVariation.Setting("ROND", rond.toFloat()),
+            FontVariation.Setting("opsz", opsz.toFloat()), FontVariation.width(wdth.toFloat()),
+        ),
     ),
 )
+
+/** Chiffre central de l'anneau. */
+val HealthDigit = flex(wght = 460, rond = 100, opsz = 24, wdth = 100)
+/** Valeur d'une tuile ("7h 8m"). */
+val HealthValue = flex(wght = 445, rond = 100, opsz = 12, wdth = 90)
+/** Libellé d'une tuile ("Heart rate"). */
+val HealthLabel = flex(wght = 550, rond = 50, opsz = 12, wdth = 100)
+/** Axes des libellés courbes (Paint.fontVariationSettings) : haut, puis bas (un peu plus fin : leur fût mesure +6 % sinon). */
+const val HEALTH_CURVED_TOP_AXES = "'wght' 725, 'ROND' 100, 'opsz' 18, 'wdth' 100"
+const val HEALTH_CURVED_BOTTOM_AXES = "'wght' 690, 'ROND' 100, 'opsz' 18, 'wdth' 100"
 
 /**
  * Typographie personnalisée PushBlock.

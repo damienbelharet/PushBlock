@@ -33,12 +33,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.res.ResourcesCompat
 import com.pushblock.app.R
 import com.pushblock.app.home.RingUiState
-import com.pushblock.app.ui.theme.GoogleSansFlex
+import com.pushblock.app.ui.theme.HEALTH_CURVED_BOTTOM_AXES
+import com.pushblock.app.ui.theme.HEALTH_CURVED_TOP_AXES
+import com.pushblock.app.ui.theme.HealthDigit
 import com.pushblock.app.ui.theme.PbColors
 import kotlin.math.PI
 import kotlin.math.min
@@ -66,7 +67,6 @@ fun RingGauge(
     val topColor = PbColors.RingLabelTop.toArgb()
     val track = PbColors.RingTrack
     val context = LocalContext.current
-    val fontScale = minOf(LocalDensity.current.fontScale, MAX_FONT_SCALE)
     Box(
         modifier.size(diameter).clip(CircleShape)
             .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }
@@ -76,7 +76,7 @@ fun RingGauge(
                 val stroke = d * STROKE_RATIO
                 val arcTopLeft = Offset(stroke / 2, stroke / 2)
                 val arcSize = Size(d - stroke, d - stroke)
-                val text = CurvedLabels(context, d, fontScale, ring.topLabel, "sur ${ring.goal}", topColor, bottomColor)
+                val text = CurvedLabels(context, d, ring.topLabel, "sur ${ring.goal}", topColor, bottomColor)
                 onDrawBehind {
                     drawArc(track, 0f, 360f, false, arcTopLeft, arcSize, style = Stroke(stroke))
                     val sweep = 360f * progress.value
@@ -93,20 +93,18 @@ fun RingGauge(
         val density = LocalDensity.current
         val digits = ring.value.toString().length
         val shrink = if (digits <= 4) 1f else 4f / digits
-        val size = with(density) { (diameter * DIGIT_RATIO * shrink).toSp() * fontScale }
+        val size = with(density) { (diameter * DIGIT_RATIO * shrink).toSp() }
         BasicText(
             "${ring.value}",
             Modifier.paddingFrom(FirstBaseline, before = diameter * (0.5f + DIGIT_CAP_RATIO / 2f * shrink)),
             style = TextStyle(
-                fontFamily = GoogleSansFlex, fontWeight = FontWeight.Normal, fontSize = size, color = PbColors.RingDigit,
+                fontFamily = HealthDigit, fontSize = size, color = PbColors.RingDigit,
             ),
             maxLines = 1, softWrap = false,
         )
     }
 }
 
-/** L'échelle de police système s'applique, plafonnée : au-delà les textes ne tiennent plus dans les formes. */
-const val MAX_FONT_SCALE = 1.3f
 private const val STROKE_RATIO = 0.157f
 /** Capitale = 0,127 D (mesuré 0,125 à 0,129) ; la police a une capitale de 0,716 em. */
 private const val DIGIT_CAP_RATIO = 0.127f
@@ -126,11 +124,11 @@ private const val CAP_EM = 0.716f
  * Paint.Align.CENTER, ce qui posait les libellés à 3 h.
  */
 private class CurvedLabels(
-    context: Context, d: Float, fontScale: Float, private val top: String, private val bottom: String, topColor: Int, bottomColor: Int,
+    context: Context, d: Float, private val top: String, private val bottom: String, topColor: Int, bottomColor: Int,
 ) {
     private val typeface: Typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex) ?: Typeface.DEFAULT_BOLD
-    private val topPaint = paint(topColor, d * TOP_LABEL_RATIO * fontScale)
-    private val bottomPaint = paint(bottomColor, d * BOTTOM_LABEL_RATIO * fontScale)
+    private val topPaint = paint(topColor, d * TOP_LABEL_RATIO, HEALTH_CURVED_TOP_AXES)
+    private val bottomPaint = paint(bottomColor, d * BOTTOM_LABEL_RATIO, HEALTH_CURVED_BOTTOM_AXES)
     private val topPath = Path()
     private val bottomPath = Path()
     private val topOffset: Float
@@ -156,12 +154,12 @@ private class CurvedLabels(
         canvas.drawTextOnPath(bottom, bottomPath, bottomOffset, 0f, bottomPaint)
     }
 
-    private fun paint(color: Int, px: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private fun paint(color: Int, px: Float, axes: String) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         textSize = px
         textAlign = Paint.Align.LEFT
         typeface = this@CurvedLabels.typeface
-        fontVariationSettings = "'wght' 700, 'ROND' 100"
+        fontVariationSettings = axes
     }
 
     /** Réduit la taille tant que le texte dépasse 80 % du demi-cercle de rayon [r] (ex. « sur 1500 » dans un petit anneau). */

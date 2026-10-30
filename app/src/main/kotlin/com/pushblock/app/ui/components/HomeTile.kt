@@ -44,7 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -58,7 +58,8 @@ import androidx.graphics.shapes.toPath
 import com.pushblock.app.home.TileIcon
 import com.pushblock.app.home.TileTone
 import com.pushblock.app.home.TileUiState
-import com.pushblock.app.ui.theme.GoogleSansFlex
+import com.pushblock.app.ui.theme.HealthLabel
+import com.pushblock.app.ui.theme.HealthValue
 import com.pushblock.app.ui.theme.PbTiles
 import com.pushblock.app.ui.theme.TilePalette
 
@@ -142,11 +143,10 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
     // Android Path réutilisé à chaque image ; sa version Compose partage le même objet.
     val androidPath = remember { android.graphics.Path() }
     val composePath = remember { androidPath.asComposePath() }
-    // Taille de base proportionnelle à la hauteur (Dp -> sp sans échelle), puis × min(échelle de police, 1,3) ; l'auto-size évite tout débordement.
+    // Tailles fixes, proportionnelles à la hauteur (Dp -> sp sans échelle de police, comme Health) ; l'auto-size reste un garde-fou.
     BoxWithConstraints(modifier) {
         val h = maxHeight
         val density = LocalDensity.current
-        val fontScale = minOf(density.fontScale, MAX_FONT_SCALE)
         Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(h * CORNER))
                 .drawBehind {
@@ -177,8 +177,8 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
             }
             Box(Modifier.fillMaxSize().padding(start = h * TEXT_X, end = h * 0.1f)) {
                 with(density) {
-                    TileText(tile.value, palette.value, (h * VALUE_SIZE).toSp() * fontScale, FontWeight.Normal, h * VALUE_BASE)
-                    TileText(tile.label, palette.label, (h * LABEL_SIZE).toSp() * fontScale, FontWeight.SemiBold, h * LABEL_BASE)
+                    TileText(tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, h * VALUE_BASE)
+                    TileText(tile.label, palette.label, (h * LABEL_SIZE).toSp(), HealthLabel, h * LABEL_BASE)
                 }
             }
         }
@@ -188,10 +188,10 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
 /** Une ligne dont la ligne de base est à [baseline] du haut ; elle rétrécit (auto-size) plutôt que de déborder. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TileText(text: String, color: Color, size: TextUnit, weight: FontWeight, baseline: Dp) {
+private fun TileText(text: String, color: Color, size: TextUnit, family: FontFamily, baseline: Dp) {
     BasicText(
         text, Modifier.fillMaxWidth().paddingFrom(FirstBaseline, before = baseline),
-        style = TextStyle(fontFamily = GoogleSansFlex, color = color, fontWeight = weight),
+        style = TextStyle(fontFamily = family, color = color),
         overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = size * 0.4f, maxFontSize = size, stepSize = 0.25.sp),
     )
