@@ -46,38 +46,21 @@ class WeeklyGoalsTest {
 
     // --- objectif « sous tes limites » ---
 
-    @Test fun daysUnderLimitsMarksSuccessfulDaysOnly() {
-        val s = stats(monday to ok(), monday + 1 to ok(), monday + 2 to DayStats(challenges = 1, pushUps = 10), monday + 3 to ok())
-        val days = WeeklyGoals.underLimitsDays(s, monday, monday + 3, limits, blockedNow = false)
-        assertEquals(listOf(true, true, false, true, false, false, false), days)
-    }
-
-    @Test fun todayFailsWhenAnAppIsBlocked() {
-        val s = stats(monday to ok())
-        val days = WeeklyGoals.underLimitsDays(s, monday, monday + 1, limits, blockedNow = true)
-        assertEquals(listOf(true, false, false, false, false, false, false), days)
-    }
-
-    @Test fun daysBeforeTheFirstStatAreNotCounted() {
-        val s = stats(monday + 2 to ok())
-        val days = WeeklyGoals.underLimitsDays(s, monday, monday + 3, limits, blockedNow = false)
-        assertEquals(listOf(false, false, true, true, false, false, false), days)
-    }
-
     @Test fun sevenSuccessfulDaysReachTheGoal() {
         val s = stats(monday to ok())
-        val goals = WeeklyGoals.compute(s, monday, monday + 6, limits, blockedNow = false)
+        // Dimanche n'est validé qu'à minuit : le lundi suivant, la carte montre la semaine finie.
+        val goals = WeeklyGoals.compute(s, monday + 7, monday + 7, limits, blockedNow = false)
         val g = goals.single { it.kind == GoalKind.DAYS_UNDER_LIMITS }
         assertEquals(7, g.done)
         assertTrue(g.reached)
-        assertNull(g.subtitle)
+        assertEquals("Atteint", g.subtitle)
     }
 
     @Test fun subtitleCountsWhatIsLeft() {
         val s = stats(monday to ok())
         val g = WeeklyGoals.compute(s, monday, monday + 3, limits, false).single { it.kind == GoalKind.DAYS_UNDER_LIMITS }
-        assertEquals(4, g.done)
-        assertEquals("Encore 3 jours", g.subtitle)
+        assertEquals(3, g.done) // aujourd'hui n'est jamais compté avant minuit
+        assertEquals("3 sur 7 · encore 4 jours", g.subtitle)
         assertEquals("7 jours sous tes limites", g.title)
     }
 

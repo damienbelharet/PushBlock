@@ -11,7 +11,13 @@ import com.pushblock.app.home.ProtectionBanner
 import com.pushblock.app.ui.components.AlertCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material3.ripple
+import com.pushblock.app.ui.components.DebugSnackbar
+import com.pushblock.app.ui.components.LocalPbSnackbar
+import com.pushblock.app.ui.components.PbMessages
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,6 +127,11 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val snackbar = LocalPbSnackbar.current
+    if (BuildConfig.DEBUG) {
+        val pending by DebugSnackbar.pending.collectAsStateWithLifecycle()
+        LaunchedEffect(pending) { pending?.let { snackbar?.show(it); DebugSnackbar.pending.value = null } }
+    }
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val ui by vm.state.collectAsStateWithLifecycle()
     var perms by remember { mutableStateOf(PermissionChecker.read(context)) }
@@ -157,8 +168,8 @@ fun HomeScreen(
     // Joker : seulement sur une appli bloquée et s'il en reste (même flux que le bouton Joker).
     val askJoker = {
         when {
-            jokerTarget == null -> Toast.makeText(context, "Aucune appli bloquée à débloquer", Toast.LENGTH_SHORT).show()
-            usage.emergencyLeft <= 0 -> Toast.makeText(context, "Plus de joker aujourd'hui", Toast.LENGTH_SHORT).show()
+            jokerTarget == null -> snackbar?.show(PbMessages.NO_BLOCKED_APP)
+            usage.emergencyLeft <= 0 -> snackbar?.show(PbMessages.NO_JOKER_LEFT)
             else -> { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); confirmingJoker = true }
         }
     }
@@ -174,7 +185,7 @@ fun HomeScreen(
             HomeTileId.BLOCKED_APP -> {
                 val app = HomeLogic.closestApp(ui.apps)
                 when {
-                    app == null -> Toast.makeText(context, "Aucune appli surveillée", Toast.LENGTH_SHORT).show()
+                    app == null -> snackbar?.show(PbMessages.NO_MONITORED_APP)
                     app.blocked -> onBlockedChallenge(app.pkg)
                     else -> onOpenProgressDetail(ProgressMetricKey.app(app.pkg), Span.DAY)
                 }
@@ -192,10 +203,11 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = PbDims.ScreenMargin).padding(top = 10.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(PbDims.BlockSpacing),
+                .padding(horizontal = PbDims.ScreenMargin).padding(top = 6.dp, bottom = 96.dp),
         ) {
-            TopRow(ui.streak, onDevTools = onDevTools)
+            TopRow(ui.streak, onDevTools = onDevTools, onStreak = { onOpenProgressDetail(ProgressMetricKey.STREAK, Span.DAY) })
+            // La rangée du haut fait 48 dp (zone tactile du chip) au lieu de 40 : l'écart sous elle perd 4 dp, le reste ne bouge pas.
+            Column(Modifier.padding(top = PbDims.BlockSpacing - 4.dp), verticalArrangement = Arrangement.spacedBy(PbDims.BlockSpacing)) {
 
             banner?.let { b ->
                 AlertCard(b, onAction = {
@@ -223,7 +235,7 @@ fun HomeScreen(
                     "Joker (${usage.emergencyLeft})",
                     onClick = { askJoker() },
                     modifier = Modifier.weight(1f), filled = jokerReady,
-                    enabled = jokerReady,
+                    dimmed = !jokerReady,
                     icon = Icons.Filled.Style,
                 )
                 Box(
@@ -236,6 +248,7 @@ fun HomeScreen(
             if (ui.apps.isNotEmpty()) TimeLeftCard(ui.apps)
 
             GoalsSection(ui.goals, onOpenGoal)
+            }
         }
     }
 }
@@ -245,18 +258,28 @@ fun HomeScreen(
  * reste vide : il est réservé au futur avatar du compte.
  */
 @Composable
-internal fun TopRow(streak: Int, onDevTools: () -> Unit) {
+internal fun TopRow(streak: Int, onDevTools: () -> Unit, onStreak: () -> Unit) {
     val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
-    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         // Deux côtés de même poids : le titre reste centré sans que la pastille puisse le recouvrir.
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            PbBadge(
-                "$streak", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL,
-                Modifier.semantics(mergeDescendants = true) { contentDescription = "Série de $streak ${if (streak > 1) "jours" else "jour"}" },
-                Icons.Filled.LocalFireDepartment, if (streak > 0) PbColors.Flame else PbColors.TextSecondary,
-            )
+            // Zone tactile de 48 dp mini autour du chip (taille visuelle inchangée) ; l'ondulation suit la forme du chip.
+            val source = remember { MutableInteractionSource() }
+            Box(
+                Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onStreak)
+                    .semantics(mergeDescendants = true) { contentDescription = HomeLogic.streakChipDescription(streak) },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Box(Modifier.clip(RoundedCornerShape(PbDims.BadgeRadius)).indication(source, ripple())) {
+                    PbBadge(
+                        "$streak", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL, Modifier,
+                        Icons.Filled.LocalFireDepartment, if (streak > 0) PbColors.Flame else PbColors.TextSecondary,
+                    )
+                }
+            }
         }
         Text(
             "PushBlock", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary, textAlign = TextAlign.Center,

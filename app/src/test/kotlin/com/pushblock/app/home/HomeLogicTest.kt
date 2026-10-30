@@ -158,4 +158,10 @@ class HomeLogicTest {
         val apps = listOf(jokerRow(60_000L), row(tt, "TikTok", 20 * min, 20 * min, blocked = true))
         assertEquals("TikTok bloquée", HomeLogic.summary(apps, 0).title)
     }
+
+    @Test fun streakChipDescriptionAgreesInNumber() {
+        assertEquals("Série : 0 jour. Voir le détail", HomeLogic.streakChipDescription(0))
+        assertEquals("Série : 1 jour. Voir le détail", HomeLogic.streakChipDescription(1))
+        assertEquals("Série : 12 jours. Voir le détail", HomeLogic.streakChipDescription(12))
+    }
 }

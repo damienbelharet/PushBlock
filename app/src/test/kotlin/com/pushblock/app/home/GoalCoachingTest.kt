@@ -28,11 +28,8 @@ class GoalCoachingTest {
         assertTrue(GoalCoaching.coaching(goal(GoalKind.FREE_CHALLENGES, 1), GoalContext(0, 0)).contains("un défi par jour"))
     }
 
-    @Test fun underLimitsExplainsTheLinkWithChallengesAndDetectsAnImpossibleWeek() {
+    @Test fun underLimitsExplainsTheLinkWithChallenges() {
         assertTrue(GoalCoaching.coaching(goal(GoalKind.DAYS_UNDER_LIMITS, 0), GoalContext(6, 0)).contains("défi libre"))
-        assertFalse(GoalCoaching.reachable(goal(GoalKind.DAYS_UNDER_LIMITS, 2), GoalContext(3, 0))) // 2 + 3 + 1 < 7
-        assertTrue(GoalCoaching.coaching(goal(GoalKind.DAYS_UNDER_LIMITS, 2), GoalContext(3, 0)).contains("plus atteignables"))
-        assertTrue(GoalCoaching.reachable(goal(GoalKind.DAYS_UNDER_LIMITS, 3), GoalContext(3, 0)))
     }
 
     @Test fun withoutJokerVariants() {

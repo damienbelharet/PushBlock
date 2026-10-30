@@ -74,9 +74,9 @@ fun ProgressHubScreen(onOpen: (String, Span) -> Unit, onDevTools: () -> Unit) {
     }
     Column(
         Modifier.fillMaxSize().background(PbColors.Background).statusBarsPadding().verticalScroll(rememberScrollState())
-            .padding(top = 10.dp, bottom = 24.dp),
+            .padding(top = 6.dp, bottom = 24.dp),
     ) {
-        Box(Modifier.padding(horizontal = 16.dp)) { TopRow(inputs.streak, onDevTools) }
+        Box(Modifier.padding(horizontal = 16.dp)) { TopRow(inputs.streak, onDevTools, onStreak = { onOpen(ProgressMetricKey.STREAK, Span.DAY) }) }
         SectionTitle("Temps d'écran", first = true)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ProgressMetrics.screenKeys(inputs).forEach { key -> HubCard(key, inputs, Span.DAY, onOpen) }
@@ -92,7 +92,7 @@ fun ProgressHubScreen(onOpen: (String, Span) -> Unit, onDevTools: () -> Unit) {
 @Composable
 private fun SectionTitle(text: String, first: Boolean = false) {
     Text(
-        text, Modifier.padding(horizontal = 24.dp).paddingFromBaseline(top = if (first) 48.dp else 34.6.dp, bottom = 20.7.dp),
+        text, Modifier.padding(horizontal = 24.dp).paddingFromBaseline(top = if (first) 44.dp else 34.6.dp, bottom = 20.7.dp),
         style = TextStyle(fontFamily = HealthPeriod, fontSize = 16.6.sp, color = PbColors.TextPrimary), maxLines = 1,
     )
 }

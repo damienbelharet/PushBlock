@@ -1,6 +1,7 @@
 package com.pushblock.app.ui.screen
 
-import android.widget.Toast
+import com.pushblock.app.ui.components.PbSnackbarHost
+import com.pushblock.app.ui.components.rememberPbSnackbarState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,7 +84,8 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     var choosingType by remember { mutableStateOf(false) }
     val page = pager.currentPage.coerceIn(0, (ui.pages.size - 1).coerceAtLeast(0))
-    val toast = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+    val snackbar = rememberPbSnackbarState()
+    val toast = { text: String -> snackbar.show(text) }
     val edit = { change: (HomeLayout) -> HomeLayout -> HomeLayoutRepository.update(context, change) }
 
     // Une page ajoutée s'affiche tout de suite.
@@ -183,6 +185,7 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
                     }
                 }
             }
+            PbSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     }
 }

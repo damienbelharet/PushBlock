@@ -1,12 +1,18 @@
 package com.pushblock.app.home
 
+import com.pushblock.app.progress.ObjectiveDayState
+import com.pushblock.app.progress.WeekObjective
+import com.pushblock.app.progress.WeekObjectives
 import com.pushblock.app.stats.DayStats
 import com.pushblock.app.stats.StatsData
 
 enum class GoalKind { FREE_CHALLENGES, DAYS_UNDER_LIMITS, DAYS_WITHOUT_JOKER }
 
-/** Un objectif de la semaine tel que l'Accueil l'affiche. [days] : une case par jour de la semaine (objectif « sous tes limites »). */
-data class WeeklyGoal(val kind: GoalKind, val done: Int, val target: Int, val days: List<Boolean> = emptyList()) {
+/**
+ * Un objectif de la semaine tel que l'Accueil l'affiche. [days] : une case par jour de la semaine (objectif « sous tes limites », vrai =
+ * validé) ; [objective] : le détail de cet objectif (états, causes, textes), seule source de son sous-titre et de sa phrase.
+ */
+data class WeeklyGoal(val kind: GoalKind, val done: Int, val target: Int, val days: List<Boolean> = emptyList(), val objective: WeekObjective? = null) {
     val reached: Boolean get() = done >= target
     val remaining: Int get() = (target - done).coerceAtLeast(0)
 
@@ -16,8 +22,8 @@ data class WeeklyGoal(val kind: GoalKind, val done: Int, val target: Int, val da
         GoalKind.DAYS_WITHOUT_JOKER -> "$target jours sans joker"
     }
 
-    /** Sous-texte ; null une fois l'objectif atteint. */
-    val subtitle: String? get() = if (reached) null else when (kind) {
+    /** Sous-texte ; null une fois l'objectif atteint (« Atteint » pour « sous tes limites », qui a son état propre). */
+    val subtitle: String? get() = if (kind == GoalKind.DAYS_UNDER_LIMITS && objective != null) objective.subtitle else if (reached) null else when (kind) {
         GoalKind.FREE_CHALLENGES -> "Encore $remaining ${if (remaining > 1) "défis" else "défi"}"
         GoalKind.DAYS_UNDER_LIMITS -> "Encore $remaining ${if (remaining > 1) "jours" else "jour"}"
         GoalKind.DAYS_WITHOUT_JOKER -> "$remaining ${if (remaining > 1) "jours restants" else "jour restant"}"
@@ -47,32 +53,20 @@ object WeeklyGoals {
 
     /**
      * Les trois objectifs. [freeChallengesThisWeek] : défis libres de la semaine (0 tant que le défi libre n'existe pas, UI-3).
-     * Un jour est « sous tes limites » comme pour la série (HomeLogic.dayUnderLimits) ; aujourd'hui compte tant qu'il n'a pas
-     * échoué (aucune appli bloquée) ; les jours d'avant la première statistique ne comptent pas.
+     * « Sous tes limites » : voir [WeekObjectives.build] (même règle de jour que la série ; aujourd'hui jamais validé avant minuit ;
+     * un jour sans données n'est jamais un jour raté ; le lundi, la semaine finie).
      */
     fun compute(
         stats: StatsData, weekStart: Long, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean,
         freeChallengesThisWeek: Int = 0,
     ): List<WeeklyGoal> {
-        val days = underLimitsDays(stats, weekStart, today, thresholdsMs, blockedNow)
+        val objective = WeekObjectives.build(stats, weekStart, today, thresholdsMs, blockedNow)
+        val days = objective.days.map { it.state == ObjectiveDayState.VALID }
         return listOf(
             WeeklyGoal(GoalKind.FREE_CHALLENGES, freeChallengesThisWeek.coerceIn(0, FREE_CHALLENGES_TARGET), FREE_CHALLENGES_TARGET),
-            WeeklyGoal(GoalKind.DAYS_UNDER_LIMITS, days.count { it }, DAYS_UNDER_LIMITS_TARGET, days),
+            WeeklyGoal(GoalKind.DAYS_UNDER_LIMITS, objective.validatedCount, DAYS_UNDER_LIMITS_TARGET, days, objective),
             WeeklyGoal(GoalKind.DAYS_WITHOUT_JOKER, daysWithoutJoker(stats, weekStart, today).coerceAtMost(DAYS_WITHOUT_JOKER_TARGET), DAYS_WITHOUT_JOKER_TARGET),
         )
-    }
-
-    /** Une case par jour de la semaine (7) : vrai pour un jour réussi, faux pour un jour raté, à venir ou d'avant la première statistique. */
-    fun underLimitsDays(stats: StatsData, weekStart: Long, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean): List<Boolean> {
-        val first = stats.days.keys.minOrNull() ?: today
-        return (0L..6L).map { i ->
-            val day = weekStart + i
-            when {
-                day > today || day < first -> false
-                day == today && blockedNow -> false
-                else -> HomeLogic.dayUnderLimits(stats, day, thresholdsMs)
-            }
-        }
     }
 
     /** Jours d'affilée sans joker jusqu'à aujourd'hui (ou jusqu'à la fin de la semaine), sans remonter avant le lundi ni la première statistique. */

@@ -8,10 +8,6 @@ data class GoalContext(val daysLeft: Int, val jokersUsedThisWeek: Int)
  * Chaque objectif a 3 à 5 variantes ; le lien avec les défis suggérés est expliqué dans le texte.
  */
 object GoalCoaching {
-    /** Peut-on encore atteindre l'objectif : en comptant aujourd'hui comme réussi, les jours restants suffisent-ils ? */
-    fun reachable(goal: WeeklyGoal, ctx: GoalContext): Boolean = goal.done + ctx.daysLeft + 1 >= goal.target ||
-        goal.kind == GoalKind.FREE_CHALLENGES
-
     fun coaching(goal: WeeklyGoal, ctx: GoalContext): String = when (goal.kind) {
         GoalKind.FREE_CHALLENGES -> when {
             goal.reached -> "Objectif atteint : tes ${goal.target} défis libres de la semaine sont faits. Chaque défi de plus reste compté dans ton Parcours."
@@ -20,9 +16,8 @@ object GoalCoaching {
             goal.remaining > ctx.daysLeft + 1 -> "Il reste ${goal.remaining} défis pour ${ctx.daysLeft + 1} ${plural(ctx.daysLeft + 1, "jour")} : vise un défi par jour pour finir à temps."
             else -> "Encore ${goal.remaining} défis. Chaque défi libre échange des pompes contre du temps d'écran, dans la limite de 30 minutes par jour."
         }
-        GoalKind.DAYS_UNDER_LIMITS -> when {
+        GoalKind.DAYS_UNDER_LIMITS -> if (goal.objective != null) goal.objective.headline else when {
             goal.reached -> "Sept jours sous tes limites : tes applis sont restées sous contrôle toute la semaine."
-            !reachable(goal, ctx) -> "Un jour a dépassé une limite, un défi de blocage ou un joker : les ${goal.target} jours ne sont plus atteignables cette semaine. La prochaine semaine repart de zéro."
             goal.done == 0 -> "Reste sous la limite de chaque appli, sans défi de blocage ni joker. Un défi libre te rend du temps sur une appli proche de sa limite, ce qui évite d'être bloqué."
             goal.done >= goal.target - 2 -> "Presque : ${goal.done} jours sur ${goal.target}. Garde de la marge sur chaque appli, et n'hésite pas à lancer un défi libre avant d'atteindre une limite."
             else -> "${goal.done} jours sous tes limites sur ${goal.target}. Plus tu gardes de marge sur chaque appli, plus la série tient."

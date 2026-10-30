@@ -60,7 +60,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
+import com.pushblock.app.ui.components.LocalPbSnackbar
+import com.pushblock.app.ui.components.PbSnackbarHost
 import com.pushblock.app.ui.components.TintedBackground
+import com.pushblock.app.ui.components.rememberPbSnackbarState
 import com.pushblock.app.progress.Span
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
@@ -97,9 +101,10 @@ fun MainShell(
     val selectTab: (Tab) -> Unit = onTab
     // Retour depuis un autre onglet : retour à l'Accueil (Réglages gère lui-même son brouillon puis appelle onBack).
     BackHandler(enabled = tab != Tab.HOME) { selectTab(Tab.HOME) }
+    val snackbar = rememberPbSnackbarState()
     Column(Modifier.fillMaxSize().background(PbColors.Background)) {
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
-            AnimatedContent(
+            CompositionLocalProvider(LocalPbSnackbar provides snackbar) { AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
                     val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
@@ -115,7 +120,8 @@ fun MainShell(
                         Tab.SETTINGS -> SettingsScreen(settingsVm, onBack = { selectTab(Tab.HOME) })
                     }
                 }
-            }
+            } }
+            PbSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         PbNavigationBar(tab, selectTab)
     }

@@ -11,6 +11,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
+import com.pushblock.app.ui.components.DebugSnackbar
+import com.pushblock.app.ui.components.PbMessages
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.getValue
@@ -42,6 +44,8 @@ fun DeveloperToolsScreen(onOpenDetectorTest: () -> Unit, onOpenIconCheck: () -> 
             Text("Progrès : données factices (mémoire seulement)", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Switch(fake, { ProgressDebug.enabled.value = it })
         }
+        OutlinedButton(onClick = { DebugSnackbar.pending.value = PbMessages.NO_JOKER_LEFT; onBack() }) { Text("Essai snackbar : plus de joker") }
+        OutlinedButton(onClick = { DebugSnackbar.pending.value = PbMessages.NO_MONITORED_APP; onBack() }) { Text("Essai snackbar : aucune appli surveillée") }
         UsageDebugPanel(Modifier.padding(top = 16.dp))
         OutlinedButton(onClick = onBack) { Text("Retour") }
     }

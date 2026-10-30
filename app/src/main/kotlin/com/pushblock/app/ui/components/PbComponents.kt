@@ -102,13 +102,14 @@ fun PbPillButton(
     filled: Boolean = true,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    dimmed: Boolean = false,
 ) {
     val shape = RoundedCornerShape(PbDims.PillRadius)
     val color = if (filled) PbColors.OnButtonFill else PbColors.TextPrimary
     Box(
         modifier
             .height(PbDims.PillHeight)
-            .alpha(if (enabled) 1f else 0.38f)
+            .alpha(if (enabled && !dimmed) 1f else 0.38f)
             .clip(shape)
             .then(if (filled) Modifier.background(PbColors.ButtonFill) else Modifier.border(BorderStroke(1.dp, PbColors.Outline), shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)

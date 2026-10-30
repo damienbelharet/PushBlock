@@ -12,6 +12,8 @@ object PbColors {
     val Track = Color(0xFF333537)
     val Outline = Color(0xFF8E918F)
     val TextPrimary = Color(0xFFE3E3E3)
+    /** Fond de la snackbar (texte = [Background]). */
+    val SnackbarContainer = Color(0xFFE2E2E2)
     val TextSecondary = Color(0xFFC4C7C5)
 
     val ButtonFill = Color(0xFF004A77)

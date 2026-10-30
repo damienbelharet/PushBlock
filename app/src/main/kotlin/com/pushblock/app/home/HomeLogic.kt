@@ -40,6 +40,18 @@ sealed interface ChallengeAction {
     data class Blocked(val pkg: String) : ChallengeAction
 }
 
+/** Cause d'échec d'un jour (règle de la série, voir [HomeLogic.failures]). */
+sealed interface DayFailure {
+    /** Appli surveillée à sa limite ([usedMs] ≥ [limitMs]) : bloquée. */
+    data class AppOverLimit(val pkg: String, val usedMs: Long, val limitMs: Long) : DayFailure
+    /** Ancienne ligne sans détail par appli : total ≥ plus petite limite. */
+    data class TotalOverLimit(val usedMs: Long, val limitMs: Long) : DayFailure
+    data class Emergencies(val count: Int) : DayFailure
+    data class BlockChallenges(val count: Int) : DayFailure
+    /** Aujourd'hui seulement : une appli est bloquée en ce moment sans que les statistiques le montrent encore. */
+    data object AppBlockedNow : DayFailure
+}
+
 /** Logique pure de l'Accueil : couleur d'usage, série de jours, phrase-résumé. */
 object HomeLogic {
     /** Vert < 70 % · jaune 70-90 % · orange 90-100 % · rouge dès 100 % (limite atteinte ou dépassée). */
@@ -121,15 +133,28 @@ object HomeLogic {
     }
 
     /** Règle d'un jour « validé » pour la série : aucun défi ni joker, aucune appli surveillée à sa limite ([thresholdsMs]). */
-    fun dayValid(d: DayStats, thresholdsMs: Map<String, Long>): Boolean {
-        if (d.challenges > 0 || d.emergencies > 0) return false
+    fun dayValid(d: DayStats, thresholdsMs: Map<String, Long>): Boolean = failures(d, thresholdsMs).isEmpty()
+
+    /**
+     * Causes pour lesquelles un jour n'est pas validé : source unique de la règle ([dayValid] = aucune cause). Ordre : applis (plus gros
+     * dépassement d'abord), jokers, défis de blocage. Un jour d'une ancienne ligne sans détail par appli compare le total à la plus petite limite.
+     */
+    fun failures(d: DayStats, thresholdsMs: Map<String, Long>): List<DayFailure> {
+        val out = mutableListOf<DayFailure>()
         if (d.perApp.isEmpty()) {
-            // Ancienne ligne sans détail par appli : on compare le total à la plus petite limite.
-            val min = thresholdsMs.values.minOrNull() ?: return true
-            return d.usageMs < min
+            val min = thresholdsMs.values.minOrNull()
+            if (min != null && d.usageMs >= min) out += DayFailure.TotalOverLimit(d.usageMs, min)
+        } else {
+            d.perApp.forEach { (pkg, ms) -> thresholdsMs[pkg]?.let { if (ms >= it) out += DayFailure.AppOverLimit(pkg, ms, it) } }
+            out.sortByDescending { (it as DayFailure.AppOverLimit).usedMs - it.limitMs }
         }
-        return d.perApp.none { (pkg, ms) -> thresholdsMs[pkg]?.let { ms >= it } == true }
+        if (d.emergencies > 0) out += DayFailure.Emergencies(d.emergencies)
+        if (d.challenges > 0) out += DayFailure.BlockChallenges(d.challenges)
+        return out
     }
+
+    /** Description d'accessibilité du chip flamme : « Série : 0 jour. Voir le détail », « … 1 jour … », « … N jours … ». */
+    fun streakChipDescription(streak: Int): String = "Série : $streak ${if (streak > 1) "jours" else "jour"}. Voir le détail"
 
     /** « N jours d'affilée sous tes limites. » (ou invitation à lancer la série). */
     fun streakLine(streak: Int): String = when {
