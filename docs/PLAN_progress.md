@@ -1,6 +1,6 @@
 # Plan Progrès — onglet Progrès façon Google Health
 
-Branche ui-5c. Pas de commit automatique. Interdits : font_scale / wm density / wm size, écriture des réglages d'accessibilité, appops, **`am force-stop` et tout kill de PushBlock (il retire le service d'accessibilité ; pour désactiver les données factices, utiliser l'interrupteur des Outils développeur)**. Après chaque installation : si l'accessibilité se coupe, s'arrêter et dire « réactive l'accessibilité ».
+Branche ui-5c. Pas de commit automatique. Interdits : font_scale / wm density / wm size, écriture des réglages d'accessibilité, appops, **`am force-stop` et tout kill de PushBlock (il retire le service d'accessibilité ; pour désactiver les données factices, utiliser l'interrupteur des Outils développeur)**. **INTERDIT aussi : `uiautomator dump`** (il déconnecte puis reconnecte le service d'accessibilité de PushBlock) ; pour repérer un élément, mesurer sur une capture (`screencap`) avec les scripts de `docs/ref/tools/`. **Règles des tests par adb** : vérifier que PushBlock DEV est au premier plan (`dumpsys window | grep mCurrentFocus`) avant CHAQUE tap ou swipe ; jamais `KEYCODE_BACK` ni `KEYCODE_HOME` (retour par la flèche ← de l'écran) ; `am start` de l'activité principale autorisé pour ramener l'appli au premier plan. Après chaque installation : si l'accessibilité se coupe, s'arrêter et dire « réactive l'accessibilité ».
 Outil de mesure : `docs/ref/tools/measure_chart.py` (détail + cartes du hub ; captures 1344×2992, 480 dpi → **3 px = 1 dp**, prises à font_scale 1,3).
 
 ## État

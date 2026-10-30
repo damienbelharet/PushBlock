@@ -34,6 +34,8 @@ data class ObjectiveDay(val day: Long, val state: ObjectiveDayState, val failure
     /** Jours passés et aujourd'hui ouvrent la Série J de ce jour ; « à venir » et « pas de données » non. */
     val tappable: Boolean get() = state == ObjectiveDayState.VALID || state == ObjectiveDayState.FAILED || state == ObjectiveDayState.TODAY
 
+    val label: String get() = WeekObjective.dayLabel(day)
+
     /** Seconde ligne d'une rangée : « Sous tes limites », « Instagram +12min · 1 joker », « En cours », « À venir », « Pas de données ». */
     val reason: String get() = when (state) {
         ObjectiveDayState.VALID -> "Sous tes limites"
@@ -101,6 +103,14 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
 
     companion object {
         val WEEKDAYS = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
+        private val MONTHS = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+
+        /** Libellé d'une rangée : « Lundi 26 oct. ». */
+        fun dayLabel(day: Long): String {
+            val date = java.time.LocalDate.ofEpochDay(day)
+            return "${WEEKDAYS[Math.floorMod(day + 3, 7L).toInt()].replaceFirstChar { it.uppercase() }} ${date.dayOfMonth} ${MONTHS[date.monthValue - 1]}"
+        }
 
         /** « a », « a et b », « a, b et c ». */
         fun joinAnd(parts: List<String>): String = when (parts.size) {

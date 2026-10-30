@@ -1,6 +1,5 @@
 package com.pushblock.app.home
 
-import com.pushblock.app.progress.ObjectiveDayState
 import com.pushblock.app.progress.WeekObjective
 import com.pushblock.app.progress.WeekObjectives
 import com.pushblock.app.stats.DayStats
@@ -9,10 +8,10 @@ import com.pushblock.app.stats.StatsData
 enum class GoalKind { FREE_CHALLENGES, DAYS_UNDER_LIMITS, DAYS_WITHOUT_JOKER }
 
 /**
- * Un objectif de la semaine tel que l'Accueil l'affiche. [days] : une case par jour de la semaine (objectif « sous tes limites », vrai =
- * validé) ; [objective] : le détail de cet objectif (états, causes, textes), seule source de son sous-titre et de sa phrase.
+ * Un objectif de la semaine tel que l'Accueil l'affiche. [objective] : le détail de « sous tes limites » (états des 7 jours, causes, textes),
+ * seule source de son sous-titre, de ses barres et de sa phrase.
  */
-data class WeeklyGoal(val kind: GoalKind, val done: Int, val target: Int, val days: List<Boolean> = emptyList(), val objective: WeekObjective? = null) {
+data class WeeklyGoal(val kind: GoalKind, val done: Int, val target: Int, val objective: WeekObjective? = null) {
     val reached: Boolean get() = done >= target
     val remaining: Int get() = (target - done).coerceAtLeast(0)
 
@@ -61,10 +60,9 @@ object WeeklyGoals {
         freeChallengesThisWeek: Int = 0,
     ): List<WeeklyGoal> {
         val objective = WeekObjectives.build(stats, weekStart, today, thresholdsMs, blockedNow)
-        val days = objective.days.map { it.state == ObjectiveDayState.VALID }
         return listOf(
             WeeklyGoal(GoalKind.FREE_CHALLENGES, freeChallengesThisWeek.coerceIn(0, FREE_CHALLENGES_TARGET), FREE_CHALLENGES_TARGET),
-            WeeklyGoal(GoalKind.DAYS_UNDER_LIMITS, objective.validatedCount, DAYS_UNDER_LIMITS_TARGET, days, objective),
+            WeeklyGoal(GoalKind.DAYS_UNDER_LIMITS, objective.validatedCount, DAYS_UNDER_LIMITS_TARGET, objective),
             WeeklyGoal(GoalKind.DAYS_WITHOUT_JOKER, daysWithoutJoker(stats, weekStart, today).coerceAtMost(DAYS_WITHOUT_JOKER_TARGET), DAYS_WITHOUT_JOKER_TARGET),
         )
     }

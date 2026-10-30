@@ -324,8 +324,11 @@ private fun ListRow(row: RowModel, first: Boolean, last: Boolean) {
 
 /** Icône d'une condition : disque plein (vert OK, ambre à plus de 80 % de la limite, rouge raté) et symbole découpé (coche, horloge, croix). */
 @Composable
-private fun ConditionIcon(state: ConditionState, modifier: Modifier = Modifier) {
-    val fill = when (state) { ConditionState.OK -> PbColors.ListSeal; ConditionState.WARN -> Color(0xFFFED68E); ConditionState.FAIL -> PbColors.UsageRed }
+internal fun ConditionIcon(state: ConditionState, modifier: Modifier = Modifier) {
+    val fill = when (state) {
+        ConditionState.OK -> PbColors.ListSeal; ConditionState.WARN -> Color(0xFFFED68E); ConditionState.FAIL -> PbColors.UsageRed
+        ConditionState.PENDING -> PbColors.HealthTextSecondary
+    }
     Canvas(modifier.size(20.dp)) {
         drawCircle(fill)
         val c = size.width / 2f; val u = size.width
@@ -333,7 +336,7 @@ private fun ConditionIcon(state: ConditionState, modifier: Modifier = Modifier) 
         val p = Path()
         when (state) {
             ConditionState.OK -> { p.moveTo(c - 0.25f * u, c + 0.0f * u); p.lineTo(c - 0.07f * u, c + 0.19f * u); p.lineTo(c + 0.26f * u, c - 0.18f * u) }
-            ConditionState.WARN -> { p.moveTo(c, c - 0.28f * u); p.lineTo(c, c); p.lineTo(c + 0.2f * u, c + 0.12f * u) }
+            ConditionState.WARN, ConditionState.PENDING -> { p.moveTo(c, c - 0.28f * u); p.lineTo(c, c); p.lineTo(c + 0.2f * u, c + 0.12f * u) }
             ConditionState.FAIL -> { p.moveTo(c - 0.2f * u, c - 0.2f * u); p.lineTo(c + 0.2f * u, c + 0.2f * u); p.moveTo(c + 0.2f * u, c - 0.2f * u); p.lineTo(c - 0.2f * u, c + 0.2f * u) }
         }
         drawPath(p, PbColors.Card, style = st)

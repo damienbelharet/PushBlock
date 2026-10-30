@@ -16,6 +16,7 @@ class GoalCoachingTest {
         for (kind in GoalKind.entries) for (done in 0..7) for (left in 0..6) for (jokers in 0..1) {
             val g = goal(kind, done.coerceAtMost(goal(kind, 0).target))
             val c = GoalContext(left, jokers)
+            if (kind == GoalKind.DAYS_UNDER_LIMITS) continue // texte et progression de cet objectif : WeekObjective (WeekObjectiveTest)
             assertTrue(GoalCoaching.coaching(g, c).isNotBlank())
             assertTrue(GoalCoaching.progress(g).isNotBlank())
         }
@@ -28,8 +29,11 @@ class GoalCoachingTest {
         assertTrue(GoalCoaching.coaching(goal(GoalKind.FREE_CHALLENGES, 1), GoalContext(0, 0)).contains("un défi par jour"))
     }
 
-    @Test fun underLimitsExplainsTheLinkWithChallenges() {
-        assertTrue(GoalCoaching.coaching(goal(GoalKind.DAYS_UNDER_LIMITS, 0), GoalContext(6, 0)).contains("défi libre"))
+    @Test fun underLimitsTextComesFromTheWeekObjective() {
+        val objective = com.pushblock.app.progress.WeekObjectives.build(com.pushblock.app.stats.StatsData(), 0L, 3L, emptyMap(), false)
+        val g = WeeklyGoal(GoalKind.DAYS_UNDER_LIMITS, 0, 7, objective)
+        assertEquals(objective.headline, GoalCoaching.coaching(g, ctx))
+        assertEquals("", GoalCoaching.progress(g)) // plus de « Ta progression » pour cet objectif
     }
 
     @Test fun withoutJokerVariants() {

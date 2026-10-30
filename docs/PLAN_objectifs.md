@@ -1,12 +1,13 @@
 # Plan Objectifs — snackbar, « 7 jours sous tes limites », chip flamme
 
-Branche ui-5c, base 54197aa. Pas de commit. Mêmes interdits que `PLAN_progress.md` (font_scale, wm density/size, réglages d'accessibilité, appops, `am force-stop`/kill de PushBlock). Si l'accessibilité se coupe : s'arrêter et dire « réactive l'accessibilité ». Captures 1344×2992, 3 px = 1 dp, font_scale 1,3 (lecture seule).
+Branche ui-5c, base 54197aa. Pas de commit. Mêmes interdits que `PLAN_progress.md` (font_scale, wm density/size, réglages d'accessibilité, appops, `am force-stop`/kill de PushBlock). **INTERDIT aussi : `uiautomator dump`** (il déconnecte le service d'accessibilité) : pour repérer un élément, mesurer sur une capture (`screencap`) avec les scripts de `docs/ref/tools/`. Tests adb : premier plan vérifié avant chaque tap/swipe, jamais BACK ni HOME, `am start` autorisé. Si l'accessibilité se coupe : s'arrêter et dire « réactive l'accessibilité ». Captures 1344×2992, 3 px = 1 dp, font_scale 1,3 (lecture seule).
 
 ## État
 
 - [x] Exploration + ce plan — **validé** (réponses §7)
 - [x] Phase 1 — chip flamme + snackbar — **validée avec corrections (§8bis, faites)**
-- [x] Phase 2 — logique de l'objectif + tests + rapport sur les vraies données — **codée, §10, en attente de validation**
+- [x] Phase 2 — logique de l'objectif + tests + rapport sur les vraies données — **validée** (§10)
+- [x] Phase 3 — UI de la carte + écran détail — **codée et mesurée sur le téléphone (§11), en attente de validation**
 - [ ] Phase 3 — carte + écran détail
 
 Téléphone branché (44091FDJG00280). La cause de « plus atteignable » (§2.2) sera confirmée sur les vraies données avant de coder la phase 2.
@@ -236,3 +237,42 @@ Source : `files/datastore/stats.preferences_pb` du téléphone, lecture seule (`
 **Tests** : 430 au total, tous verts. `WeekObjectiveTest` (23) : `inProgressCountsClosedValidDaysAndNeverToday`, `inProgressTextAgreesInNumber`, `todayWarnsAbove80PercentWithoutReachingTheLimit`, `missedByAClosedDayNamesTheDayAndTheReason`, `missedReasonsForJokerAndBlockChallenge`, `missedFirstFailedDayIsTheEarliestOne`, `todayAlreadyFailedMissesTheObjectiveImmediately`, `todayFailsWhenAnAppIsBlockedNowEvenIfStatsDoNotShowIt`, `multipleReasonsAreAllListed`, `appExactlyAtItsLimitIsFailedWithAnExplicitReason`, `oldLineWithoutPerAppDetailComparesTheTotalToTheSmallestLimit`, `daysWithoutDataAreNeverFailedAndMakeItTheFirstWeek`, `firstWeekTextAgreesAndZeroIsAllowed`, `missedTakesPrecedenceOverFirstWeek`, `realDataOfThisWeekIsMissedBecauseOfToday`, `thatSameWeekWithAnOkTodayWouldNotBeMissed`, `limitChangedMidWeekClosedDaysKeepTheirOwnLimit`, `frozenValidationBeatsTheCurrentLimit`, `sundayIsNeverValidatedBeforeMidnightThenMondayShowsTheFinishedWeek`, `reachedDuringTheCurrentWeekSaysThisWeekWhenNotFinishedWeek`, `finishedWeekMissedOnMondayKeepsItsResultAndInvitesANewTry`, `dayValidIsExactlyNoFailure`, `everyClosedDayStateMatchesTheStreakRule`. `WeeklyGoalsTest` et `GoalCoachingTest` adaptés (anciens tests `underLimitsDays` / `reachable` remplacés).
 
 **Ce que la logique renvoie sur les vraies données (captures `docs/ref/objectifs/phase2_*_vraies_donnees.png`)** : lun 26, mar 27, mer 28, jeu 29 = `NO_DATA` (« Pas de données ») ; ven 30 = `FAILED`, cause « 3 défis de blocage » ; sam 31 et dim 1 = `FUTURE`. Statut `MISSED`, N = 0, sous-titre « Manqué cette semaine » (carte de l'Accueil, vérifiée sur le téléphone), phrase « Objectif manqué : aujourd'hui, 3 défis de blocage ont été lancés. Nouvel essai lundi. » (écran détail, vérifiée ; l'écran contient encore « Défis suggérés » et « Ta progression » : supprimés en phase 3).
+
+## 11. Phase 3 — carte et écran détail (faite)
+
+**Code**
+- `ui/components/WeekObjectiveViews.kt` : `ObjectiveBars` (7 barres 12 × 38 dp, pas 17 dp ; validé #A8C7FA, raté #F28B82, aujourd'hui = contour 2 dp #333537 (jamais rempli avant minuit), à venir et sans données = #333537 ; lettres L M M J V S D optionnelles, disque #333537 sous la lettre du jour, même si le jour est déjà raté), `ObjectiveDayIcon` (coche verte / croix rouge / horloge ambre si > 80 % / **horloge grise #C6C6C6** en cours, anneau terne #333537 pour à venir et sans données ; `ConditionIcon` de la Série J réutilisé, nouvel état `ConditionState.PENDING`), `ObjectiveDayRow` (rangée 77,7 dp, coins 28 / 4 dp, écart 2 dp, fond #1E1F20).
+- `GoalCard(letters)` : lit `WeeklyGoal.objective` (sous-titre et barres) ; sceau vert conservé pour ATTEINT ; `DayBars` et `WeeklyGoal.days` supprimés.
+- `GoalDetailScreen` : « 7 jours sous tes limites » a son écran (`WeekObjectiveDetail` : ← + titre, carte avec lettres, phrase principale 18 sp comme l'ancien paragraphe, 7 rangées). Plus de « Défis suggérés » ni de « Ta progression » pour cet objectif ; les deux autres objectifs gardent leur écran. Code mort supprimé : branches `DAYS_UNDER_LIMITS` de `GoalCoaching` (texte de repli, `reachable`, unité de « Ta progression »), `HomeLogic.dayUnderLimits`, `WeeklyGoals.underLimitsDays`, `DayBars`.
+- Tap sur un jour clos ou aujourd'hui → Série J de ce jour (décalage = aujourd'hui − jour) ; le retour ramène à l'écran de l'objectif (`progressOrigin` dans `MainActivity`). À venir et sans données : non cliquables (vérifié).
+- Debug seulement : `progress/ObjectiveDebug.kt` (6 scénarios factices : en cours, première semaine, manqué un jour passé avec plusieurs raisons, manqué aujourd'hui, lundi semaine atteinte, lundi semaine manquée), bouton dans les Outils développeur, en mémoire. Les trois boutons d'essai des Outils développeur sont maintenant sous `if (BuildConfig.DEBUG)` (et l'écran est déjà inaccessible en release via `DEV_SCREENS`) ; la compilation release passe.
+
+**Lettres sur la carte de l'Accueil : deux options (captures `p3_accueil_reel_A_avec_lettres.png` et `p3_accueil_reel_B_sans_lettres.png`)**
+- **A, lettres sur la carte** : à ×1,3 la hauteur de la carte est **identique** (107,7 dp : colonne texte 63,7 dp contre 38 + 19 dp = 57 dp de barres et lettres). Mais à ×1,0 la colonne texte tombe à ≈ 43 dp et la carte grandirait d'≈ 14 dp : le résultat dépend d'une police agrandie.
+- **B, lettres dans le détail seulement** (retenue, règle « ne dépend pas d'une police agrandie ») : la carte de l'Accueil garde sa hauteur à toute échelle. Passer à A = `letters = true` dans `GoalsSection` (une ligne).
+- Aujourd'hui sans lettres : contour #333537 (la barre reste vide, distincte des jours à venir remplis).
+
+**Mesures (captures du téléphone à ×1,3, 3 px = 1 dp, tolérance ± 5 %)**
+
+| Mesure | Référence | PushBlock | Écart |
+|---|---|---|---|
+| Rangée : hauteur | 233 px (liste Progrès, 77,7 dp) | 233 px | 0 % |
+| Rangée : écart | 6 px | 6 px | 0 % |
+| Rangée : coins hauts de la 1re / autres | 84 px (28 dp) / 12 px (4 dp) | 84 px / 12 px | 0 % |
+| Rangée : fond | #1E1F20 | #1E1F20 | 0 |
+| Icône d'état : taille | 60 px (Série J) | 60 × 60 px (coche, croix, horloge) | 0 % |
+| Icône : bord gauche | x = 121 (libellé des listes) | x = 120 | −0,8 % |
+| Centre de l'icône → début du texte | 74,5 px (demi-cartes Série J) | 75,5 px | +1,3 % |
+| Libellé : hauteur de capitale | 45-47 px (liste), 44-46 (titre Série J) | 44 px | −2 % à −6 % |
+| Raison : hauteur de capitale | 36-39 px (statut Série J) | 36 px | −3 % |
+| Carte : hauteur (Accueil, 1 ligne de sous-titre) | 107,7 dp (carte « 3 jours sans joker » actuelle) | 107,7 dp | 0 % |
+| Barres : largeur / hauteur / pas | 36 / 114 / 51 px (ancienne carte) | 36 / 114 / 51 px | 0 % |
+| Lettres : capitale | 34 px (jours du hub) | 34 px (11,3 sp) | 0 % |
+| Disque du jour | 56-58 px (hub) | 57 px | ≈ 0 % |
+| Rouge d'une barre / d'une croix | #F28B82 (`UsageRed`) | #F28B82 | 0 |
+
+Points d'attention : (1) au premier essai, la raison était en 14 sp (cap. 42 px, + 13 % contre le statut de la Série J) et l'icône à 16 dp du texte (+ 10,7 %) : corrigés (12,3 sp, 13 dp) ; (2) le sous-titre « Manqué la semaine dernière » (lundi) passe sur deux lignes à ×1,3 dans la carte et la rend plus haute ce jour-là ; (3) « Première semaine · 1 validé » tient tout juste à côté des barres ; (4) à ×1,0 les rangées gardent leur hauteur minimale (77,7 dp, pas de dépendance à la taille de police).
+
+**Captures** (`docs/ref/objectifs/`, vraies données puis données factices ; scénario factice remis sur « vraies données », Accueil vérifié identique à la capture réelle) : `p3_detail_reel.png`, `p3_accueil_reel_*.png`, `p3_{in_progress,first_week,missed_closed_day,missed_today,reached_monday,missed_monday}_{accueil,detail}.png`, `p3_tap_vendredi_serie_J.png`, `p3_retour_depuis_serie_J.png`, `p3_tap_lundi_serie_J_jour_passe.png`, `p3_retour_jour_passe.png`.
+
+**Tests** : suite complète verte (430 + 1 : `rowLabelsAreWeekdayAndShortDate`) ; `GoalCoachingTest` adapté.

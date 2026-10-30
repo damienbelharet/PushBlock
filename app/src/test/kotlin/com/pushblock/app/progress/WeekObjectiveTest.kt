@@ -239,6 +239,12 @@ class WeekObjectiveTest {
         assertEquals("Objectif manqué : mardi, un joker a été utilisé. Nouvel essai aujourd'hui.", o.headline)
     }
 
+    @Test fun rowLabelsAreWeekdayAndShortDate() {
+        val o = build(stats(mon to ok()), tue)
+        assertEquals(listOf("Lundi 26 oct.", "Mardi 27 oct.", "Mercredi 28 oct.", "Jeudi 29 oct.", "Vendredi 30 oct.", "Samedi 31 oct.", "Dimanche 1 nov."), o.days.map { it.label })
+        assertEquals("Lundi 1 déc.", WeekObjective.dayLabel(LocalDate.of(2025, 12, 1).toEpochDay()))
+    }
+
     // --- règle unique ---
 
     @Test fun dayValidIsExactlyNoFailure() {

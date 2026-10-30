@@ -41,6 +41,7 @@ import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.ui.screen.EditHomeScreen
 import com.pushblock.app.ui.screen.GoalDetailScreen
 import com.pushblock.app.ui.screen.MainShell
+import com.pushblock.app.progress.ProgressMetricKey
 import com.pushblock.app.progress.ProgressRoute
 import com.pushblock.app.progress.Span
 import com.pushblock.app.ui.screen.ProgressDetailScreen
@@ -104,6 +105,8 @@ class MainActivity : ComponentActivity() {
                     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
                     // Pile des écrans détail de Progrès (métrique, étendue, décalage) : un détail peut en ouvrir un autre (cartes de la Série) ; retour = dépile.
                     val progressStack = remember { mutableStateListOf<ProgressRoute>() }
+                    // Écran d'où l'on a ouvert le détail Progrès (le retour y revient) : Accueil, ou détail d'un objectif (jours de la semaine).
+                    var progressOrigin by rememberSaveable { mutableStateOf(Screen.HOME) }
                     // Démarrage : onboarding si jamais terminé OU si une permission vitale manque, sinon l'Accueil.
                     LaunchedEffect(onboardingDone) {
                         val done = onboardingDone
@@ -127,7 +130,7 @@ class MainActivity : ComponentActivity() {
                                     onDevTools = { screen = Screen.DEV_TOOLS },
                                     onEditHome = { screen = Screen.EDIT_HOME },
                                     onOpenGoal = { goalKind = it; screen = Screen.GOAL_DETAIL },
-                                    onOpenProgressDetail = { key, span -> progressStack.clear(); progressStack.add(ProgressRoute(key, span, 0)); screen = Screen.PROGRESS_DETAIL },
+                                    onOpenProgressDetail = { key, span -> progressStack.clear(); progressStack.add(ProgressRoute(key, span, 0)); progressOrigin = Screen.HOME; screen = Screen.PROGRESS_DETAIL },
                                     onFreeChallenge = { option ->
                                         challengeVm.startFreeChallenge(BlockSettings.config.value, option.pushUps, option.minutes)
                                         screen = Screen.CHALLENGE
@@ -150,7 +153,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Screen.EDIT_HOME -> EditHomeScreen(onBack = { screen = Screen.HOME })
                             Screen.PROGRESS_DETAIL -> {
-                                val back = { if (progressStack.size > 1) progressStack.removeAt(progressStack.lastIndex) else { progressStack.clear(); screen = Screen.HOME } }
+                                val back = { if (progressStack.size > 1) progressStack.removeAt(progressStack.lastIndex) else { progressStack.clear(); screen = progressOrigin; progressOrigin = Screen.HOME } }
                                 BackHandler { back() }
                                 progressStack.lastOrNull()?.let { r ->
                                     key(progressStack.size, r) {
@@ -160,6 +163,10 @@ class MainActivity : ComponentActivity() {
                             }
                             Screen.GOAL_DETAIL -> GoalDetailScreen(
                                 goalKind, onBack = { screen = Screen.HOME },
+                                onOpenDay = { offset ->
+                                    progressStack.clear(); progressStack.add(ProgressRoute(ProgressMetricKey.STREAK, Span.DAY, offset))
+                                    progressOrigin = Screen.GOAL_DETAIL; screen = Screen.PROGRESS_DETAIL
+                                },
                                 onQuick = {
                                     val o = FreeChallenge.OPTIONS.first()
                                     challengeVm.startFreeChallenge(BlockSettings.config.value, o.pushUps, o.minutes)

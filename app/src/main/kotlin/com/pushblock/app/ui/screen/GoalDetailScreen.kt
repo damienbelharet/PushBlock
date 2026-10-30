@@ -40,6 +40,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.home.GoalCoaching
 import com.pushblock.app.home.GoalKind
+import com.pushblock.app.home.WeeklyGoal
+import com.pushblock.app.progress.WeekObjective
+import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.ui.components.ObjectiveDayRow
+import com.pushblock.app.ui.theme.HealthBody
+import androidx.compose.foundation.layout.paddingFromBaseline
+import androidx.compose.ui.text.TextStyle
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 import com.pushblock.app.usage.UsageTracker
@@ -49,13 +56,18 @@ private val TEXT_INSET = 8.dp
 
 /**
  * Détail d'un objectif (clone de l'écran Health) : carte de l'objectif, coaching préécrit, « Défis suggérés » (Défi rapide, Séries)
- * puis « Ta progression ». Les défis se lancent comme un défi libre.
+ * puis « Ta progression ». Les défis se lancent comme un défi libre. « 7 jours sous tes limites » a son propre écran ([WeekObjectiveDetail]) :
+ * faire des pompes ne valide pas un jour, donc ni défis suggérés ni progression. [onOpenDay] : décalage en jours depuis aujourd'hui.
  */
 @Composable
-fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, onSeries: () -> Unit, vm: HomeViewModel = viewModel()) {
+fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, onSeries: () -> Unit, onOpenDay: (Int) -> Unit, vm: HomeViewModel = viewModel()) {
     val ui by vm.state.collectAsStateWithLifecycle()
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val goal = ui.goals.firstOrNull { it.kind == kind }
+    if (goal?.objective != null) {
+        WeekObjectiveDetail(goal, goal.objective, onBack, onOpenDay)
+        return
+    }
     val quick = FreeChallenge.OPTIONS.first()
     val quickGain = FreeChallenge.gainMs(quick, usage.freeCreditMs)
     val seriesGain = minOf(FreeChallenge.SERIES_REWARD_MIN * 60_000L, FreeChallenge.remainingMs(usage.freeCreditMs))
@@ -96,6 +108,37 @@ fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, on
                 GoalCoaching.progress(goal), fontSize = 18.sp, lineHeight = 27.sp, color = PbColors.TextPrimary,
                 modifier = Modifier.padding(top = 12.dp, start = TEXT_INSET, end = TEXT_INSET),
             )
+        }
+    }
+}
+
+/** Écran « 7 jours sous tes limites » : ← + titre, carte (avec lettres), phrase principale, puis une rangée par jour (lundi → dimanche). */
+@Composable
+private fun WeekObjectiveDetail(goal: WeeklyGoal, objective: WeekObjective, onBack: () -> Unit, onOpenDay: (Int) -> Unit) {
+    val today = StatsRepository.todayEpoch()
+    Column(Modifier.fillMaxSize().background(PbColors.Background).statusBarsPadding()) {
+        // Même en-tête que les écrans détail de Progrès.
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp), verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", Modifier.size(24.dp), tint = PbColors.TextPrimary) }
+            Text(
+                goal.title, Modifier.padding(start = 4.5.dp).paddingFromBaseline(top = 40.dp),
+                style = TextStyle(fontFamily = HealthBody, fontSize = 19.4.sp, color = PbColors.TextPrimary), maxLines = 1,
+            )
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = PbDims.ScreenMargin).padding(top = 8.dp, bottom = 24.dp)) {
+            GoalCard(goal, letters = true)
+            Text(
+                objective.headline, fontSize = 18.sp, lineHeight = 27.sp, color = PbColors.TextPrimary,
+                modifier = Modifier.padding(top = 24.dp, start = TEXT_INSET, end = TEXT_INSET),
+            )
+            Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                objective.days.forEachIndexed { i, d ->
+                    ObjectiveDayRow(d, first = i == 0, last = i == objective.days.lastIndex, onClick = if (d.tappable) ({ onOpenDay((today - d.day).toInt()) }) else null)
+                }
+            }
         }
     }
 }

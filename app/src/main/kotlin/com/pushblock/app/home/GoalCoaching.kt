@@ -16,12 +16,7 @@ object GoalCoaching {
             goal.remaining > ctx.daysLeft + 1 -> "Il reste ${goal.remaining} défis pour ${ctx.daysLeft + 1} ${plural(ctx.daysLeft + 1, "jour")} : vise un défi par jour pour finir à temps."
             else -> "Encore ${goal.remaining} défis. Chaque défi libre échange des pompes contre du temps d'écran, dans la limite de 30 minutes par jour."
         }
-        GoalKind.DAYS_UNDER_LIMITS -> if (goal.objective != null) goal.objective.headline else when {
-            goal.reached -> "Sept jours sous tes limites : tes applis sont restées sous contrôle toute la semaine."
-            goal.done == 0 -> "Reste sous la limite de chaque appli, sans défi de blocage ni joker. Un défi libre te rend du temps sur une appli proche de sa limite, ce qui évite d'être bloqué."
-            goal.done >= goal.target - 2 -> "Presque : ${goal.done} jours sur ${goal.target}. Garde de la marge sur chaque appli, et n'hésite pas à lancer un défi libre avant d'atteindre une limite."
-            else -> "${goal.done} jours sous tes limites sur ${goal.target}. Plus tu gardes de marge sur chaque appli, plus la série tient."
-        }
+        GoalKind.DAYS_UNDER_LIMITS -> goal.objective?.headline.orEmpty() // phrase de l'écran « 7 jours sous tes limites » (WeekObjective)
         GoalKind.DAYS_WITHOUT_JOKER -> when {
             goal.reached -> "Trois jours de suite sans joker : bien joué, tes défis ont fait le travail."
             goal.done == 0 && ctx.jokersUsedThisWeek > 0 -> "Un joker a été utilisé aujourd'hui : le compteur repart de zéro. Un défi libre rend du temps d'écran sans passer par un joker."
@@ -35,7 +30,7 @@ object GoalCoaching {
     fun progress(goal: WeeklyGoal): String {
         val unit = when (goal.kind) {
             GoalKind.FREE_CHALLENGES -> "défi libre" to "défis libres"
-            GoalKind.DAYS_UNDER_LIMITS -> "jour sous tes limites" to "jours sous tes limites"
+            GoalKind.DAYS_UNDER_LIMITS -> return "" // cet objectif n'a plus de « Ta progression » (écran dédié)
             GoalKind.DAYS_WITHOUT_JOKER -> "jour sans joker" to "jours sans joker"
         }
         fun u(n: Int) = if (n > 1) unit.second else unit.first

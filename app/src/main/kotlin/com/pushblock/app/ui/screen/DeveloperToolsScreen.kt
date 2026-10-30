@@ -11,6 +11,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
+import com.pushblock.app.BuildConfig
+import com.pushblock.app.progress.ObjectiveDebug
 import com.pushblock.app.ui.components.DebugSnackbar
 import com.pushblock.app.ui.components.PbMessages
 import androidx.compose.foundation.layout.Row
@@ -44,8 +46,13 @@ fun DeveloperToolsScreen(onOpenDetectorTest: () -> Unit, onOpenIconCheck: () -> 
             Text("Progrès : données factices (mémoire seulement)", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Switch(fake, { ProgressDebug.enabled.value = it })
         }
-        OutlinedButton(onClick = { DebugSnackbar.pending.value = PbMessages.NO_JOKER_LEFT; onBack() }) { Text("Essai snackbar : plus de joker") }
-        OutlinedButton(onClick = { DebugSnackbar.pending.value = PbMessages.NO_MONITORED_APP; onBack() }) { Text("Essai snackbar : aucune appli surveillée") }
+        // Écran développeur : inaccessible en release (DEV_SCREENS) ; le test explicite garde ces boutons hors du build release.
+        if (BuildConfig.DEBUG) {
+            OutlinedButton(onClick = { DebugSnackbar.pending.value = PbMessages.NO_JOKER_LEFT; onBack() }) { Text("Essai snackbar : plus de joker") }
+            OutlinedButton(onClick = { DebugSnackbar.pending.value = PbMessages.NO_MONITORED_APP; onBack() }) { Text("Essai snackbar : aucune appli surveillée") }
+            val sc by ObjectiveDebug.scenario.collectAsStateWithLifecycle()
+            OutlinedButton(onClick = { ObjectiveDebug.next() }) { Text("Objectif « sous tes limites » : ${sc?.label ?: "vraies données"} (toucher pour changer)") }
+        }
         UsageDebugPanel(Modifier.padding(top = 16.dp))
         OutlinedButton(onClick = onBack) { Text("Retour") }
     }

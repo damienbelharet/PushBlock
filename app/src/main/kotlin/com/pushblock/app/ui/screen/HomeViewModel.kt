@@ -20,6 +20,7 @@ import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.home.TileUiState
 import com.pushblock.app.home.WeeklyGoal
 import com.pushblock.app.home.WeeklyGoals
+import com.pushblock.app.progress.ObjectiveDebug
 import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.journey.JourneyState
 import com.pushblock.app.settings.AppLabels
@@ -91,6 +92,8 @@ class HomeViewModel : ViewModel() {
                 (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, a[5] as HomeLayout, a[6] as Int, nowMs,
             )
         }
+        // Debug : scénario factice de l'objectif « sous tes limites » (sans effet en release).
+        .combine(ObjectiveDebug.scenario) { ui, sc -> if (sc == null) ui else ui.copy(goals = ObjectiveDebug.apply(ui.goals, StatsRepository.todayEpoch(), sc)) }
         .stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5_000),
             build(

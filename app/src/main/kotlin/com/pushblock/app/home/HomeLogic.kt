@@ -80,9 +80,6 @@ object HomeLogic {
         return n
     }
 
-    /** Un jour est « sous les limites » : aucun défi ni joker, aucune appli actuellement surveillée à sa limite. */
-    fun dayUnderLimits(stats: StatsData, day: Long, thresholdsMs: Map<String, Long>): Boolean = underLimits(stats, day, thresholdsMs)
-
     /** Plus longue série de jours sous les limites (même règle que [streak], aujourd'hui compris ; aujourd'hui échoue si une appli est bloquée). */
     fun bestStreak(stats: StatsData, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean): Int {
         val first = stats.days.keys.minOrNull() ?: return if (blockedNow) 0 else 1

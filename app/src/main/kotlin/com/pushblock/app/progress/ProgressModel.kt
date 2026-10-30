@@ -79,7 +79,7 @@ interface DaySource {
 data class AxisLabel(val text: String, /** 0 = bas, 1 = haut. */ val fraction: Float, val goal: Boolean)
 data class XLabel(val text: String, val index: Int, val tick: Boolean)
 data class BarModel(val value: Long, val present: Boolean, val reached: Boolean)
-enum class ConditionState { OK, WARN, FAIL }
+enum class ConditionState { OK, WARN, FAIL, /** En cours, sans alerte (aujourd'hui, objectif de la semaine) : horloge grise. */ PENDING }
 
 /** Une condition de la validation d'un jour (« Ce qui compte aujourd'hui ») : nom, statut, état, et la métrique ouverte au tap (vue J ce jour-là). */
 data class ConditionModel(val name: String, val status: String, val state: ConditionState, val metricKey: String)

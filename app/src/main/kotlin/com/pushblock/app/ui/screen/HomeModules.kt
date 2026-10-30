@@ -44,6 +44,7 @@ import com.pushblock.app.home.PageType
 import com.pushblock.app.home.RingUiState
 import com.pushblock.app.home.TileUiState
 import com.pushblock.app.home.WeeklyGoal
+import com.pushblock.app.ui.components.ObjectiveBars
 import com.pushblock.app.ui.components.SealBadge
 import com.pushblock.app.ui.components.EmptyRing
 import com.pushblock.app.ui.components.EmptyTile
@@ -148,9 +149,12 @@ fun GoalsSection(goals: List<WeeklyGoal>, onGoal: (GoalKind) -> Unit = {}) {
     }
 }
 
-/** Carte d'objectif : fond #1E1F20, rayon 28 dp, padding 22 dp ; texte à gauche, visuel à droite (sceau vert si atteint). [onClick] null = non cliquable. */
+/**
+ * Carte d'objectif : fond #1E1F20, rayon 28 dp, padding 22 dp ; texte à gauche, visuel à droite (sceau vert si atteint, sept barres d'état
+ * pour « sous tes limites », avec [letters] L M M J V S D). [onClick] null = non cliquable.
+ */
 @Composable
-fun GoalCard(goal: WeeklyGoal, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun GoalCard(goal: WeeklyGoal, modifier: Modifier = Modifier, letters: Boolean = false, onClick: (() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(PbDims.CardRadius)).background(PbColors.Card)
             .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }.padding(22.dp),
@@ -162,7 +166,7 @@ fun GoalCard(goal: WeeklyGoal, modifier: Modifier = Modifier, onClick: (() -> Un
         }
         when {
             goal.reached -> GoalSeal()
-            goal.kind == GoalKind.DAYS_UNDER_LIMITS -> DayBars(goal.days)
+            goal.objective != null -> ObjectiveBars(goal.objective, letters)
             else -> CountCircles(goal.done)
         }
     }
@@ -184,16 +188,6 @@ private fun CountCircles(done: Int) {
                 Modifier.size(38.dp).clip(CircleShape).background(if (filled) PbColors.AccentBlue else PbColors.Track),
                 contentAlignment = Alignment.Center,
             ) { Text("$n", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = if (filled) PbColors.OnAccentBlue else PbColors.Outline) }
-        }
-    }
-}
-
-/** Sept barres verticales arrondies (12 × 38 dp), pleines en bleu pour les jours réussis. */
-@Composable
-private fun DayBars(days: List<Boolean>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        days.forEach { ok ->
-            Box(Modifier.size(12.dp, 38.dp).clip(RoundedCornerShape(6.dp)).background(if (ok) PbColors.AccentBlue else PbColors.Track))
         }
     }
 }
