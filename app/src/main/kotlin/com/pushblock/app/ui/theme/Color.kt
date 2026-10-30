@@ -84,6 +84,17 @@ object PbColors {
     val GoalSeal = Color(0xFF34A853)
     val OnGoalSeal = Color(0xFF0D1F12)
     val OnAccentBlue = Color(0xFF062E6F)
+
+    // Progrès, écrans détail (clone d'Energy Burned) : couleurs échantillonnées sur docs/ref/progress/health_energy_*.png.
+    val HealthTabActive = Color(0xFF7FCFFF)
+    val OnHealthTabActive = Color(0xFF023256)
+    /** Texte secondaire de Health (phrases, graduations, segments inactifs). */
+    val HealthTextSecondary = Color(0xFFC6C6C6)
+    val HealthIconDisabled = Color(0xFF5E5E5E)
+    /** Pastille « objectif atteint » des listes. */
+    val ListSeal = Color(0xFF82DA8A)
+    /** Coche du sceau vert (mesurée : #023A22 sur health_energy_s). */
+    val ListSealCheck = Color(0xFF023A22)
 }
 
 /** Palette d'une tuile de module (Accueil) : fond, partie claire de la jauge, pastille, icône, libellé, valeur. */

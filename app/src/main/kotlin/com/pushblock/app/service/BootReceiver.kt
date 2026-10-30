@@ -25,7 +25,9 @@ class BootReceiver : BroadcastReceiver() {
                 UsageTracker.ensureLoaded(context)
                 BlockSettings.ensureLoaded(context)
                 ProtectionMonitor.schedulePeriodicCheck(context)
-                ProtectionMonitor.check(context)
+                // Après une mise à jour : contrôle différé de 10 s (le système rebranche le service) ; au démarrage : tout de suite.
+                val delay = ProtectionMonitor.checkDelayMs(action)
+                if (delay > 0L) ProtectionMonitor.scheduleCheck(context, delay) else ProtectionMonitor.check(context)
             } catch (e: Exception) {
                 Log.e("PushBlockA11y", "BootReceiver : échec", e)
             } finally {

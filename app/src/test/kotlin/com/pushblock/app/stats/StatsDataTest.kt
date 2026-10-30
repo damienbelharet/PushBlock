@@ -35,15 +35,15 @@ class StatsDataTest {
         assertEquals(DayStats(), sparse.today(today))
     }
 
-    @Test fun purges_beyond_90_days() {
+    @Test fun purges_beyond_400_days() {
         var s = StatsData()
-        for (i in 0 until 95) s = s.addUsage(today - 94 + i, ig, 1_000) // ajouts du plus ancien au plus récent
-        assertEquals(90, s.days.size)
-        assertFalse((today - 90) in s.days)
-        assertTrue((today - 89) in s.days)
-        assertEquals(setOf(today - 89, today), setOf(s.days.keys.min(), s.days.keys.max()))
+        for (i in 0 until 405) s = s.addUsage(today - 404 + i, ig, 1_000) // ajouts du plus ancien au plus récent
+        assertEquals(400, s.days.size)
+        assertFalse((today - 400) in s.days)
+        assertTrue((today - 399) in s.days)
+        assertEquals(setOf(today - 399, today), setOf(s.days.keys.min(), s.days.keys.max()))
         // purge explicite au changement de jour
-        assertEquals(1, StatsData(mapOf(today - 200 to DayStats(1, 0, 0, 0), today to DayStats(2, 0, 0, 0))).purge(today).days.size)
+        assertEquals(1, StatsData(mapOf(today - 500 to DayStats(1, 0, 0, 0), today to DayStats(2, 0, 0, 0))).purge(today).days.size)
     }
 
     @Test fun encode_decode_roundtrip_ignores_garbage() {
@@ -119,5 +119,42 @@ class StatsDataTest {
         val onlyFree = StatsData().addFreeChallenge(20_000, 10, 5)
         assertEquals("20000;0;0;10;0;;;1,10,5", onlyFree.encode())
         assertEquals(onlyFree, StatsData.decode(onlyFree.encode()))
+    }
+
+    private val utc = java.time.ZoneOffset.UTC
+    private fun ms(day: Long, h: Int, min: Int = 0) = day * 86_400_000L + h * 3_600_000L + min * 60_000L
+
+    @Test fun usage_is_split_across_hours() {
+        // 90 min se terminant à 10 h 30 : 30 min à 9 h, 60 min à 10 h… non : 10 h 30 - 90 min = 9 h 00 → 60 min à 9 h, 30 min à 10 h.
+        val s = StatsData().addScreenTime(today, ig, 90 * 60_000L, ms(today, 10, 30), utc)
+        assertEquals(mapOf(9 to 3_600_000L, 10 to 1_800_000L), s.today(today).screenHours)
+        assertEquals(90 * 60_000L, s.today(today).screenMs)
+    }
+
+    @Test fun usage_before_midnight_is_clamped_to_its_day() {
+        // 30 min comptés à 00 h 10 du lendemain mais attribués à la veille : seule la partie avant minuit a une heure.
+        val s = StatsData().addScreenTime(today, ig, 30 * 60_000L, ms(today + 1, 0, 10), utc)
+        assertEquals(mapOf(23 to 1_200_000L), s.today(today).screenHours.mapValues { it.value })
+        // la partie [23 h 40, 00 h 00] vaut 20 min
+    }
+
+    @Test fun app_hours_and_challenge_log_roundtrip() {
+        val s = StatsData().addUsage(today, ig, 600_000L, ms(today, 8, 10), utc).addChallenge(today, 10, atMs = ms(today, 8, 5))
+            .addFreeChallenge(today, 20, 5, ms(today, 14))
+        assertEquals(mapOf(8 to 600_000L), s.today(today).appHours[ig])
+        assertEquals(listOf(ChallengeEntry(ms(today, 8, 5), 10), ChallengeEntry(ms(today, 14), 20)), s.today(today).challengeLog)
+        assertEquals(s, StatsData.decode(s.encode()))
+    }
+
+    @Test fun freeze_keeps_past_limits_and_skips_today() {
+        val s = StatsData().addUsage(today - 1, ig, 40 * 60_000L).addUsage(today, ig, 1_000)
+        val limits = mapOf(ig to 30 * 60_000L)
+        val frozen = s.freezeBefore(today, 3 * 3_600_000L, limits, 150) { d, l -> d.perApp.none { (p, v) -> l[p]?.let { v >= it } == true } }
+        assertEquals(FrozenDay(3 * 3_600_000L, limits, 150, false), frozen.days[today - 1]!!.frozen)
+        assertEquals(null, frozen.days[today]!!.frozen)
+        // déjà figé : un second passage avec d'autres limites ne change rien
+        val again = frozen.freezeBefore(today, 1L, emptyMap(), 1) { _, _ -> true }
+        assertEquals(frozen, again)
+        assertEquals(frozen, StatsData.decode(frozen.encode()))
     }
 }

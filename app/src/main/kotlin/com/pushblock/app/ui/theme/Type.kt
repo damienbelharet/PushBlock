@@ -31,6 +31,20 @@ val HealthDigit = flex(wght = 460, rond = 100, opsz = 24, wdth = 100)
 val HealthValue = flex(wght = 445, rond = 100, opsz = 12, wdth = 90)
 /** Libellé d'une tuile ("Heart rate"). */
 val HealthLabel = flex(wght = 550, rond = 50, opsz = 12, wdth = 100)
+/**
+ * Écrans détail Progrès (docs/ref/progress/health_energy_*, health_sleep_*) : axes déduits par balayage (docs/ref/tools/fit_font.py : largeur et
+ * masse d'encre d'un texte de la capture comparées à un rendu PIL de la police variable à hauteur d'encre égale) ; ROND = 100 partout.
+ */
+/** Phrases, titre, libellés, graduations (opsz 14, wdth 100, wght 425-450). */
+val HealthBody = flex(wght = 440, rond = 100, opsz = 14, wdth = 100)
+/** Ligne période et titres de liste (un peu plus gras que le corps). */
+val HealthPeriod = flex(wght = 500, rond = 100, opsz = 16, wdth = 100)
+/** Grand chiffre (« 2,504 », « 7h 45m » : les unités h/m sont de cette même police à 70 % de la taille). */
+val HealthBig = flex(wght = 485, rond = 100, opsz = 24, wdth = 100)
+/** Unités de texte en gras (« cal per day (avg) ») et en-têtes de liste. */
+val HealthUnit = flex(wght = 620, rond = 100, opsz = 14, wdth = 95)
+/** Valeur d'une rangée de liste (« 1,746 cal »). */
+val HealthListValue = flex(wght = 540, rond = 100, opsz = 16, wdth = 100)
 /** Axes des libellés courbes (Paint.fontVariationSettings) : haut, puis bas (un peu plus fin : leur fût mesure +6 % sinon). */
 const val HEALTH_CURVED_TOP_AXES = "'wght' 725, 'ROND' 100, 'opsz' 18, 'wdth' 100"
 const val HEALTH_CURVED_BOTTOM_AXES = "'wght' 690, 'ROND' 100, 'opsz' 18, 'wdth' 100"

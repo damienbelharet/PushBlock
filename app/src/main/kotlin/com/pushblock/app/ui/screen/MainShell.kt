@@ -61,13 +61,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pushblock.app.ui.components.TintedBackground
+import com.pushblock.app.progress.Span
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 
 /** Onglets de la barre du bas ; [tint] = teinte de fond de l'écran (null = aucune). */
 enum class Tab(val label: String, val icon: ImageVector, val iconOutlined: ImageVector, val tint: Color?) {
     HOME("Accueil", Icons.Filled.Home, Icons.Outlined.Home, null),
-    PROGRESS("Progrès", Icons.Filled.BarChart, Icons.Outlined.BarChart, PbColors.TintProgress),
+    PROGRESS("Progrès", Icons.Filled.BarChart, Icons.Outlined.BarChart, null),
     JOURNEY("Parcours", Icons.Filled.Flag, Icons.Outlined.Flag, PbColors.TintJourney),
     SETTINGS("Réglages", Icons.Filled.Settings, Icons.Outlined.Settings, null),
 }
@@ -84,6 +85,7 @@ fun MainShell(
     onBlockedChallenge: (String) -> Unit,
     onEditHome: () -> Unit,
     onOpenGoal: (GoalKind) -> Unit,
+    onOpenProgressDetail: (String, Span) -> Unit = { _, _ -> },
 ) {
     // Badges : recalculés à l'ouverture et quand les données changent (série, jours sans joker, total de pompes).
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
@@ -92,9 +94,7 @@ fun MainShell(
     LaunchedEffect(stats, usage.anyBlocked, usage.usage.mapValues { it.value.thresholdMs }, journey.ready, journey.pushUps) {
         UsageTracker.evaluateJourney()
     }
-    // Carte de Progrès à amener à l'écran (tap d'une tuile de l'Accueil) ; effacée dès qu'on change d'onglet à la main.
-    var progressFocus by remember { mutableStateOf<ProgressFocus?>(null) }
-    val selectTab: (Tab) -> Unit = { progressFocus = null; onTab(it) }
+    val selectTab: (Tab) -> Unit = onTab
     // Retour depuis un autre onglet : retour à l'Accueil (Réglages gère lui-même son brouillon puis appelle onBack).
     BackHandler(enabled = tab != Tab.HOME) { selectTab(Tab.HOME) }
     Column(Modifier.fillMaxSize().background(PbColors.Background)) {
@@ -109,8 +109,8 @@ fun MainShell(
             ) { t ->
                 TintedBackground(t.tint) {
                     when (t) {
-                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge, onOpenProgress = { progressFocus = it; onTab(Tab.PROGRESS) }, onOpenJourney = { progressFocus = null; onTab(Tab.JOURNEY) }, onEditHome = onEditHome, onOpenGoal = onOpenGoal)
-                        Tab.PROGRESS -> ProgressScreen(progressFocus)
+                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge, onOpenProgressDetail = onOpenProgressDetail, onOpenJourney = { onTab(Tab.JOURNEY) }, onEditHome = onEditHome, onOpenGoal = onOpenGoal)
+                        Tab.PROGRESS -> ProgressHubScreen(onOpen = onOpenProgressDetail, onDevTools = onDevTools)
                         Tab.JOURNEY -> JourneyScreen()
                         Tab.SETTINGS -> SettingsScreen(settingsVm, onBack = { selectTab(Tab.HOME) })
                     }

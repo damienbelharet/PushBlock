@@ -1,5 +1,6 @@
 package com.pushblock.app.home
 
+import com.pushblock.app.stats.DayStats
 import com.pushblock.app.stats.StatsData
 
 /** Couleur d'usage d'une barre de temps, par rapport à la limite. */
@@ -112,8 +113,15 @@ object HomeLogic {
 
     fun jokersLabel(n: Int): String = if (n > 1) "$n restants" else "$n restant"
 
+    /** Jour clos : les limites figées à la clôture font foi (jamais les limites actuelles). */
     private fun underLimits(stats: StatsData, day: Long, thresholdsMs: Map<String, Long>): Boolean {
         val d = stats.days[day] ?: return true
+        d.frozen?.let { return it.validated }
+        return dayValid(d, thresholdsMs)
+    }
+
+    /** Règle d'un jour « validé » pour la série : aucun défi ni joker, aucune appli surveillée à sa limite ([thresholdsMs]). */
+    fun dayValid(d: DayStats, thresholdsMs: Map<String, Long>): Boolean {
         if (d.challenges > 0 || d.emergencies > 0) return false
         if (d.perApp.isEmpty()) {
             // Ancienne ligne sans détail par appli : on compare le total à la plus petite limite.

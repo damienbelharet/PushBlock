@@ -52,6 +52,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        ServiceJournal.record(applicationContext, "onServiceConnected")
         UsageTracker.setServiceConnected(true)
         refreshImePackages()
         refreshHomePackages()
@@ -226,7 +227,9 @@ class PushBlockAccessibilityService : AccessibilityService() {
         return result
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        ServiceJournal.record(applicationContext, "onInterrupt")
+    }
 
     private companion object {
         const val TAG = "PushBlockA11y"
@@ -268,11 +271,13 @@ class PushBlockAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        ServiceJournal.record(applicationContext, "onUnbind")
         shutdown()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        ServiceJournal.record(applicationContext, "onDestroy")
         shutdown()
         super.onDestroy()
     }

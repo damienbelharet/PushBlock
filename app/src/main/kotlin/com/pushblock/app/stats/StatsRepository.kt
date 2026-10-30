@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pushblock.app.home.HomeLogic
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,24 +36,35 @@ object StatsRepository {
         loaded = true
     }
 
-    fun addUsage(day: Long, pkg: String, ms: Long) {
-        _data.update { it.addUsage(day, pkg, ms) }
+    fun addUsage(day: Long, pkg: String, ms: Long, endMs: Long = System.currentTimeMillis()) {
+        _data.update { it.addUsage(day, pkg, ms, endMs) }
         dirty.set(true)
     }
 
-    fun addScreenTime(day: Long, pkg: String, ms: Long) {
-        _data.update { it.addScreenTime(day, pkg, ms) }
+    fun addScreenTime(day: Long, pkg: String, ms: Long, endMs: Long = System.currentTimeMillis()) {
+        _data.update { it.addScreenTime(day, pkg, ms, endMs) }
         dirty.set(true)
     }
 
     fun addChallenge(pushUps: Int) {
-        _data.update { it.addChallenge(todayEpoch(), pushUps) }
+        _data.update { it.addChallenge(todayEpoch(), pushUps, atMs = System.currentTimeMillis()) }
         dirty.set(true)
     }
 
     fun addFreeChallenge(pushUps: Int, minutes: Int) {
-        _data.update { it.addFreeChallenge(todayEpoch(), pushUps, minutes) }
+        _data.update { it.addFreeChallenge(todayEpoch(), pushUps, minutes, System.currentTimeMillis()) }
         dirty.set(true)
+    }
+
+    /** Clôture les jours passés non encore figés avec les limites en vigueur (voir [StatsData.freezeBefore]). */
+    fun freezeBefore(today: Long, screenLimitMs: Long, appLimits: Map<String, Long>, pushGoal: Int) {
+        var changed = false
+        _data.update {
+            val next = it.freezeBefore(today, screenLimitMs, appLimits, pushGoal, HomeLogic::dayValid)
+            changed = next !== it
+            next
+        }
+        if (changed) dirty.set(true)
     }
 
     fun addEmergency() {

@@ -30,6 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +44,7 @@ import com.pushblock.app.home.PageType
 import com.pushblock.app.home.RingUiState
 import com.pushblock.app.home.TileUiState
 import com.pushblock.app.home.WeeklyGoal
-import com.pushblock.app.ui.components.CookieShape
+import com.pushblock.app.ui.components.SealBadge
 import com.pushblock.app.ui.components.EmptyRing
 import com.pushblock.app.ui.components.EmptyTile
 import com.pushblock.app.ui.components.HomeTile
@@ -166,12 +168,10 @@ fun GoalCard(goal: WeeklyGoal, modifier: Modifier = Modifier, onClick: (() -> Un
     }
 }
 
-/** Sceau vert de Google : cookie à 12 crans #34A853 et coche sombre. */
+/** Sceau vert de Google #34A853 : même forme (12 pétales) et même coche que les sceaux de Progrès ([SealBadge]). */
 @Composable
 private fun GoalSeal() {
-    Box(Modifier.size(52.dp).clip(CookieShape(12, 0.07f)).background(PbColors.GoalSeal), contentAlignment = Alignment.Center) {
-        Icon(Icons.Filled.Check, "Objectif atteint", Modifier.size(30.dp), tint = PbColors.OnGoalSeal)
-    }
+    SealBadge(52.dp, PbColors.GoalSeal, PbColors.OnGoalSeal, Modifier.semantics { contentDescription = "Objectif atteint" })
 }
 
 /** Cercles « 1 · 2 · 3 » : les [done] premiers (de gauche à droite) sont remplis. */

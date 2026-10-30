@@ -76,7 +76,8 @@ import com.pushblock.app.home.GoalKind
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.home.HomeRing
 import com.pushblock.app.home.HomeTileId
-import com.pushblock.app.ui.components.PbSheet
+import com.pushblock.app.progress.ProgressMetricKey
+import com.pushblock.app.progress.Span
 import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.home.UsageLevel
@@ -90,7 +91,6 @@ import com.pushblock.app.ui.components.PbBadge
 import com.pushblock.app.ui.components.PbCard
 import com.pushblock.app.ui.components.PbPillButton
 import com.pushblock.app.ui.components.PbProgressBar
-import com.pushblock.app.ui.components.usageBarColor
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 import com.pushblock.app.ui.theme.PbText
@@ -100,7 +100,12 @@ import com.pushblock.app.usage.UsageTracker
 const val DEV_TAPS = 7
 
 /** Couleur d'usage d'une barre de temps. */
-fun usageColor(level: UsageLevel): Color = usageBarColor(level)
+fun usageColor(level: UsageLevel): Color = when (level) {
+    UsageLevel.GREEN -> PbColors.UsageGreen
+    UsageLevel.YELLOW -> PbColors.UsageYellow
+    UsageLevel.ORANGE -> PbColors.UsageOrange
+    UsageLevel.RED -> PbColors.UsageRed
+}
 
 @Composable
 fun HomeScreen(
@@ -108,7 +113,7 @@ fun HomeScreen(
     onDevTools: () -> Unit,
     onFreeChallenge: (FreeOption) -> Unit,
     onBlockedChallenge: (String) -> Unit,
-    onOpenProgress: (ProgressFocus) -> Unit = {},
+    onOpenProgressDetail: (String, Span) -> Unit = { _, _ -> },
     onOpenJourney: () -> Unit = {},
     onEditHome: () -> Unit = {},
     onOpenGoal: (GoalKind) -> Unit = {},
@@ -147,7 +152,6 @@ fun HomeScreen(
     // Une appli bloquée : le bouton devient « Défi » (défi normal de cette appli, sans crédit de temps) ; sinon « Défi libre ».
     val blockedPkg = (HomeLogic.challengeAction(usage.blocked, usage.blockTarget(nowMs)) as? ChallengeAction.Blocked)?.pkg
     var showFreeSheet by remember { mutableStateOf(false) }
-    var showTimeLeft by remember { mutableStateOf(false) }
     // Même action que le bouton principal : défi de l'appli bloquée, sinon feuille du défi libre.
     val startChallenge = { if (blockedPkg != null) onBlockedChallenge(blockedPkg) else showFreeSheet = true }
     // Joker : seulement sur une appli bloquée et s'il en reste (même flux que le bouton Joker).
@@ -160,10 +164,10 @@ fun HomeScreen(
     }
     val onTile: (HomeTileId) -> Unit = { id ->
         when (id) {
-            HomeTileId.SCREEN_TODAY, HomeTileId.AVERAGE_SCREEN -> onOpenProgress(ProgressFocus.SCREEN_TIME)
-            HomeTileId.WEEK_PUSHUPS -> onOpenProgress(ProgressFocus.PUSHUPS_WEEK)
-            HomeTileId.STREAK -> onOpenProgress(ProgressFocus.STREAK)
-            HomeTileId.BEST_STREAK -> onOpenProgress(ProgressFocus.BEST_STREAK)
+            HomeTileId.SCREEN_TODAY -> onOpenProgressDetail(ProgressMetricKey.SCREEN, Span.DAY)
+            HomeTileId.AVERAGE_SCREEN -> onOpenProgressDetail(ProgressMetricKey.SCREEN, Span.WEEK)
+            HomeTileId.WEEK_PUSHUPS -> onOpenProgressDetail(ProgressMetricKey.PUSHUPS, Span.WEEK)
+            HomeTileId.STREAK, HomeTileId.BEST_STREAK -> onOpenProgressDetail(ProgressMetricKey.STREAK, Span.WEEK)
             HomeTileId.LEVEL -> onOpenJourney()
             HomeTileId.JOKERS -> askJoker()
             HomeTileId.CHALLENGES_TODAY -> startChallenge()
@@ -172,12 +176,11 @@ fun HomeScreen(
                 when {
                     app == null -> Toast.makeText(context, "Aucune appli surveillée", Toast.LENGTH_SHORT).show()
                     app.blocked -> onBlockedChallenge(app.pkg)
-                    else -> showTimeLeft = true
+                    else -> onOpenProgressDetail(ProgressMetricKey.app(app.pkg), Span.DAY)
                 }
             }
         }
     }
-    if (showTimeLeft) PbSheet(onDismiss = { showTimeLeft = false }) { TimeLeftCard(ui.apps) }
     if (showFreeSheet) {
         FreeChallengeSheet(
             usage.freeCreditMs,
@@ -206,7 +209,7 @@ fun HomeScreen(
 
             HomeModules(
                 ui, disabled = banner?.greysOut == true, onTile = onTile, onEdit = onEditHome,
-                onRing = { onOpenProgress(if (it == HomeRing.DAILY) ProgressFocus.PUSHUPS_DAY else ProgressFocus.PUSHUPS_WEEK) },
+                onRing = { onOpenProgressDetail(ProgressMetricKey.PUSHUPS, if (it == HomeRing.DAILY) Span.DAY else Span.WEEK) },
             )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -242,7 +245,7 @@ fun HomeScreen(
  * reste vide : il est réservé au futur avatar du compte.
  */
 @Composable
-private fun TopRow(streak: Int, onDevTools: () -> Unit) {
+internal fun TopRow(streak: Int, onDevTools: () -> Unit) {
     val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }

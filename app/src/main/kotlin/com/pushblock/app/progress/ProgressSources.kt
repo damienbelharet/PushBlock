@@ -1,0 +1,193 @@
+package com.pushblock.app.progress
+
+import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.settings.AppLabels
+import com.pushblock.app.stats.DayStats
+import com.pushblock.app.stats.StatsData
+import java.time.Instant
+import java.time.ZoneId
+
+/** Nombre avec espace insécable entre les milliers (« 11 552 »). */
+internal fun fmt(n: Long): String = "%,d".format(java.util.Locale.FRANCE, n).replace('\u202f', '\u00a0').replace(' ', '\u00a0')
+
+private fun jours(n: Int) = if (n > 1) "$n jours" else "$n jour"
+
+/** Détail d'une appli surveillée : temps de l'appli, limite de l'appli (figée à la clôture du jour). Blocage possible : « sous la limite » = jamais bloquée ce jour-là. */
+class AppSource(
+    private val stats: StatsData, private val pkg: String, private val label: String, private val today: Long, private val currentLimitMs: Long,
+) : DaySource {
+    override val kind = MetricKind.DURATION
+    override val firstDay: Long? = stats.days.filter { it.value.perApp.isNotEmpty() }.keys.minOrNull()
+    override fun value(day: Long) = stats.days[day]?.perApp?.get(pkg) ?: 0L
+    override fun goal(day: Long): Long {
+        val frozen = stats.days[day]?.frozen?.appLimits?.get(pkg)
+        return if (day < today && frozen != null) frozen else currentLimitMs
+    }
+    /** Détail horaire de l'appli ; une appli non utilisée un jour où les compteurs horaires existent vaut 24 zéros. */
+    override fun hours(day: Long): LongArray? {
+        val d = stats.days[day] ?: return null
+        val h = d.appHours[pkg]?.takeIf { it.isNotEmpty() }
+        return when {
+            h != null -> LongArray(24) { h[it] ?: 0L }
+            d.screenHours.isNotEmpty() -> LongArray(24)
+            else -> null
+        }
+    }
+    override fun met(value: Long, goal: Long) = value < goal
+
+    override fun parts(v: Long) = DurationText.parts(v)
+    override fun axisMax(dataMax: Long) = DurationText.axisMax(dataMax)
+    override fun axisLabel(v: Long, axisMax: Long) = DurationText.axisLabel(v, axisMax)
+    override fun goalLabel(v: Long) = DurationText.goal(v)
+    override fun goalPlain(v: Long) = DurationText.plain(v)
+    override fun metLabel(days: Int) = "Sous la limite ${jours(days)}"
+    override val perDaySuffix = "par jour (moy.)"
+
+    override fun dayPhrase(value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String = when {
+        !hasData -> "Pas de données pour ce jour."
+        goal <= 0 -> "Aucune limite n'est définie pour $label."
+        isToday && value < goal -> "Il te reste ${DurationText.plain(goal - value)} sur $label avant sa limite."
+        value < goal -> "Tu es resté sous la limite de $label, avec ${DurationText.plain(goal - value)} de marge."
+        else -> "Tu as dépassé la limite de $label de ${DurationText.plain(value - goal)}."
+    }
+
+    override fun periodPhrase(span: Span, metDays: Int, doneDays: Int, total: Long, perDay: Long, days: Int): String {
+        val t = DurationText.plain(total)
+        if (doneDays == 0) return "Pour l'instant, $t sur $label au total."
+        val n = if (metDays == 0) "aucun jour" else jours(metDays)
+        return "Tu es resté sous la limite de $label $n sur $doneDays, pour un total de $t."
+    }
+}
+
+/** Pompes : total du jour, objectif du jour (figé à la clôture). Sceau dès que l'objectif est atteint, y compris aujourd'hui. Pompes par heure d'après l'horodatage des défis. */
+class PushUpsSource(
+    private val stats: StatsData, private val today: Long, private val currentGoal: Int, private val zone: ZoneId = ZoneId.systemDefault(),
+) : DaySource {
+    override val kind = MetricKind.COUNT
+    override val firstDay: Long? = stats.days.keys.minOrNull()
+    override fun value(day: Long) = (stats.days[day]?.pushUps ?: 0).toLong()
+    override fun goal(day: Long): Long {
+        val frozen = stats.days[day]?.frozen
+        return (if (day < today && frozen != null) frozen.pushGoal else currentGoal).toLong()
+    }
+    /** Disponible quand les compteurs horaires existent ce jour-là (ou qu'un défi y est horodaté) ; sinon : pas de détail horaire. */
+    override fun hours(day: Long): LongArray? {
+        val d = stats.days[day]?.takeIf { it.screenHours.isNotEmpty() || it.challengeLog.isNotEmpty() } ?: return null
+        val out = LongArray(24)
+        d.challengeLog.forEach { out[Instant.ofEpochMilli(it.atMs).atZone(zone).hour] += it.reps.toLong() }
+        return out
+    }
+    override fun met(value: Long, goal: Long) = value >= goal
+    override val sealsToday get() = true
+
+    override fun parts(v: Long) = listOf(TextPart(fmt(v), true))
+    override fun axisMax(dataMax: Long) = dataMax
+    override fun axisLabel(v: Long, axisMax: Long) = fmt(v)
+    override fun goalLabel(v: Long) = fmt(v)
+    override fun metLabel(days: Int) = "Objectif atteint ${jours(days)}"
+    override val rowUnit = "pompes"
+    override val perDaySuffix = "pompes par jour (moy.)"
+
+    override fun dayPhrase(value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String = when {
+        !hasData -> "Pas de données pour ce jour."
+        goal <= 0 -> "Aucun objectif de pompes n'est défini."
+        value >= goal -> "Objectif atteint, avec ${value - goal} pompe${if (value - goal > 1) "s" else ""} de plus."
+        isToday -> "Il te reste ${goal - value} pompe${if (goal - value > 1) "s" else ""} pour atteindre ton objectif du jour."
+        else -> "Il t'a manqué ${goal - value} pompe${if (goal - value > 1) "s" else ""} pour atteindre ton objectif."
+    }
+
+    override fun periodPhrase(span: Span, metDays: Int, doneDays: Int, total: Long, perDay: Long, days: Int): String {
+        if (doneDays == 0) return "Pour l'instant, ${fmt(total)} pompes au total."
+        val n = if (metDays == 0) "aucun jour" else jours(metDays)
+        return "Tu as atteint ton objectif $n sur $doneDays, pour un total de ${fmt(total)} pompes."
+    }
+}
+
+/**
+ * Série : un jour est validé s'il est « sous les limites » (règle de la série). Jour clos : valeur figée à la clôture ; aujourd'hui :
+ * règle actuelle (bloqué = non validé). Jours sans enregistrement depuis le premier jour de stats : validés (comme la série).
+ */
+class StreakSource(
+    private val stats: StatsData, private val today: Long, private val thresholdsMs: Map<String, Long>, private val blockedNow: Boolean,
+    private val current: Int, private val record: Int,
+) : DaySource {
+    override val kind = MetricKind.YES_NO
+    override val firstDay: Long? = stats.days.keys.minOrNull()
+    override fun value(day: Long): Long {
+        if (day == today && blockedNow) return 0L
+        val d = stats.days[day] ?: return 1L
+        val ok = if (day < today && d.frozen != null) d.frozen.validated else HomeLogic.dayValid(d, thresholdsMs)
+        return if (ok) 1L else 0L
+    }
+    override fun goal(day: Long) = 1L
+    override fun hours(day: Long): LongArray? = null
+    override fun met(value: Long, goal: Long) = value >= goal
+    override val sealsToday get() = true
+    override val rowSubtitles get() = false
+    override val listHeader get() = "Jours validés"
+
+    override fun parts(v: Long) = listOf(TextPart(if (v >= 1) "Validé" else "Pas validé", true))
+    override fun axisMax(dataMax: Long) = dataMax
+    override fun axisLabel(v: Long, axisMax: Long) = "$v"
+    override fun goalLabel(v: Long) = "$v"
+    override fun metLabel(days: Int) = ""
+    override val perDaySuffix = ""
+
+    override fun aggregate(vals: List<Long>) = vals.sum()
+    override fun aggParts(vals: List<Long>) = listOf(TextPart("${vals.sum()}", true), TextPart(" sur ${vals.size} j", false))
+    override fun metAgg(vals: List<Long>, goal: Long) = vals.isNotEmpty() && vals.all { it >= 1 }
+    override fun periodHeadline(vals: List<Long>) = listOf(TextPart("${vals.sum()}", true)) to " sur ${jours(vals.size)}"
+
+    /** Série en cours ce jour-là : jours validés consécutifs jusqu'à [day] inclus (0 si [day] n'est pas validé). */
+    fun streakAt(day: Long): Int {
+        val first = firstDay ?: return 0
+        var n = 0
+        var d = day
+        while (d >= first && value(d) >= 1) { n++; d-- }
+        return n
+    }
+
+    override fun dayHeadline(day: Long) = listOf(TextPart("${streakAt(day)}", true), TextPart(if (streakAt(day) > 1) " jours" else " jour", false)) to " de série"
+
+    override fun dayPhrase(value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String {
+        val rec = "Record : ${if (record > 1) "$record jours" else "$record jour"}."
+        return when {
+            !hasData -> "Pas de données pour ce jour."
+            isToday && value >= 1 -> "Tu es sous tes limites aujourd'hui : ta série continue. $rec"
+            isToday -> "Une limite est atteinte aujourd'hui : ta série est interrompue. $rec"
+            value >= 1 -> "Jour validé : tu es resté sous tes limites. $rec"
+            else -> "Jour non validé : une limite a été atteinte. $rec"
+        }
+    }
+
+    /**
+     * Conditions réellement utilisées par [HomeLogic.dayValid] : chaque appli surveillée sous sa limite (limite figée du jour clos, actuelle
+     * pour aujourd'hui) et aucun défi de blocage ni joker. L'écran total n'en fait pas partie (limite indicative, jamais bloquante).
+     * Appli : OK sous 80 % de la limite, WARN au-delà sans dépasser, FAIL à la limite (bloquée).
+     */
+    override fun conditions(day: Long): List<ConditionModel> {
+        val d = stats.days[day] ?: DayStats()
+        val limits = if (day < today && d.frozen != null) d.frozen.appLimits else thresholdsMs
+        val apps = limits.map { (pkg, limit) ->
+            val used = d.perApp[pkg] ?: 0L
+            val state = when {
+                limit > 0 && used >= limit -> ConditionState.FAIL
+                limit > 0 && used > limit * 8 / 10 -> ConditionState.WARN
+                else -> ConditionState.OK
+            }
+            ConditionModel(AppLabels.of(pkg), "${DurationText.plain(used)} sur ${DurationText.plain(limit)}", state, ProgressMetricKey.app(pkg))
+        }
+        val parts = buildList {
+            if (d.challenges > 0) add("${d.challenges} défi${if (d.challenges > 1) "s" else ""} de blocage")
+            if (d.emergencies > 0) add("${d.emergencies} joker${if (d.emergencies > 1) "s" else ""} utilisé${if (d.emergencies > 1) "s" else ""}")
+        }
+        val challenge = ConditionModel(
+            "Défis de blocage", if (parts.isEmpty()) "Aucun" else parts.joinToString(" · "),
+            if (parts.isEmpty()) ConditionState.OK else ConditionState.FAIL, ProgressMetricKey.PUSHUPS,
+        )
+        return apps + challenge
+    }
+
+    override fun periodPhrase(span: Span, metDays: Int, doneDays: Int, total: Long, perDay: Long, days: Int): String =
+        "Tu as validé ${jours(total.toInt())} sur $days. Série actuelle : ${if (current > 1) "$current jours" else "$current jour"}, record : ${if (record > 1) "$record jours" else "$record jour"}."
+}

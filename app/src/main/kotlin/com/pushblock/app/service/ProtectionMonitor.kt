@@ -10,6 +10,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -23,6 +25,23 @@ object ProtectionMonitor {
     private const val TAG = "PushBlockA11y"
     private const val ALERT_ID = 2
     private const val WORK_NAME = "protection_check"
+
+    /**
+     * Délai avant la vérification déclenchée par [action] : après une mise à jour de l'appli, le système débranche puis rebranche
+     * le service d'accessibilité (≈ 1 s) ; contrôler tout de suite donnerait une fausse alerte.
+     */
+    const val AFTER_UPDATE_DELAY_MS = 10_000L
+    fun checkDelayMs(action: String?): Long = if (action == Intent.ACTION_MY_PACKAGE_REPLACED) AFTER_UPDATE_DELAY_MS else 0L
+
+    /** Planifie une vérification unique dans [delayMs] (WorkManager : survit à la fin du récepteur de diffusion). */
+    fun scheduleCheck(context: Context, delayMs: Long) {
+        runCatching {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "protection_check_once", ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<ProtectionWorker>().setInitialDelay(delayMs, TimeUnit.MILLISECONDS).build(),
+            )
+        }.onFailure { Log.e(TAG, "WorkManager indisponible", it) }
+    }
 
     fun isAccessibilityEnabled(context: Context): Boolean {
         val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false

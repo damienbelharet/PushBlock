@@ -83,6 +83,7 @@ object UsageTracker {
     private var serviceConnected = false
     private var lastSaveMs = 0L
     private var screenTimeUnsaved = false
+    private var lastFrozenDay = Long.MIN_VALUE
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -117,9 +118,24 @@ object UsageTracker {
             loaded = true
             lastSaveMs = now
             publish()
+            freezePastDays()
         }
         // Parcours : total à vie initialisé avec les statistiques existantes, badges déjà mérités acquis en silence.
         JourneyRepository.ensureLoaded(ctx, StatsRepository.data.value, StatsRepository.todayEpoch(), journeyInputs())
+    }
+
+    /**
+     * Clôture les jours passés avec les limites en vigueur. Appelé AVANT le traitement d'un événement qui peut franchir minuit
+     * (les assouplissements en attente deviennent actifs à minuit : ils ne doivent pas rétro-agir sur la veille). Une fois par jour.
+     */
+    private fun freezePastDays() {
+        val today = StatsRepository.todayEpoch()
+        if (today == lastFrozenDay) return
+        lastFrozenDay = today
+        val active = SettingsRepository.state.value.active
+        StatsRepository.freezeBefore(
+            today, active.screenLimitMin * 60_000L, _state.value.usage.mapValues { it.value.thresholdMs }, active.dailyGoal,
+        )
     }
 
     /** Données des badges : série sous les limites et jours sans joker, d'après les statistiques et l'état courants. */
@@ -264,6 +280,7 @@ object UsageTracker {
             val now = System.currentTimeMillis()
             val wasCounting = _state.value.counting
             val wasTiming = screenTime.counting
+            if (loaded) freezePastDays()
             op(now)
             publish()
             val s = _state.value

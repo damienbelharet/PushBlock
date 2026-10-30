@@ -13,7 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,11 +35,15 @@ import com.pushblock.app.ui.screen.CelebrationHost
 import com.pushblock.app.ui.screen.ChallengeFlowScreen
 import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
+import com.pushblock.app.ui.screen.IconCheckScreen
 import com.pushblock.app.home.GoalKind
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.ui.screen.EditHomeScreen
 import com.pushblock.app.ui.screen.GoalDetailScreen
 import com.pushblock.app.ui.screen.MainShell
+import com.pushblock.app.progress.ProgressRoute
+import com.pushblock.app.progress.Span
+import com.pushblock.app.ui.screen.ProgressDetailScreen
 import com.pushblock.app.ui.screen.Tab
 import com.pushblock.app.ui.screen.OnboardingScreen
 import com.pushblock.app.ui.screen.SessionHistoryScreen
@@ -48,17 +55,19 @@ import kotlinx.coroutines.launch
 /** Écrans de l'appli ; [parent] = destination du bouton retour. */
 enum class Screen(val parent: Screen?) {
     /** Coque à 4 onglets (Accueil, Progrès, Parcours, Réglages). */
-    HOME(null), PERMISSIONS(HOME), DEV_TOOLS(HOME), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST),
+    HOME(null), PERMISSIONS(HOME), DEV_TOOLS(HOME), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST), ICON_CHECK(DEV_TOOLS),
     /** Défi lancé depuis l'Accueil (défi libre, ou « Défi » d'une appli bloquée) avec l'écran de défi existant. */
     CHALLENGE(HOME),
     /** Écran « Modifier l'accueil » (bouton crayon et « + » des emplacements vides). */
     EDIT_HOME(HOME),
     /** Détail d'un objectif de la semaine (tap sur sa carte de l'Accueil). */
     GOAL_DETAIL(HOME),
+    /** Écran détail d'une métrique de Progrès (clone d'Energy Burned). */
+    PROGRESS_DETAIL(HOME),
 }
 
 /** Écrans réservés à la version debug. */
-private val DEV_SCREENS = setOf(Screen.DEV_TOOLS, Screen.DETECTOR_TEST, Screen.HISTORY)
+private val DEV_SCREENS = setOf(Screen.DEV_TOOLS, Screen.DETECTOR_TEST, Screen.HISTORY, Screen.ICON_CHECK)
 
 class MainActivity : ComponentActivity() {
     private val settingsVm: SettingsViewModel by viewModels()
@@ -93,6 +102,8 @@ class MainActivity : ComponentActivity() {
                     var screen by rememberSaveable { mutableStateOf<Screen?>(null) }
                     var goalKind by rememberSaveable { mutableStateOf(GoalKind.FREE_CHALLENGES) }
                     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+                    // Pile des écrans détail de Progrès (métrique, étendue, décalage) : un détail peut en ouvrir un autre (cartes de la Série) ; retour = dépile.
+                    val progressStack = remember { mutableStateListOf<ProgressRoute>() }
                     // Démarrage : onboarding si jamais terminé OU si une permission vitale manque, sinon l'Accueil.
                     LaunchedEffect(onboardingDone) {
                         val done = onboardingDone
@@ -105,7 +116,7 @@ class MainActivity : ComponentActivity() {
                     val current = screen?.let { if (!BuildConfig.DEBUG && it in DEV_SCREENS) Screen.HOME else it }
                     if (current != null) {
                         val firstRun = current == Screen.PERMISSIONS && onboardingDone != true
-                        current.parent?.let { parent -> BackHandler(enabled = !firstRun) { screen = parent } }
+                        if (current != Screen.PROGRESS_DETAIL) current.parent?.let { parent -> BackHandler(enabled = !firstRun) { screen = parent } }
                         when (current) {
                             Screen.HOME -> {
                                 MainShell(
@@ -116,6 +127,7 @@ class MainActivity : ComponentActivity() {
                                     onDevTools = { screen = Screen.DEV_TOOLS },
                                     onEditHome = { screen = Screen.EDIT_HOME },
                                     onOpenGoal = { goalKind = it; screen = Screen.GOAL_DETAIL },
+                                    onOpenProgressDetail = { key, span -> progressStack.clear(); progressStack.add(ProgressRoute(key, span, 0)); screen = Screen.PROGRESS_DETAIL },
                                     onFreeChallenge = { option ->
                                         challengeVm.startFreeChallenge(BlockSettings.config.value, option.pushUps, option.minutes)
                                         screen = Screen.CHALLENGE
@@ -137,6 +149,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             Screen.EDIT_HOME -> EditHomeScreen(onBack = { screen = Screen.HOME })
+                            Screen.PROGRESS_DETAIL -> {
+                                val back = { if (progressStack.size > 1) progressStack.removeAt(progressStack.lastIndex) else { progressStack.clear(); screen = Screen.HOME } }
+                                BackHandler { back() }
+                                progressStack.lastOrNull()?.let { r ->
+                                    key(progressStack.size, r) {
+                                        ProgressDetailScreen(r.key, r.span, r.offset, onBack = { back() }, onOpenMetric = { target, current -> progressStack[progressStack.lastIndex] = current; progressStack.add(target) })
+                                    }
+                                } ?: LaunchedEffect(Unit) { screen = Screen.HOME }
+                            }
                             Screen.GOAL_DETAIL -> GoalDetailScreen(
                                 goalKind, onBack = { screen = Screen.HOME },
                                 onQuick = {
@@ -159,6 +180,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Screen.DEV_TOOLS -> DeveloperToolsScreen(
                                 onOpenDetectorTest = { screen = Screen.DETECTOR_TEST },
+                                onOpenIconCheck = { screen = Screen.ICON_CHECK },
                                 onBack = { screen = Screen.HOME },
                             )
                             Screen.DETECTOR_TEST -> DetectorTestScreen(
@@ -166,6 +188,7 @@ class MainActivity : ComponentActivity() {
                                 onHistory = { screen = Screen.HISTORY },
                             )
                             Screen.HISTORY -> SessionHistoryScreen(onBack = { screen = Screen.DETECTOR_TEST })
+                            Screen.ICON_CHECK -> IconCheckScreen(onBack = { screen = Screen.DEV_TOOLS })
                         }
                     }
                 }
