@@ -1,54 +1,72 @@
 package com.pushblock.app.ui.components
 
+import android.content.Context
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.paddingFrom
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.core.content.res.ResourcesCompat
+import com.pushblock.app.R
 import com.pushblock.app.home.RingUiState
+import com.pushblock.app.ui.theme.GoogleSansFlex
 import com.pushblock.app.ui.theme.PbColors
 import kotlin.math.PI
 import kotlin.math.min
 
+/** Couleurs de l'anneau : [progress] = arc, [bottomLabel] = « sur X » (teal clair en page 1, même bleu que l'arc en page 2). */
+enum class RingStyle(val progress: Color, val bottomLabel: Color) {
+    DAILY(PbColors.RingProgress, PbColors.RingLabelDaily),
+    WEEKLY(PbColors.RingProgressWeekly, PbColors.RingProgressWeekly),
+}
+
 /**
- * Anneau de pompes de [diameter] : trait épais (13 % du diamètre) à extrémité arrondie, qui part de 6 h dans le sens horaire
- * et reste plein au-delà de l'objectif. Le libellé du haut et « sur X » suivent la courbe, collés au bord intérieur.
+ * Anneau de pompes de [diameter] : piste et progression de même épaisseur (15,7 % du diamètre), progression à extrémité arrondie
+ * qui part de 6 h dans le sens horaire et reste pleine au-delà de l'objectif. Chiffre central regular, libellé du haut centré à
+ * 12 h et « sur X » centré à 6 h, tous deux courbés le long du bord intérieur. Proportions mesurées sur docs/ref (measure.py).
  * [disabled] : anneau gris désaturé (protection coupée). Un Canvas n'a pas de taille intrinsèque : le diamètre est imposé.
  */
 @Composable
 fun RingGauge(
-    ring: RingUiState, diameter: Dp, modifier: Modifier = Modifier, disabled: Boolean = false, onClick: (() -> Unit)? = null,
+    ring: RingUiState, diameter: Dp, modifier: Modifier = Modifier, disabled: Boolean = false,
+    style: RingStyle = RingStyle.DAILY, onClick: (() -> Unit)? = null,
 ) {
     val progress = animateFloatAsState(ring.fraction, label = "ring")
-    val accent = if (disabled) PbColors.Outline else PbColors.RingProgress
-    val topColor = PbColors.TextSecondary.toArgb()
-    val bottomColor = accent.toArgb()
+    val accent = if (disabled) PbColors.Outline else style.progress
+    val bottomColor = (if (disabled) PbColors.Outline else style.bottomLabel).toArgb()
+    val topColor = PbColors.RingLabelTop.toArgb()
     val track = PbColors.RingTrack
-    val fontScale = min(LocalDensity.current.fontScale, ModuleDims.MaxFontScale)
+    val context = LocalContext.current
+    val fontScale = minOf(LocalDensity.current.fontScale, MAX_FONT_SCALE)
     Box(
         modifier.size(diameter).clip(CircleShape)
             .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }
@@ -58,12 +76,7 @@ fun RingGauge(
                 val stroke = d * STROKE_RATIO
                 val arcTopLeft = Offset(stroke / 2, stroke / 2)
                 val arcSize = Size(d - stroke, d - stroke)
-                val inner = d / 2 - stroke
-                val margin = d * 0.04f
-                val text = CurvedLabels(
-                    d / 2, inner, margin, ring.topLabel, "sur ${ring.goal}", topColor, bottomColor,
-                    topPx = min(density * 12f * fontScale, d * 0.085f), bottomPx = min(density * 14f * fontScale, d * 0.1f),
-                )
+                val text = CurvedLabels(context, d, fontScale, ring.topLabel, "sur ${ring.goal}", topColor, bottomColor)
                 onDrawBehind {
                     drawArc(track, 0f, 360f, false, arcTopLeft, arcSize, style = Stroke(stroke))
                     val sweep = 360f * progress.value
@@ -73,48 +86,69 @@ fun RingGauge(
                     drawIntoCanvas { text.draw(it.nativeCanvas) }
                 }
             },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopCenter,
     ) {
+        // Taille fixée par le diamètre (px exacts, indépendants de l'échelle de police) : le nombre ne peut jamais déborder.
+        // La capitale du chiffre fait 12,7 % de D ; sa ligne de base est à 0,0635 D sous le centre (chiffre centré sur l'anneau).
+        val density = LocalDensity.current
         val digits = ring.value.toString().length
-        val ratio = when { digits <= 2 -> 0.30f; digits == 3 -> 0.24f; else -> 0.19f }
-        // Taille fixée par le diamètre (en dp, indépendante de l'échelle de police) : le nombre ne peut jamais déborder.
-        val size = with(LocalDensity.current) { (diameter * ratio).toSp() }
-        Text(
-            "${ring.value}", fontSize = size, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary,
-            maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
+        val shrink = if (digits <= 4) 1f else 4f / digits
+        val size = with(density) { (diameter * DIGIT_RATIO * shrink).toSp() * fontScale }
+        BasicText(
+            "${ring.value}",
+            Modifier.paddingFrom(FirstBaseline, before = diameter * (0.5f + DIGIT_CAP_RATIO / 2f * shrink)),
+            style = TextStyle(
+                fontFamily = GoogleSansFlex, fontWeight = FontWeight.Normal, fontSize = size, color = PbColors.RingDigit,
+            ),
+            maxLines = 1, softWrap = false,
         )
     }
 }
 
-private const val STROKE_RATIO = 0.13f
+/** L'échelle de police système s'applique, plafonnée : au-delà les textes ne tiennent plus dans les formes. */
+const val MAX_FONT_SCALE = 1.3f
+private const val STROKE_RATIO = 0.157f
+/** Capitale = 0,127 D (mesuré 0,125 à 0,129) ; la police a une capitale de 0,716 em. */
+private const val DIGIT_CAP_RATIO = 0.127f
+private const val DIGIT_RATIO = DIGIT_CAP_RATIO / 0.716f
+/** Corps des libellés courbes (mesuré sur la largeur d'arc des textes de la référence). */
+private const val TOP_LABEL_RATIO = 0.092f
+private const val BOTTOM_LABEL_RATIO = 0.096f
+/** Écart entre le bord intérieur de l'anneau et la capitale du haut / la ligne de base du bas. */
+private const val TOP_GAP_RATIO = 0.015f
+private const val BOTTOM_GAP_RATIO = 0.025f
+private const val CAP_EM = 0.716f
 
 /**
- * Les deux libellés courbes : Paint et Path créés une seule fois (dans drawWithCache). Haut : arc horaire, lettres vers
- * l'extérieur ; bas : arc anti-horaire (sinon le texte serait à l'envers), lettres vers le centre.
+ * Les deux libellés courbes : Paint et Path créés une seule fois (dans drawWithCache). Haut : arc horaire de 9 h à 3 h, lettres
+ * vers l'extérieur ; bas : arc anti-horaire de 9 h à 3 h par 6 h (sens de lecture gauche → droite), lettres vers le centre.
+ * Le centrage est calculé à la main (offset = (longueur de l'arc − largeur du texte) / 2) car drawTextOnPath ignore
+ * Paint.Align.CENTER, ce qui posait les libellés à 3 h.
  */
 private class CurvedLabels(
-    outerR: Float, innerR: Float, margin: Float, private val top: String, private val bottom: String,
-    topColor: Int, bottomColor: Int, topPx: Float, bottomPx: Float,
+    context: Context, d: Float, fontScale: Float, private val top: String, private val bottom: String, topColor: Int, bottomColor: Int,
 ) {
-    private val center = outerR
-    private val topPaint = paint(topColor, topPx)
-    private val bottomPaint = paint(bottomColor, bottomPx)
+    private val typeface: Typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex) ?: Typeface.DEFAULT_BOLD
+    private val topPaint = paint(topColor, d * TOP_LABEL_RATIO * fontScale)
+    private val bottomPaint = paint(bottomColor, d * BOTTOM_LABEL_RATIO * fontScale)
     private val topPath = Path()
     private val bottomPath = Path()
     private val topOffset: Float
     private val bottomOffset: Float
 
     init {
-        fit(topPaint, top, innerR - margin)
-        fit(bottomPaint, bottom, innerR - margin)
-        // Ligne de base du haut : rayon intérieur − marge − |ascent| ; du bas : rayon intérieur − marge − descent.
-        val rTop = innerR - margin + topPaint.fontMetrics.ascent
-        val rBottom = innerR - margin - bottomPaint.fontMetrics.descent
-        topPath.addArc(RectF(center - rTop, center - rTop, center + rTop, center + rTop), 180f, 180f)
-        bottomPath.addArc(RectF(center - rBottom, center - rBottom, center + rBottom, center + rBottom), 180f, -180f)
-        // Paint.Align.CENTER + moitié de la longueur de l'arc = texte centré au sommet / au creux.
-        topOffset = (PI * rTop / 2).toFloat()
-        bottomOffset = (PI * rBottom / 2).toFloat()
+        val inner = d / 2 - d * STROKE_RATIO
+        // Haut : la capitale touche presque le bord intérieur ; bas : la ligne de base en est proche, les lettres montent vers le centre.
+        val rTop0 = inner - d * TOP_GAP_RATIO
+        val rBottom = inner - d * BOTTOM_GAP_RATIO
+        fit(topPaint, top, rTop0)
+        fit(bottomPaint, bottom, rBottom)
+        val rTop = rTop0 - CAP_EM * topPaint.textSize
+        val c = d / 2
+        topPath.addArc(RectF(c - rTop, c - rTop, c + rTop, c + rTop), 180f, 180f)
+        bottomPath.addArc(RectF(c - rBottom, c - rBottom, c + rBottom, c + rBottom), 180f, -180f)
+        topOffset = (PI * rTop - topPaint.measureText(top)).toFloat() / 2f
+        bottomOffset = (PI * rBottom - bottomPaint.measureText(bottom)).toFloat() / 2f
     }
 
     fun draw(canvas: android.graphics.Canvas) {
@@ -125,14 +159,14 @@ private class CurvedLabels(
     private fun paint(color: Int, px: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         textSize = px
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
-        letterSpacing = 0.08f
+        textAlign = Paint.Align.LEFT
+        typeface = this@CurvedLabels.typeface
+        fontVariationSettings = "'wght' 700, 'ROND' 100"
     }
 
-    /** Réduit la taille tant que le texte est plus long que 90 % de l'arc de rayon [r] (ex. « sur 1500 » dans un petit anneau). */
+    /** Réduit la taille tant que le texte dépasse 80 % du demi-cercle de rayon [r] (ex. « sur 1500 » dans un petit anneau). */
     private fun fit(p: Paint, text: String, r: Float) {
-        val max = (PI * r * 0.9).toFloat()
-        while (p.measureText(text) > max && p.textSize > 6f) p.textSize -= 1f
+        val max = (PI * r * 0.8).toFloat()
+        while (p.measureText(text) > max && p.textSize > 6f) p.textSize -= 0.5f
     }
 }

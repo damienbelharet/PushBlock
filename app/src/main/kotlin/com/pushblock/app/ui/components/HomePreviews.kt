@@ -22,14 +22,21 @@ private fun Surface(content: @Composable () -> Unit) {
     Column(Modifier.background(PbColors.Background).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
-@Preview(widthDp = 360, heightDp = 200)
+/** Progressions 0, 7, 61 et 100 % ; « sur 50 » / « Pompes » (jour) et « sur 150 » / « Semaine » (semaine). */
+@Preview(widthDp = 360, heightDp = 420)
 @Composable
 private fun RingStatesPreview() = Surface {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         RingGauge(RingUiState(0, 50, "Pompes"), 80.dp)
-        RingGauge(RingUiState(20, 50, "Pompes"), 80.dp)
+        RingGauge(RingUiState(4, 50, "Pompes"), 80.dp)
+        RingGauge(RingUiState(30, 50, "Pompes"), 80.dp)
         RingGauge(RingUiState(50, 50, "Pompes"), 80.dp)
-        RingGauge(RingUiState(135, 150, "Semaine"), 80.dp)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        RingGauge(RingUiState(0, 150, "Semaine"), 80.dp, style = RingStyle.WEEKLY)
+        RingGauge(RingUiState(10, 150, "Semaine"), 80.dp, style = RingStyle.WEEKLY)
+        RingGauge(RingUiState(92, 150, "Semaine"), 80.dp, style = RingStyle.WEEKLY)
+        RingGauge(RingUiState(150, 150, "Semaine"), 80.dp, style = RingStyle.WEEKLY)
     }
 }
 
@@ -37,9 +44,15 @@ private fun RingStatesPreview() = Surface {
 @Composable
 private fun RingBigPreview() = Surface {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        RingGauge(RingUiState(20, 50, "Pompes"), 166.dp)
-        RingGauge(RingUiState(20, 50, "Pompes"), 166.dp, disabled = true)
+        RingGauge(RingUiState(4, 50, "Pompes"), 160.dp)
+        RingGauge(RingUiState(92, 150, "Semaine"), 160.dp, style = RingStyle.WEEKLY)
     }
+}
+
+@Preview(widthDp = 360, heightDp = 190)
+@Composable
+private fun RingDisabledPreview() = Surface {
+    RingGauge(RingUiState(20, 50, "Pompes"), 160.dp, disabled = true)
 }
 
 private fun tile(tone: TileTone, icon: TileIcon, value: String, label: String, fill: Float, rewarded: Boolean = false, noData: Boolean = false) =
@@ -48,7 +61,7 @@ private fun tile(tone: TileTone, icon: TileIcon, value: String, label: String, f
 @Composable
 private fun TileRow(vararg tiles: TileUiState, disabled: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.forEach { HomeTile(it, Modifier.fillMaxWidth().height(46.dp), disabled) }
+        tiles.forEach { HomeTile(it, Modifier.fillMaxWidth().height(64.dp), disabled) }
     }
 }
 

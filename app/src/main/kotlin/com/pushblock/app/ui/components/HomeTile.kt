@@ -8,10 +8,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.paddingFrom
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,13 +27,13 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,11 +42,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
@@ -58,9 +58,9 @@ import androidx.graphics.shapes.toPath
 import com.pushblock.app.home.TileIcon
 import com.pushblock.app.home.TileTone
 import com.pushblock.app.home.TileUiState
+import com.pushblock.app.ui.theme.GoogleSansFlex
 import com.pushblock.app.ui.theme.PbTiles
 import com.pushblock.app.ui.theme.TilePalette
-import kotlin.math.min
 
 fun TileTone.palette(): TilePalette = when (this) {
     TileTone.PURPLE -> PbTiles.Purple
@@ -81,8 +81,26 @@ private fun TileIcon.vector(): ImageVector = when (this) {
     TileIcon.CHALLENGES -> Icons.Filled.Bolt
 }
 
-/** Largeur de la pilule par rapport au carré qui contient le sceau (même repère unitaire pour les deux formes). */
-private const val PILL_RATIO = 0.62f
+/**
+ * Proportions d'une tuile, toutes relatives à sa hauteur h (mesurées sur docs/ref/health_today.png) : coins 0,263 h, pilule
+ * 0,385 h × 0,832 h (retrait 0,075 h à gauche, 0,084 h en haut), texte à 0,566 h, valeur sur la ligne de base 0,474 h
+ * (corps 0,293 h), libellé sur 0,751 h (corps 0,187 h).
+ */
+private const val CORNER = 0.263f
+private const val PILL_W = 0.385f
+private const val PILL_H = 0.832f
+private const val PILL_X = 0.075f
+private const val PILL_Y = 0.084f
+private const val TEXT_X = 0.566f
+private const val VALUE_BASE = 0.474f
+private const val LABEL_BASE = 0.751f
+private const val VALUE_SIZE = 0.293f
+private const val LABEL_SIZE = 0.187f
+private const val ICON = 0.19f
+/** Largeur de la pilule dans le repère unitaire (hauteur = 2) ; le sceau est ramené à ce diamètre moins un peu de marge. */
+private const val PILL_RATIO = PILL_W / PILL_H
+/** Diamètre du sceau (pointe à pointe) = 0,48 h, plus grand que la pilule (0,385 h) : mesure Health. */
+private const val SEAL_DIAMETER = 0.48f
 
 /** Pilule -> sceau dentelé (10 lobes) : les deux formes sont dans le repère [-1, 1], donc la mise à l'échelle est uniforme. */
 private val PillToSeal: Morph by lazy {
@@ -96,9 +114,16 @@ private val PillToSeal: Morph by lazy {
     Morph(pill, seal)
 }
 
+/** Demi-étendue réelle du sceau dans le repère unitaire (les arrondis rognent les pointes) : sert à viser exactement SEAL_DIAMETER. */
+private val SealExtent: Float by lazy {
+    val b = android.graphics.RectF()
+    android.graphics.Path().also { PillToSeal.toPath(1f, it) }.computeBounds(b, true)
+    maxOf(b.width(), b.height()) / 2f
+}
+
 /**
  * Tuile de l'Accueil : le fond est une barre de progression horizontale (clair = progression, foncé = reste), animée ;
- * à gauche une pilule verticale sombre avec l'icône, qui devient un sceau clair dentelé quand [TileUiState.rewarded].
+ * à gauche une pilule verticale sombre (retrait et proportions de Health) avec l'icône, qui devient un sceau clair dentelé quand [TileUiState.rewarded].
  * [disabled] : tout en gris (protection coupée). Toute la logique d'état vient du ViewModel.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -117,11 +142,13 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
     // Android Path réutilisé à chaque image ; sa version Compose partage le même objet.
     val androidPath = remember { android.graphics.Path() }
     val composePath = remember { androidPath.asComposePath() }
-    // L'échelle de police est plafonnée dans les tuiles : la hauteur d'une tuile est fixée par l'anneau.
-    val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, min(density.fontScale, ModuleDims.MaxFontScale))) {
-        Row(
-            modifier.clip(RoundedCornerShape(ModuleDims.TileRadius))
+    // Taille de base proportionnelle à la hauteur (Dp -> sp sans échelle), puis × min(échelle de police, 1,3) ; l'auto-size évite tout débordement.
+    BoxWithConstraints(modifier) {
+        val h = maxHeight
+        val density = LocalDensity.current
+        val fontScale = minOf(density.fontScale, MAX_FONT_SCALE)
+        Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(h * CORNER))
                 .drawBehind {
                     drawRect(background.value)
                     drawRect(light.value, size = size.copy(width = size.width * fill.value))
@@ -130,39 +157,42 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
                     contentDescription = "${tile.label} : ${tile.value}"
                     if (rewarded) stateDescription = "Objectif atteint"
                 }
-                .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }
-                .padding(horizontal = 5.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it },
         ) {
             Box(
-                Modifier.fillMaxHeight().aspectRatio(1f).drawBehind {
+                Modifier.offset(h * PILL_X, h * PILL_Y).size(h * PILL_W, h * PILL_H).drawBehind {
                     PillToSeal.toPath(seal.value, androidPath)
-                    val half = size.minDimension / 2f
+                    val half = size.height / 2f
+                    val sealK = size.height / PILL_H * SEAL_DIAMETER / 2f / SealExtent
                     withTransform({
                         translate(size.width / 2f, size.height / 2f)
                         rotate(spin.value, Offset.Zero)
-                        scale(half, half, Offset.Zero)
+                        val k = half + (sealK - half) * seal.value
+                        scale(k, k, Offset.Zero)
                     }) { drawPath(composePath, shapeColor.value) }
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(tile.icon.vector(), null, Modifier.fillMaxSize(0.5f), tint = iconColor.value)
+                Icon(tile.icon.vector(), null, Modifier.size(h * ICON), tint = iconColor.value)
             }
-            Column(Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 6.dp)) {
-                TileText(tile.value, palette.value, 20.sp, 9.sp, FontWeight.SemiBold, Modifier.weight(0.58f))
-                TileText(tile.label, palette.label, 12.sp, 8.sp, FontWeight.Medium, Modifier.weight(0.42f))
+            Box(Modifier.fillMaxSize().padding(start = h * TEXT_X, end = h * 0.1f)) {
+                with(density) {
+                    TileText(tile.value, palette.value, (h * VALUE_SIZE).toSp() * fontScale, FontWeight.Normal, h * VALUE_BASE)
+                    TileText(tile.label, palette.label, (h * LABEL_SIZE).toSp() * fontScale, FontWeight.SemiBold, h * LABEL_BASE)
+                }
             }
         }
     }
 }
 
-/** Une ligne qui rétrécit (auto-size) plutôt que de déborder. */
+/** Une ligne dont la ligne de base est à [baseline] du haut ; elle rétrécit (auto-size) plutôt que de déborder. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TileText(text: String, color: androidx.compose.ui.graphics.Color, max: androidx.compose.ui.unit.TextUnit, min: androidx.compose.ui.unit.TextUnit, weight: FontWeight, modifier: Modifier) {
+private fun TileText(text: String, color: Color, size: TextUnit, weight: FontWeight, baseline: Dp) {
     BasicText(
-        text, modifier.fillMaxWidth(), style = TextStyle(color = color, fontWeight = weight),
+        text, Modifier.fillMaxWidth().paddingFrom(FirstBaseline, before = baseline),
+        style = TextStyle(fontFamily = GoogleSansFlex, color = color, fontWeight = weight),
         overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = min, maxFontSize = max, stepSize = 0.5.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = size * 0.4f, maxFontSize = size, stepSize = 0.25.sp),
     )
 }

@@ -40,12 +40,13 @@ import com.pushblock.app.ui.components.ModuleDims
 import com.pushblock.app.ui.components.PageIndicator
 import com.pushblock.app.ui.components.PbSheet
 import com.pushblock.app.ui.components.RingGauge
+import com.pushblock.app.ui.components.RingStyle
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 
 /**
- * Module principal : carrousel de 2 pages de même gabarit (anneau carré à gauche, 3 tuiles empilées à droite, de la hauteur
- * de l'anneau) et indicateur de pages. [disabled] : tout en gris (protection coupée).
+ * Module principal : carrousel de 2 pages de même gabarit (anneau à gauche, 3 tuiles empilées à droite ; colonnes de même largeur,
+ * colonne de tuiles plus haute que l'anneau, qui est centré dessus) et indicateur de pages. [disabled] : tout en gris (protection coupée).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -54,12 +55,14 @@ fun HomeModules(state: HomeUiState, disabled: Boolean = false, onOpenProgress: (
     sheet?.let { ModuleDetailSheet(it, onDismiss = { sheet = null }) }
     val pager = rememberPagerState { 2 }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Un Canvas n'a pas de taille intrinsèque : le diamètre de l'anneau est calculé ici (46 % de la largeur).
-        val ring = maxWidth * ModuleDims.RingShare
+        // Un Canvas n'a pas de taille intrinsèque : le diamètre de l'anneau est calculé ici (= largeur d'une des deux colonnes).
+        val ring = (maxWidth - ModuleDims.Gap) / 2
+        val tileH = ring * ModuleDims.TileHeightRatio
+        val column = tileH * 3 + ModuleDims.TileGap * 2
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            HorizontalPager(pager, Modifier.fillMaxWidth().height(ring)) { page ->
+            HorizontalPager(pager, Modifier.fillMaxWidth().height(column)) { page ->
                 if (page == 0) {
-                    RingPage(state.dailyRing, state.page1, ring, disabled, onOpenProgress) { i ->
+                    RingPage(state.dailyRing, state.page1, ring, column, RingStyle.DAILY, disabled, onOpenProgress) { i ->
                         when (i) {
                             0 -> onOpenProgress
                             1 -> ({ sheet = ModuleSheet.App(state.page1[1].label) })
@@ -67,7 +70,7 @@ fun HomeModules(state: HomeUiState, disabled: Boolean = false, onOpenProgress: (
                         }
                     }
                 } else {
-                    RingPage(state.weeklyRing, state.page2, ring, disabled, onOpenProgress) { null }
+                    RingPage(state.weeklyRing, state.page2, ring, column, RingStyle.WEEKLY, disabled, onOpenProgress) { null }
                 }
             }
             PageIndicator(2, pager.currentPage)
@@ -75,16 +78,21 @@ fun HomeModules(state: HomeUiState, disabled: Boolean = false, onOpenProgress: (
     }
 }
 
-/** Une page du carrousel : l'anneau et ses trois tuiles ([tileClick] donne le tap de la tuile n, null = aucun). */
+/**
+ * Une page du carrousel : deux colonnes de largeur [diameter]. L'anneau est centré verticalement sur la colonne de tuiles, plus
+ * haute que lui ([tileClick] donne le tap de la tuile n, null = aucun).
+ */
 @Composable
 private fun RingPage(
-    ring: RingUiState, tiles: List<TileUiState>, diameter: androidx.compose.ui.unit.Dp, disabled: Boolean,
-    onRing: () -> Unit, tileClick: (Int) -> (() -> Unit)?,
+    ring: RingUiState, tiles: List<TileUiState>, diameter: androidx.compose.ui.unit.Dp, columnHeight: androidx.compose.ui.unit.Dp,
+    style: RingStyle, disabled: Boolean, onRing: () -> Unit, tileClick: (Int) -> (() -> Unit)?,
 ) {
-    Row(Modifier.fillMaxWidth().height(diameter), horizontalArrangement = Arrangement.spacedBy(ModuleDims.Gap)) {
-        RingGauge(ring, diameter, disabled = disabled, onClick = onRing)
-        Column(Modifier.weight(1f).height(diameter), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-            tiles.forEachIndexed { i, t -> HomeTile(t, Modifier.weight(1f).fillMaxWidth(), disabled, tileClick(i)) }
+    Row(Modifier.fillMaxWidth().height(columnHeight), horizontalArrangement = Arrangement.spacedBy(ModuleDims.Gap)) {
+        Box(Modifier.weight(1f).height(columnHeight), contentAlignment = Alignment.Center) {
+            RingGauge(ring, diameter, disabled = disabled, style = style, onClick = onRing)
+        }
+        Column(Modifier.weight(1f).height(columnHeight), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
+            tiles.forEachIndexed { i, t -> HomeTile(t, Modifier.fillMaxWidth().height(diameter * ModuleDims.TileHeightRatio), disabled, tileClick(i)) }
         }
     }
 }

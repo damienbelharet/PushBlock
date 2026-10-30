@@ -67,8 +67,13 @@ object PbColors {
     val OnJourneyCurrent = Color(0xFF00201F)
 
     // Accueil : anneau des pompes, indicateur de pages, objectifs.
-    val RingTrack = Color(0xFF2C2D2F)
-    val RingProgress = Color(0xFF4FD6C9)
+    // Couleurs échantillonnées sur docs/ref/health_today*.png|jpeg (script docs/ref/tools/measure.py).
+    val RingTrack = Color(0xFF343537)
+    val RingProgress = Color(0xFF42DCD0)
+    val RingLabelDaily = Color(0xFF8DF1E7)
+    val RingProgressWeekly = Color(0xFF8FBAFF)
+    val RingLabelTop = Color(0xFFC7C8CA)
+    val RingDigit = Color(0xFFE3E4E6)
     val PagerDotInactive = Color(0xFF5B5E61)
     val GoalSeal = Color(0xFF34A853)
     val OnGoalSeal = Color(0xFF0D1F12)
@@ -82,11 +87,11 @@ data class TilePalette(
 
 /** Palettes des tuiles : [TilePalette.background] = reste (foncé), [TilePalette.gaugeLight] = progression (claire). */
 object PbTiles {
-    val Purple = TilePalette(Color(0xFF3B2763), Color(0xFF7B4FC0), Color(0xFF22103F), Color(0xFFE5CCFF), Color(0xFFE3D0FF), Color(0xFFF6ECFF))
+    val Purple = TilePalette(Color(0xFF5A3191), Color(0xFF845ABC), Color(0xFF421379), Color(0xFFF0DAFF), Color(0xFFF0DAFF), Color(0xFFF0DAFF))
     val Green = TilePalette(Color(0xFF173F29), Color(0xFF2E7D4F), Color(0xFF0B2416), Color(0xFF9BE5B3), Color(0xFFB5F0C8), Color(0xFFE6FFEE))
     val Amber = TilePalette(Color(0xFF4A3700), Color(0xFF8A6700), Color(0xFF2D2100), Color(0xFFFFD966), Color(0xFFFFE9A8), Color(0xFFFFF3CF))
     val Red = TilePalette(Color(0xFF5A1A15), Color(0xFFB3392F), Color(0xFF330D0A), Color(0xFFFFB4AB), Color(0xFFFFC9C2), Color(0xFFFFEDEA))
     val Blue = TilePalette(Color(0xFF1A2F66), Color(0xFF3367D6), Color(0xFF0E1B40), Color(0xFFAEC6FF), Color(0xFFDCE6FF), Color(0xFFEFF3FF))
     val Teal = TilePalette(Color(0xFF0F4A45), Color(0xFF1F8F86), Color(0xFF07302C), Color(0xFF4FD6C9), Color(0xFF9FEAE3), Color(0xFFE0FBF8))
-    val Gray = TilePalette(Color(0xFF2A2B2D), Color(0xFF45464A), Color(0xFF1B1C1D), Color(0xFFC4C7C5), Color(0xFFC4C7C5), Color(0xFFE3E3E3))
+    val Gray = TilePalette(Color(0xFF343537), Color(0xFF45464A), Color(0xFF1B1B1B), Color(0xFFC5C6C8), Color(0xFFC5C6C8), Color(0xFFC5C6C8))
 }

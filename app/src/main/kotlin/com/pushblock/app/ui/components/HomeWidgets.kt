@@ -17,13 +17,12 @@ import com.pushblock.app.ui.theme.PbColors
 
 /** Dimensions du module de l'Accueil (anneau + 3 tuiles). */
 object ModuleDims {
-    /** Part de la largeur du module prise par l'anneau. */
-    const val RingShare = 0.46f
-    val Gap = 12.dp
+    /** Deux colonnes de même largeur, séparées par [Gap] ; le diamètre de l'anneau = la largeur d'une colonne. */
+    val Gap = 8.dp
     val TileGap = 8.dp
     val TileRadius = 26.dp
-    /** Plafond de l'échelle de police dans l'anneau et les tuiles (au-delà, la mise en page déborderait). */
-    const val MaxFontScale = 1.3f
+    /** Hauteur d'une tuile = 0,40 × le diamètre de l'anneau ; la colonne de tuiles (3 tuiles + 2 [TileGap]) dépasse donc l'anneau. */
+    const val TileHeightRatio = 0.40f
 }
 
 /** Indicateur de pages façon Google : points ronds, le point actif est allongé. */
