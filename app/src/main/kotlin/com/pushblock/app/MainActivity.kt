@@ -21,6 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.ChallengeViewModel
+import com.pushblock.app.permissions.OnboardingLogic
+import com.pushblock.app.permissions.PermissionChecker
 import com.pushblock.app.service.MonitorForegroundService
 import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.settings.SettingsRepository
@@ -30,7 +32,7 @@ import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
 import com.pushblock.app.ui.screen.MainShell
 import com.pushblock.app.ui.screen.Tab
-import com.pushblock.app.ui.screen.PermissionsScreen
+import com.pushblock.app.ui.screen.OnboardingScreen
 import com.pushblock.app.ui.screen.SessionHistoryScreen
 import com.pushblock.app.ui.screen.SettingsViewModel
 import com.pushblock.app.ui.theme.PushBlockTheme
@@ -78,9 +80,13 @@ class MainActivity : ComponentActivity() {
                     val onboardingDone by SettingsRepository.onboardingDone.collectAsStateWithLifecycle()
                     var screen by rememberSaveable { mutableStateOf<Screen?>(null) }
                     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-                    // Premier lancement : parcours des permissions avant l'accueil.
+                    // Démarrage : onboarding si jamais terminé OU si une permission vitale manque, sinon l'Accueil.
                     LaunchedEffect(onboardingDone) {
-                        if (screen == null && onboardingDone != null) screen = if (onboardingDone == true) Screen.HOME else Screen.PERMISSIONS
+                        val done = onboardingDone
+                        if (screen == null && done != null) {
+                            val status = PermissionChecker.read(applicationContext)
+                            screen = if (OnboardingLogic.needsOnboarding(done, status)) Screen.PERMISSIONS else Screen.HOME
+                        }
                     }
                     // Release : les écrans développeur sont inaccessibles (même si un état sauvegardé les mentionnait).
                     val current = screen?.let { if (!BuildConfig.DEBUG && it in DEV_SCREENS) Screen.HOME else it }
@@ -115,12 +121,13 @@ class MainActivity : ComponentActivity() {
                                     LaunchedEffect(Unit) { screen = Screen.HOME }
                                 }
                             }
-                            Screen.PERMISSIONS -> PermissionsScreen(
+                            Screen.PERMISSIONS -> OnboardingScreen(
+                                done = onboardingDone == true,
                                 onDone = {
                                     SettingsRepository.markOnboardingDone(applicationContext)
                                     screen = Screen.HOME
                                 },
-                                onBack = if (onboardingDone == true) ({ screen = Screen.HOME }) else null,
+                                onClose = if (onboardingDone == true) ({ screen = Screen.HOME }) else null,
                             )
                             Screen.DEV_TOOLS -> DeveloperToolsScreen(
                                 onOpenDetectorTest = { screen = Screen.DETECTOR_TEST },

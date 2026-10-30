@@ -44,6 +44,7 @@ class BlockActivity : ComponentActivity() {
                             val target = usage.blockTarget(System.currentTimeMillis())
                             BlockScreen(
                                 target?.let { AppLabels.of(it) },
+                                target,
                                 config.requiredFor(usage.challengesToday),
                                 ChallengeProgression.label(usage.challengesToday, config.progressive),
                                 usage.emergencyLeft,

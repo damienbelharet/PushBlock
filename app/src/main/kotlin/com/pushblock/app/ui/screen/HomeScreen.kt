@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -214,14 +215,16 @@ private fun TopRow(streak: Int, protectedOk: Boolean, onPermissions: () -> Unit,
     val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
-    Box(Modifier.fillMaxWidth().height(40.dp)) {
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PbBadge(
-            "Série $streak j", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL, Modifier.align(Alignment.CenterStart),
+            "Série $streak j", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL, Modifier,
             Icons.Filled.LocalFireDepartment, if (streak > 0) PbColors.Flame else PbColors.TextSecondary,
         )
+        // Le titre prend la place restante entre les deux pastilles : rien ne déborde ni ne le recouvre.
         Text(
             "PushBlock", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 if (!BuildConfig.DEBUG) return@clickable // release : pas d'outils développeur
                 val now = System.currentTimeMillis()
                 taps = if (now - lastTapMs > 2_000L) 1 else taps + 1
@@ -234,11 +237,11 @@ private fun TopRow(streak: Int, protectedOk: Boolean, onPermissions: () -> Unit,
             },
         )
         if (protectedOk) {
-            PbBadge("Actif", BadgeKind.SUCCESS, Modifier.align(Alignment.CenterEnd), Icons.Filled.Security)
+            PbBadge("Actif", BadgeKind.SUCCESS, Modifier, Icons.Filled.Security)
         } else {
             PbBadge(
                 "Protection coupée", BadgeKind.ERROR,
-                Modifier.align(Alignment.CenterEnd).clip(RoundedCornerShape(PbDims.BadgeRadius)).clickable(onClick = onPermissions),
+                Modifier.clip(RoundedCornerShape(PbDims.BadgeRadius)).clickable(onClick = onPermissions),
                 Icons.Filled.Warning,
             )
         }

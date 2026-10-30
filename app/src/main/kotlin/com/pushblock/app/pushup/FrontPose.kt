@@ -182,7 +182,10 @@ data class FrontState(
     val topValue: Double? = null,
     val bottomValue: Double? = null,
     val message: String? = FrontCounter.MSG_FACE_CAMERA,
-)
+) {
+    /** Total affiché : pendant la calibration, les pompes déjà faites comptent (elles sont ajoutées au total à la fin). */
+    val displayCount: Int get() = if (stage == FrontStage.CALIBRATING) count + calibrationRepsDone else count
+}
 
 /**
  * Compteur du mode FACE. Calibration : démarre sur une position stable BRAS TENDUS (coude 2D filtré >=
@@ -510,13 +513,13 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
         const val MIN_ADAPT_RATIO = 0.6
         const val MSG_FACE_CAMERA = "Mets-toi face à la caméra, bras tendus"
         const val MSG_HOLD_TOP = "Bras tendus, reste immobile…"
-        const val MSG_EXTEND_TO_START = "Tends les bras pour démarrer la calibration"
+        const val MSG_EXTEND_TO_START = "Tends les bras pour démarrer"
         const val MSG_SHOULDERS = "Épaules non visibles : recule un peu"
         const val MSG_SHOULDERS_LEVEL = "Garde les épaules à l'horizontale"
         const val MSG_WRISTS = "Poignets non visibles sous les épaules"
         const val MSG_SIGNAL = "Signal indisponible (coudes/nez non visibles)"
         const val MSG_LATERAL = "Reste face à la caméra, ne te décale pas"
-        const val MSG_AMPLITUDE = "Amplitude insuffisante : la calibration recommence"
+        const val MSG_AMPLITUDE = "Amplitude insuffisante : recommence"
         const val MSG_EXTEND = "Tends les bras pour reprendre"
         const val MSG_MULTI_PERSON = "Une seule personne dans le champ"
     }

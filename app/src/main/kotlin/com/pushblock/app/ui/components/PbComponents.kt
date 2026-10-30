@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 import com.pushblock.app.ui.theme.PbText
@@ -120,6 +121,44 @@ fun PbPillButton(
                 Spacer(Modifier.width(8.dp))
             }
             Text(text, style = PbText.Label, color = color, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/**
+ * Bouton large des écrans d'action (onboarding, blocage) : 56 dp, pilule. [filled] = Filled (action principale, couleurs
+ * [container] / [content], bleu clair du FAB par défaut), sinon contour 1 dp.
+ */
+@Composable
+fun PbWideButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = true,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    container: Color = PbColors.FabFill,
+    content: Color = PbColors.OnFab,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    val fg = if (filled) content else PbColors.TextPrimary
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(shape)
+            .then(if (filled) Modifier.background(container) else Modifier.border(BorderStroke(1.dp, PbColors.Outline), shape))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (icon != null) {
+                Icon(icon, null, Modifier.size(22.dp), tint = fg)
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(text, style = PbText.Label.copy(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = fg, maxLines = 1, softWrap = false)
         }
     }
 }

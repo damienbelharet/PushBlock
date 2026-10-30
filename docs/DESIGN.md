@@ -122,3 +122,10 @@ Même langage, **sans curseur** : sections en cartes groupées (rayon 28 dp, fon
 - Niveaux selon le **total de pompes à vie** (défis + défis libres), compteur persistant (`journey/JourneyRepository.kt`, DataStore « journey ») initialisé avec la somme des stats existantes : 1 = 50, 2 = 100, 3 = 250, 4 = 500, 5 = 1 000, puis +750 par niveau.
 - Badges (peu, pas de gadget) : Série de 3 / 7 / 30 jours sous les limites (série de l'Accueil) ; 100 / 500 / 1 000 pompes ; Premier défi libre ; Semaine sans joker (7 jours d'affilée sans joker). Date de déblocage persistée, déblocage unique (la date ne change jamais). Le premier calcul sur un historique existant est silencieux (date inconnue, aucune célébration).
 - Célébration : petite feuille du bas sobre (forme en grand, nom, une ligne, bouton « Continuer ») + retour haptique, affichée sur l'Accueil ; plusieurs déblocages = l'un après l'autre.
+
+## Onboarding, blocage et défi — UI-4
+
+- **Onboarding** : pages plein écran, icône dans un rond `#004A77` (devient vert `#0F5223` + coche une fois la permission accordée), titre 28 sp, texte secondaire, badge « Accordé » / « Pas encore autorisé », bouton large Filled 56 dp (`#C2E7FF` / `#001D35`) ; ordre : concept, accessibilité (avec aide « paramètres restreints »), caméra, notifications, récapitulatif (batterie facultative). Pas de permission « superposition ».
+- **Blocage** : dégradé `#3B1714` → fond, badge rouge « Temps écoulé », cookie 120 dp `#5C1A16`, carte « N pompes pour continuer », « Faire le défi » plein, « Utiliser un joker (N) » contour.
+- **Défi** : anneau 240–280 dp (trait 20 dp, `#4FD6C9`, vert à la fin) sur disque translucide, compteur 128 sp, « sur N », sélecteur FACE/PROFIL en pilule.
+

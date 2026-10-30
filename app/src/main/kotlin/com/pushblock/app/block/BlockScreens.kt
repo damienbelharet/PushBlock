@@ -11,18 +11,41 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.foundation.Image
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.pushblock.app.ui.components.BadgeKind
+import com.pushblock.app.ui.components.CookieShape
+import com.pushblock.app.ui.components.PbBadge
+import com.pushblock.app.ui.components.PbCard
+import com.pushblock.app.ui.components.PbWideButton
+import com.pushblock.app.ui.theme.PbColors
+import com.pushblock.app.ui.theme.PbText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.pushup.FrontConfig
+import com.pushblock.app.pushup.FrontStage
 import com.pushblock.app.pushup.PoseImageAnalyzer
 import com.pushblock.app.pushup.PushUpConfig
 import com.pushblock.app.pushup.ViewMode
@@ -54,27 +78,60 @@ import com.pushblock.app.ui.components.CameraPreview
 import com.pushblock.app.ui.components.SkeletonOverlay
 import java.util.concurrent.Executors
 
-/** Écran « Temps écoulé » : nombre de pompes requis et bouton pour démarrer le défi. */
+/**
+ * Écran « Temps écoulé » : fond sombre immersif teinté de rouge, appli bloquée en grand, nombre de pompes requis, bouton
+ * principal « Faire le défi » et bouton contour « Utiliser un joker ».
+ */
 @Composable
-fun BlockScreen(appName: String?, required: Int, challengeLabel: String?, emergencyLeft: Int, onStart: () -> Unit, onEmergency: () -> Unit) {
+fun BlockScreen(appName: String?, appPackage: String?, required: Int, challengeLabel: String?, emergencyLeft: Int, onStart: () -> Unit, onEmergency: () -> Unit) {
     var confirming by remember { mutableStateOf(false) }
     if (confirming) EmergencyDialog(onConfirm = { confirming = false; onEmergency() }, onDismiss = { confirming = false })
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xFF3B1714), 0.65f to PbColors.Background, 1f to PbColors.Background)),
     ) {
-        Text("Temps écoulé", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        appName?.let { Text(it, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp)) }
-        challengeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
-        Text(
-            "Fais $required pompes pour continuer.",
-            style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 24.dp),
-        )
-        Button(onClick = onStart) { Text("Commencer le défi", fontSize = 20.sp, modifier = Modifier.padding(8.dp)) }
-        OutlinedButton(onClick = { confirming = true }, enabled = emergencyLeft > 0, modifier = Modifier.padding(top = 24.dp)) {
-            Text("Joker ($emergencyLeft restants)")
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                PbBadge("Temps écoulé", BadgeKind.ERROR)
+                Spacer(Modifier.height(28.dp))
+                AppIcon(appPackage)
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    appName ?: "Appli bloquée", style = MaterialTheme.typography.headlineMedium,
+                    color = PbColors.TextPrimary, textAlign = TextAlign.Center,
+                )
+                Text("Limite du jour atteinte", style = PbText.Subtitle, color = PbColors.TextSecondary, modifier = Modifier.padding(top = 4.dp))
+                Spacer(Modifier.height(32.dp))
+                PbCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$required pompes", style = PbText.BigNumber, color = PbColors.TextPrimary)
+                        Text("pour continuer", style = PbText.Subtitle, color = PbColors.TextSecondary)
+                        challengeLabel?.let {
+                            Spacer(Modifier.height(8.dp))
+                            PbBadge(it, BadgeKind.NEUTRAL)
+                        }
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PbWideButton("Faire le défi", onStart, icon = Icons.Filled.FitnessCenter)
+                PbWideButton("Utiliser un joker ($emergencyLeft)", { confirming = true }, filled = false, enabled = emergencyLeft > 0)
+            }
+        }
+    }
+}
+
+/** Vraie icône de l'appli bloquée (PackageManager) ; cadenas si elle est introuvable. */
+@Composable
+private fun AppIcon(pkg: String?) {
+    val context = LocalContext.current
+    val icon = remember(pkg) {
+        pkg?.let { runCatching { context.packageManager.getApplicationIcon(it).toBitmap(192, 192).asImageBitmap() }.getOrNull() }
+    }
+    if (icon != null) {
+        Image(icon, null, Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)))
+    } else {
+        Box(Modifier.size(96.dp).clip(CookieShape()).background(PbColors.BadgeError), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Lock, null, Modifier.size(48.dp), tint = PbColors.OnBadgeError)
         }
     }
 }
@@ -116,9 +173,9 @@ fun ChallengeScreen(vm: ChallengeViewModel, onModeChosen: (ViewMode) -> Unit, on
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("La caméra est nécessaire pour compter les pompes.", textAlign = TextAlign.Center)
-            Spacer(Modifier.padding(8.dp))
-            Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text("Autoriser la caméra") }
+            Text("La caméra est nécessaire pour compter les pompes.", style = PbText.Subtitle, color = PbColors.TextPrimary, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(20.dp))
+            PbWideButton("Autoriser la caméra", { launcher.launch(Manifest.permission.CAMERA) })
         }
         return
     }
@@ -138,8 +195,10 @@ fun ChallengeScreen(vm: ChallengeViewModel, onModeChosen: (ViewMode) -> Unit, on
         analyzer.otherPersonFaceRatio = FrontConfig().otherPersonFaceRatio
     }
 
-    val count = snapshot?.state?.count ?: 0
-    LaunchedEffect(count) { if (vm.consumeSuccess(count)) onSuccess() }
+    // Compteur réel (succès) et compteur affiché : pendant la calibration, chaque pompe s'affiche tout de suite.
+    val realCount = snapshot?.state?.count ?: 0
+    val count = snapshot?.front?.displayCount ?: realCount
+    LaunchedEffect(realCount) { if (vm.consumeSuccess(realCount)) onSuccess() }
 
     // Bip à chaque pompe comptée (calibration comprise), au moment où le compteur augmente ; aucun son de victoire.
     val beeper = remember { if (vm.beepEnabled) PushUpBeeper() else null }
@@ -163,26 +222,71 @@ fun ChallengeScreen(vm: ChallengeViewModel, onModeChosen: (ViewMode) -> Unit, on
         )
         SkeletonOverlay(snapshot, PushUpConfig().minInFrameLikelihood, Modifier.fillMaxSize())
 
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                FilterChip(selected = viewMode == ViewMode.PROFILE, onClick = { onModeChosen(ViewMode.PROFILE) }, label = { Text("PROFIL") })
-                Spacer(Modifier.padding(horizontal = 4.dp))
-                FilterChip(selected = viewMode == ViewMode.FRONT, onClick = { onModeChosen(ViewMode.FRONT) }, label = { Text("FACE") })
-            }
-            Text(
-                "$count / ${vm.required}", color = Color.White,
-                fontSize = if (faceMode) 120.sp else 90.sp, lineHeight = if (faceMode) 130.sp else 96.sp,
-                fontWeight = FontWeight.ExtraBold,
-                style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 12f)),
-            )
+        // Anneau de progression + compteur géant au centre : lisible de loin pendant l'effort.
+        ChallengeRing(count, vm.required, faceMode, Modifier.align(Alignment.Center))
+
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            ModeSelector(viewMode, onModeChosen)
+            Spacer(Modifier.weight(1f))
             val multi = faceMode && (snapshot?.personCount ?: 1) > 1
-            (snapshot?.state?.message ?: if (snapshot == null) "Placez-vous devant la caméra" else null)?.let {
+            // Calibration invisible : pendant ses 2 pompes, aucun message (le compteur s'incrémente comme une série normale).
+            val calibrating = snapshot?.front?.stage == FrontStage.CALIBRATING
+            (if (calibrating) null else snapshot?.state?.message ?: if (snapshot == null) "Placez-vous devant la caméra" else null)?.let {
                 Text(
-                    it, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                    modifier = Modifier.background(if (multi) Color(0xDDD32F2F) else Color(0xAA000000), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    it, color = if (multi) PbColors.OnBadgeError else PbColors.TextPrimary, style = PbText.Subtitle.copy(fontSize = 20.sp, lineHeight = 26.sp),
+                    fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                    modifier = Modifier.background(if (multi) PbColors.BadgeError else Color(0xCC131314), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
                 )
             }
+        }
+    }
+}
+
+/** Anneau (départ en haut, sens horaire) sur un disque translucide, compteur géant « n » au centre et « sur N » dessous. */
+@Composable
+private fun ChallengeRing(count: Int, required: Int, faceMode: Boolean, modifier: Modifier = Modifier) {
+    val target = if (required <= 0) 0f else (count.toFloat() / required).coerceIn(0f, 1f)
+    val fraction by animateFloatAsState(target, tween(250), label = "challengeRing")
+    val done = count >= required
+    val size = if (faceMode) 280.dp else 240.dp
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 20.dp.toPx()
+            val topLeft = Offset(stroke / 2, stroke / 2)
+            val arc = Size(this.size.width - stroke, this.size.height - stroke)
+            drawCircle(Color(0x66131314))
+            drawArc(Color(0x55FFFFFF), 0f, 360f, false, topLeft, arc, style = Stroke(stroke))
+            if (fraction > 0f) {
+                drawArc(
+                    if (done) PbColors.UsageGreen else PbColors.RingProgress, -90f, 360f * fraction, false, topLeft, arc,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "$count", color = Color.White, fontSize = 128.sp, lineHeight = 128.sp, fontWeight = FontWeight.Bold,
+                style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 16f)),
+            )
+            Text("sur $required", color = PbColors.TextSecondary, style = PbText.Subtitle.copy(fontSize = 20.sp), fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** Sélecteur FACE / PROFIL en pilule, aux couleurs du thème, par-dessus la caméra. */
+@Composable
+private fun ModeSelector(mode: ViewMode, onChosen: (ViewMode) -> Unit) {
+    Row(Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xCC131314)).padding(4.dp)) {
+        listOf(ViewMode.FRONT to "FACE", ViewMode.PROFILE to "PROFIL").forEach { (m, label) ->
+            val active = mode == m
+            Text(
+                label, style = PbText.Label, fontWeight = FontWeight.Medium,
+                color = if (active) PbColors.OnButtonFill else PbColors.TextSecondary,
+                modifier = Modifier.clip(RoundedCornerShape(20.dp))
+                    .background(if (active) PbColors.ButtonFill else Color.Transparent)
+                    .clickable { onChosen(m) }.padding(horizontal = 22.dp, vertical = 10.dp),
+            )
         }
     }
 }
