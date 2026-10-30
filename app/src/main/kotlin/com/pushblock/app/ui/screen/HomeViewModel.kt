@@ -10,6 +10,11 @@ import com.pushblock.app.home.HomeTiles
 import com.pushblock.app.home.HomeTilesInput
 import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.RingUiState
+import com.pushblock.app.home.HomeLayout
+import com.pushblock.app.home.HomeLayoutRepository
+import com.pushblock.app.home.HomeRing
+import com.pushblock.app.home.HomeTileId
+import com.pushblock.app.home.PageType
 import com.pushblock.app.home.TileUiState
 import com.pushblock.app.home.WeeklyGoal
 import com.pushblock.app.home.WeeklyGoals
@@ -39,8 +44,17 @@ data class HomeUiState(
     val goals: List<WeeklyGoal>,
     val dailyRing: RingUiState,
     val weeklyRing: RingUiState,
-    val page1: List<TileUiState>,
-    val page2: List<TileUiState>,
+    val pages: List<HomePageUi>,
+)
+
+/** Une page prête à afficher : anneau et emplacements (tuile avec son identifiant, pour le tap). */
+data class HomePageUi(
+    val type: PageType,
+    /** null = anneau retiré (emplacement vide) ou page GRID. */
+    val ringKind: HomeRing?,
+    val ring: RingUiState?,
+    /** Un élément par emplacement ; null = emplacement vide. */
+    val tiles: List<Pair<HomeTileId, TileUiState>?>,
 )
 
 class HomeViewModel : ViewModel() {
@@ -60,24 +74,25 @@ class HomeViewModel : ViewModel() {
 
     val state: StateFlow<HomeUiState> = combine(
         UsageTracker.state, StatsRepository.data, BlockSettings.config, JourneyRepository.state, SettingsRepository.state,
-    ) { usage, stats, config, journey, settings -> arrayOf(usage, stats, config, journey, settings) }
+        HomeLayoutRepository.layout,
+    ) { a -> a }
         .combine(now) { a, nowMs ->
             @Suppress("UNCHECKED_CAST")
             build(
                 a[0] as UsageState, a[1] as StatsData, a[2] as BlockConfig, a[3] as JourneyState,
-                (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, nowMs,
+                (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, a[5] as HomeLayout, nowMs,
             )
         }
         .stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5_000),
             build(
                 UsageTracker.state.value, StatsRepository.data.value, BlockSettings.config.value, JourneyRepository.state.value,
-                SettingsRepository.state.value.active.screenLimitMin, now.value,
+                SettingsRepository.state.value.active.screenLimitMin, HomeLayoutRepository.layout.value, now.value,
             ),
         )
 
     private fun build(
-        usage: UsageState, stats: StatsData, config: BlockConfig, journey: JourneyState, screenLimitMin: Int, nowMs: Long,
+        usage: UsageState, stats: StatsData, config: BlockConfig, journey: JourneyState, screenLimitMin: Int, layout: HomeLayout, nowMs: Long,
     ): HomeUiState {
         val todayEpoch = StatsRepository.todayEpoch()
         val thresholds = usage.usage.mapValues { it.value.thresholdMs }
@@ -107,11 +122,17 @@ class HomeViewModel : ViewModel() {
             level = level, levelReachedToday = level.level > 1 && journey.levelDates[level.level - 1] == todayEpoch,
             weekAverageScreenMs = WeeklyGoals.averageScreenMs(stats, weekStart, todayEpoch),
         )
+        val dailyRing = RingUiState(today.pushUps, config.dailyGoal, "Pompes")
+        val weeklyRing = RingUiState(week.pushUps, config.weeklyGoal, "Pompes semaine")
+        val pages = layout.pages.map { p ->
+            HomePageUi(
+                p.type, p.ring, p.ring?.let { if (it == HomeRing.DAILY) dailyRing else weeklyRing },
+                p.tiles.map { t -> t?.let { it to HomeTiles.of(it, input) } },
+            )
+        }
         return HomeUiState(
             nowMs = nowMs, streak = streak, apps = apps, goals = goals,
-            dailyRing = RingUiState(today.pushUps, config.dailyGoal, "Pompes"),
-            weeklyRing = RingUiState(week.pushUps, config.weeklyGoal, "Pompes semaine"),
-            page1 = HomeTiles.page1(input), page2 = HomeTiles.page2(input),
+            dailyRing = dailyRing, weeklyRing = weeklyRing, pages = pages,
         )
     }
 }

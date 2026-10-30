@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Flag
@@ -198,4 +200,31 @@ private fun TileText(text: String, color: Color, size: TextUnit, family: FontFam
         overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = size * 0.4f, maxFontSize = size, stepSize = 0.25.sp),
     )
+}
+
+/** Emplacement vide : tuile grise (gabarit et coins d'une tuile) avec un « + » ; un appui ouvre l'édition de l'Accueil. */
+@Composable
+fun EmptyTile(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val palette = PbTiles.Gray
+    BoxWithConstraints(modifier) {
+        val h = maxHeight
+        Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(h * CORNER)).background(palette.background)
+                .semantics { contentDescription = "Emplacement vide, appuyer pour modifier l'accueil" }
+                .clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Add, null, Modifier.size(h * 0.36f), tint = palette.icon) }
+    }
+}
+
+/** Anneau retiré : disque gris de la taille de l'anneau avec un « + » qui ouvre l'édition. */
+@Composable
+fun EmptyRing(diameter: Dp, disabled: Boolean = false, onClick: () -> Unit) {
+    val palette = PbTiles.Gray
+    Box(
+        Modifier.size(diameter).clip(CircleShape).background(palette.background)
+            .semantics { contentDescription = "Anneau vide, appuyer pour modifier l'accueil" }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Filled.Add, null, Modifier.size(diameter * 0.3f), tint = if (disabled) palette.capsule else palette.icon) }
 }

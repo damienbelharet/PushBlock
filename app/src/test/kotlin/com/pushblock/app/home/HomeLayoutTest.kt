@@ -1,0 +1,127 @@
+package com.pushblock.app.home
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Modèle de pages de l'Accueil : types de page, emplacements vides, validité après chaque modification, stockage. */
+class HomeLayoutTest {
+    private val d = HomeLayout.DEFAULT
+
+    @Test fun defaultIsTheTwoOriginalRingPages() {
+        assertEquals(2, d.pages.size)
+        assertEquals(PageType.RING_TILES, d.pages[0].type)
+        assertEquals(HomeRing.DAILY, d.pages[0].ring)
+        assertEquals(listOf(HomeTileId.SCREEN_TODAY, HomeTileId.BLOCKED_APP, HomeTileId.JOKERS), d.pages[0].tiles)
+        assertEquals(HomeRing.WEEKLY, d.pages[1].ring)
+        assertEquals(listOf(HomeTileId.LEVEL, HomeTileId.AVERAGE_SCREEN, HomeTileId.CHALLENGES_TODAY), d.pages[1].tiles)
+        assertTrue(d.available.isEmpty())
+    }
+
+    @Test fun slotCountsFollowThePageType() {
+        assertEquals(3, HomePage.empty(PageType.RING_TILES).tiles.size)
+        assertEquals(6, HomePage.empty(PageType.GRID).tiles.size)
+        assertNull(HomePage.empty(PageType.GRID).ring)
+    }
+
+    @Test fun roundTripWithGridEmptySlotsAndRemovedRing() {
+        val l = d.clearTile(0, 1).setRing(1, null).addPage(PageType.GRID).addTile(2, HomeTileId.BLOCKED_APP)
+        assertEquals(l, HomeLayout.decode(l.encode()))
+        assertEquals("RING_TILES:DAILY:SCREEN_TODAY,_,JOKERS;RING_TILES:_:LEVEL,AVERAGE_SCREEN,CHALLENGES_TODAY;GRID:_:BLOCKED_APP,_,_,_,_,_", l.encode())
+    }
+
+    @Test fun blankOrGarbageGivesDefault() {
+        assertEquals(d, HomeLayout.decode(null))
+        assertEquals(d, HomeLayout.decode(""))
+        assertEquals(d, HomeLayout.decode("n'importe quoi"))
+        assertEquals(d, HomeLayout.decode("DAILY:SCREEN_TODAY")) // ancien format
+    }
+
+    @Test fun unknownTypeDroppedUnknownTileOrRingBecomeEmpty() {
+        val l = HomeLayout.decode("RING_TILES:MOON:SCREEN_TODAY,OLD,JOKERS;CUBE:_:LEVEL;GRID:_:LEVEL")
+        assertEquals(2, l.pages.size)
+        assertNull(l.pages[0].ring)
+        assertEquals(listOf(HomeTileId.SCREEN_TODAY, null, HomeTileId.JOKERS), l.pages[0].tiles)
+        assertEquals(PageType.GRID, l.pages[1].type)
+        assertEquals(HomeTileId.LEVEL, l.pages[1].tiles[0])
+        assertEquals(6, l.pages[1].tiles.size)
+    }
+
+    @Test fun decodeFixesSlotCountDuplicatesAndGridRing() {
+        val l = HomeLayout.decode("RING_TILES:DAILY:LEVEL,LEVEL,JOKERS,SCREEN_TODAY;GRID:WEEKLY:JOKERS,AVERAGE_SCREEN")
+        assertEquals(listOf(HomeTileId.LEVEL, null, HomeTileId.JOKERS), l.pages[0].tiles)
+        assertEquals(listOf(null, HomeTileId.AVERAGE_SCREEN, null, null, null, null), l.pages[1].tiles)
+        assertNull(l.pages[1].ring)
+    }
+
+    @Test fun decodeCapsAtFourPages() {
+        val raw = List(8) { "GRID:_:_" }.joinToString(";")
+        assertEquals(4, HomeLayout.decode(raw).pages.size)
+    }
+
+    @Test fun clearTileKeepsTheSlotEmpty() {
+        val l = d.clearTile(0, 1)
+        assertEquals(listOf(HomeTileId.SCREEN_TODAY, null, HomeTileId.JOKERS), l.pages[0].tiles)
+        assertEquals(listOf(HomeTileId.BLOCKED_APP), l.available)
+    }
+
+    @Test fun removedRingLeavesAnEmptyRingSlot() {
+        val l = d.setRing(0, null)
+        assertNull(l.pages[0].ring)
+        assertEquals(d.pages[0].tiles, l.pages[0].tiles)
+        assertEquals(HomeRing.WEEKLY, l.setRing(0, HomeRing.WEEKLY).pages[0].ring)
+    }
+
+    @Test fun gridPageHasNoRing() {
+        val l = d.addPage(PageType.GRID, HomeRing.DAILY)
+        assertNull(l.pages[2].ring)
+        assertEquals(l, l.setRing(2, HomeRing.WEEKLY))
+    }
+
+    @Test fun setTileFillsTheChosenEmptySlotOnly() {
+        val l = d.clearTile(0, 1)
+        assertEquals(HomeTileId.BLOCKED_APP, l.setTile(0, 1, HomeTileId.BLOCKED_APP).pages[0].tiles[1])
+        assertEquals(l, l.setTile(0, 1, HomeTileId.LEVEL)) // déjà placée page 2
+        assertEquals(l, l.setTile(0, 5, HomeTileId.BLOCKED_APP)) // emplacement inconnu
+        assertEquals(l, l.setTile(9, 0, HomeTileId.BLOCKED_APP)) // page inconnue
+    }
+
+    @Test fun addTileUsesFirstEmptySlotAndNeedsRoom() {
+        assertEquals(d, d.addTile(0, HomeTileId.LEVEL))
+        val l = d.clearTile(0, 2)
+        assertEquals(d, l.addTile(0, HomeTileId.JOKERS))
+        val g = d.addPage(PageType.GRID).clearTile(0, 0)
+        assertEquals(HomeTileId.SCREEN_TODAY, g.addTile(2, HomeTileId.SCREEN_TODAY).pages[2].tiles[0])
+    }
+
+    @Test fun swapTilesWorksWithAnEmptySlot() {
+        val l = d.clearTile(0, 2).swapTiles(0, 0, 2)
+        assertEquals(listOf(null, HomeTileId.BLOCKED_APP, HomeTileId.SCREEN_TODAY), l.pages[0].tiles)
+        assertEquals(d, d.swapTiles(0, 0, 3))
+    }
+
+    @Test fun pageCountStaysBetweenOneAndFour() {
+        var l = d
+        repeat(10) { l = l.addPage(PageType.GRID) }
+        assertEquals(HomeLayout.MAX_PAGES, l.pages.size)
+        assertFalse(l.canAddPage)
+        repeat(10) { l = l.removePage(0) }
+        assertEquals(HomeLayout.MIN_PAGES, l.pages.size)
+        assertFalse(l.canRemovePage)
+    }
+
+    @Test fun movePageReorders() {
+        val l = d.movePage(0, 1)
+        assertEquals(HomeRing.WEEKLY, l.pages[0].ring)
+        assertEquals(HomeRing.DAILY, l.pages[1].ring)
+    }
+
+    @Test fun normalizedRemovesDuplicatesAcrossPages() {
+        val l = HomeLayout(listOf(HomePage.ringPage(HomeRing.DAILY, HomeTileId.LEVEL), HomePage.grid(HomeTileId.LEVEL, HomeTileId.JOKERS))).normalized()
+        assertEquals(HomeTileId.LEVEL, l.pages[0].tiles[0])
+        assertNull(l.pages[1].tiles[0])
+        assertEquals(HomeTileId.JOKERS, l.pages[1].tiles[1])
+    }
+}

@@ -113,6 +113,12 @@ object HomeTiles {
     fun challengesToday(i: HomeTilesInput): TileUiState =
         TileUiState(TileTone.TEAL, TileIcon.CHALLENGES, "${i.challengesToday}", "Défis du jour", fill = 1f)
 
-    fun page1(i: HomeTilesInput) = listOf(screenToday(i), blockedApp(i), jokers(i))
-    fun page2(i: HomeTilesInput) = listOf(level(i), averageScreen(i), challengesToday(i))
+    fun of(id: HomeTileId, i: HomeTilesInput): TileUiState = when (id) {
+        HomeTileId.SCREEN_TODAY -> screenToday(i)
+        HomeTileId.BLOCKED_APP -> blockedApp(i)
+        HomeTileId.JOKERS -> jokers(i)
+        HomeTileId.LEVEL -> level(i)
+        HomeTileId.AVERAGE_SCREEN -> averageScreen(i)
+        HomeTileId.CHALLENGES_TODAY -> challengesToday(i)
+    }
 }

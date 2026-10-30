@@ -31,10 +31,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pushblock.app.home.GoalKind
+import com.pushblock.app.home.HomeRing
+import com.pushblock.app.home.HomeTileId
+import com.pushblock.app.home.PageType
 import com.pushblock.app.home.RingUiState
 import com.pushblock.app.home.TileUiState
 import com.pushblock.app.home.WeeklyGoal
 import com.pushblock.app.ui.components.CookieShape
+import com.pushblock.app.ui.components.EmptyRing
+import com.pushblock.app.ui.components.EmptyTile
 import com.pushblock.app.ui.components.HomeTile
 import com.pushblock.app.ui.components.ModuleDims
 import com.pushblock.app.ui.components.PageIndicator
@@ -50,51 +55,60 @@ import com.pushblock.app.ui.theme.PbDims
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeModules(state: HomeUiState, disabled: Boolean = false, onOpenProgress: () -> Unit = {}) {
+fun HomeModules(state: HomeUiState, disabled: Boolean = false, onOpenProgress: () -> Unit = {}, onEdit: () -> Unit = {}) {
     var sheet by remember { mutableStateOf<ModuleSheet?>(null) }
     sheet?.let { ModuleDetailSheet(it, onDismiss = { sheet = null }) }
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState { state.pages.size }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Un Canvas n'a pas de taille intrinsèque : le diamètre de l'anneau est calculé ici (= largeur d'une des deux colonnes).
         val ring = (maxWidth - ModuleDims.Gap) / 2
         val tileH = ring * ModuleDims.TileHeightRatio
         val column = tileH * 3 + ModuleDims.TileGap * 2
+        val tapOf: (HomeTileId, TileUiState) -> (() -> Unit)? = { id, t ->
+            when (id) {
+                HomeTileId.SCREEN_TODAY -> onOpenProgress
+                HomeTileId.BLOCKED_APP -> ({ sheet = ModuleSheet.App(t.label) })
+                HomeTileId.JOKERS -> ({ sheet = ModuleSheet.Jokers })
+                else -> null
+            }
+        }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            HorizontalPager(pager, Modifier.fillMaxWidth().height(column)) { page ->
-                if (page == 0) {
-                    RingPage(state.dailyRing, state.page1, ring, column, RingStyle.DAILY, disabled, onOpenProgress) { i ->
-                        when (i) {
-                            0 -> onOpenProgress
-                            1 -> ({ sheet = ModuleSheet.App(state.page1[1].label) })
-                            else -> ({ sheet = ModuleSheet.Jokers })
+            HorizontalPager(pager, Modifier.fillMaxWidth().height(column)) { index ->
+                val page = state.pages[index]
+                Row(Modifier.fillMaxWidth().height(column), horizontalArrangement = Arrangement.spacedBy(ModuleDims.Gap)) {
+                    if (page.type == PageType.GRID) {
+                        // 6 emplacements : 2 colonnes × 3 lignes, même gabarit de tuile que la colonne des pages à anneau.
+                        for (c in 0..1) {
+                            Column(Modifier.weight(1f).height(column), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
+                                for (r in 0..2) Slot(page.tiles[r * 2 + c], tileH, disabled, onEdit, tapOf)
+                            }
+                        }
+                    } else {
+                        Box(Modifier.weight(1f).height(column), contentAlignment = Alignment.Center) {
+                            val r = page.ring
+                            val kind = page.ringKind
+                            if (r == null || kind == null) EmptyRing(ring, disabled, onEdit)
+                            else RingGauge(r, ring, disabled = disabled, style = if (kind == HomeRing.DAILY) RingStyle.DAILY else RingStyle.WEEKLY, onClick = onOpenProgress)
+                        }
+                        Column(Modifier.weight(1f).height(column), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
+                            page.tiles.forEach { Slot(it, tileH, disabled, onEdit, tapOf) }
                         }
                     }
-                } else {
-                    RingPage(state.weeklyRing, state.page2, ring, column, RingStyle.WEEKLY, disabled, onOpenProgress) { null }
                 }
             }
-            PageIndicator(2, pager.currentPage)
+            PageIndicator(state.pages.size, pager.currentPage)
         }
     }
 }
 
-/**
- * Une page du carrousel : deux colonnes de largeur [diameter]. L'anneau est centré verticalement sur la colonne de tuiles, plus
- * haute que lui ([tileClick] donne le tap de la tuile n, null = aucun).
- */
+/** Un emplacement : la tuile, ou une tuile grise vide avec « + » qui ouvre l'édition. */
 @Composable
-private fun RingPage(
-    ring: RingUiState, tiles: List<TileUiState>, diameter: androidx.compose.ui.unit.Dp, columnHeight: androidx.compose.ui.unit.Dp,
-    style: RingStyle, disabled: Boolean, onRing: () -> Unit, tileClick: (Int) -> (() -> Unit)?,
+private fun Slot(
+    slot: Pair<HomeTileId, TileUiState>?, height: androidx.compose.ui.unit.Dp, disabled: Boolean, onEdit: () -> Unit,
+    tapOf: (HomeTileId, TileUiState) -> (() -> Unit)?,
 ) {
-    Row(Modifier.fillMaxWidth().height(columnHeight), horizontalArrangement = Arrangement.spacedBy(ModuleDims.Gap)) {
-        Box(Modifier.weight(1f).height(columnHeight), contentAlignment = Alignment.Center) {
-            RingGauge(ring, diameter, disabled = disabled, style = style, onClick = onRing)
-        }
-        Column(Modifier.weight(1f).height(columnHeight), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-            tiles.forEachIndexed { i, t -> HomeTile(t, Modifier.fillMaxWidth().height(diameter * ModuleDims.TileHeightRatio), disabled, tileClick(i)) }
-        }
-    }
+    val m = Modifier.fillMaxWidth().height(height)
+    if (slot == null) EmptyTile(m, onEdit) else HomeTile(slot.second, m, disabled, tapOf(slot.first, slot.second))
 }
 
 /** Feuille ouverte par une tuile de la page 1. */

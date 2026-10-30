@@ -163,7 +163,8 @@ fun HomeScreen(
                 })
             }
 
-            HomeModules(ui, disabled = banner?.greysOut == true, onOpenProgress = onOpenProgress)
+            val editHome = { Toast.makeText(context, "Bientôt : personnalise tes modules", Toast.LENGTH_SHORT).show() }
+            HomeModules(ui, disabled = banner?.greysOut == true, onOpenProgress = onOpenProgress, onEdit = editHome)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 PbPillButton(
@@ -181,7 +182,7 @@ fun HomeScreen(
                 )
                 Box(
                     Modifier.size(48.dp).clip(CircleShape).background(PbColors.SurfaceHigh)
-                        .clickable(role = Role.Button) { Toast.makeText(context, "Bientôt : personnalise tes modules", Toast.LENGTH_SHORT).show() },
+                        .clickable(role = Role.Button, onClick = editHome),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Filled.Edit, "Personnaliser les modules", Modifier.size(20.dp), tint = PbColors.TextPrimary) }
             }
