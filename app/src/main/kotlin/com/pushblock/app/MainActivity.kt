@@ -26,6 +26,7 @@ import com.pushblock.app.permissions.PermissionChecker
 import com.pushblock.app.service.MonitorForegroundService
 import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.home.HomeLayoutRepository
+import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.ui.screen.CelebrationHost
 import com.pushblock.app.ui.screen.ChallengeFlowScreen
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         lifecycleScope.launch {
             HomeLayoutRepository.ensureLoaded(applicationContext)
+            StreakRecordRepository.ensureLoaded(applicationContext)
             UsageTracker.ensureLoaded(applicationContext)
             UsageTracker.refresh() // un minuit passé sans événement applique les réglages en attente
             ProtectionMonitor.check(applicationContext)

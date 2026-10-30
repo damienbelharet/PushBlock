@@ -15,6 +15,7 @@ import com.pushblock.app.home.HomeLayoutRepository
 import com.pushblock.app.home.HomeRing
 import com.pushblock.app.home.HomeTileId
 import com.pushblock.app.home.PageType
+import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.home.TileUiState
 import com.pushblock.app.home.WeeklyGoal
 import com.pushblock.app.home.WeeklyGoals
@@ -40,6 +41,8 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val nowMs: Long,
     val streak: Int,
+    /** Record de série (jours), toujours >= [streak]. */
+    val bestStreak: Int,
     val apps: List<AppRow>,
     val goals: List<WeeklyGoal>,
     val dailyRing: RingUiState,
@@ -74,25 +77,25 @@ class HomeViewModel : ViewModel() {
 
     val state: StateFlow<HomeUiState> = combine(
         UsageTracker.state, StatsRepository.data, BlockSettings.config, JourneyRepository.state, SettingsRepository.state,
-        HomeLayoutRepository.layout,
+        HomeLayoutRepository.layout, StreakRecordRepository.record,
     ) { a -> a }
         .combine(now) { a, nowMs ->
             @Suppress("UNCHECKED_CAST")
             build(
                 a[0] as UsageState, a[1] as StatsData, a[2] as BlockConfig, a[3] as JourneyState,
-                (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, a[5] as HomeLayout, nowMs,
+                (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, a[5] as HomeLayout, a[6] as Int, nowMs,
             )
         }
         .stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5_000),
             build(
                 UsageTracker.state.value, StatsRepository.data.value, BlockSettings.config.value, JourneyRepository.state.value,
-                SettingsRepository.state.value.active.screenLimitMin, HomeLayoutRepository.layout.value, now.value,
+                SettingsRepository.state.value.active.screenLimitMin, HomeLayoutRepository.layout.value, StreakRecordRepository.record.value, now.value,
             ),
         )
 
     private fun build(
-        usage: UsageState, stats: StatsData, config: BlockConfig, journey: JourneyState, screenLimitMin: Int, layout: HomeLayout, nowMs: Long,
+        usage: UsageState, stats: StatsData, config: BlockConfig, journey: JourneyState, screenLimitMin: Int, layout: HomeLayout, storedRecord: Int, nowMs: Long,
     ): HomeUiState {
         val todayEpoch = StatsRepository.todayEpoch()
         val thresholds = usage.usage.mapValues { it.value.thresholdMs }
@@ -105,6 +108,9 @@ class HomeViewModel : ViewModel() {
             )
         }
         val streak = HomeLogic.streak(stats, todayEpoch, thresholds, blockedNow = usage.anyBlocked)
+        val best = HomeLogic.streakRecord(
+            storedRecord, HomeLogic.bestStreak(stats, todayEpoch, thresholds, blockedNow = usage.anyBlocked), streak,
+        )
         val today = stats.today(todayEpoch)
         // Semaine des objectifs : le lundi mémorisé par le minuteur (n'avance qu'au vrai minuit) ; inconnu = lundi d'aujourd'hui.
         val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(todayEpoch) else usage.weekStart
@@ -121,6 +127,7 @@ class HomeViewModel : ViewModel() {
             jokersLeft = usage.emergencyLeft, jokersTotal = usage.emergencyPerDay, weekJokersUsed = week.emergencies,
             level = level, levelReachedToday = level.level > 1 && journey.levelDates[level.level - 1] == todayEpoch,
             weekAverageScreenMs = WeeklyGoals.averageScreenMs(stats, weekStart, todayEpoch),
+            weekPushUps = week.pushUps, weekGoal = config.weeklyGoal, streak = streak, bestStreak = best,
         )
         val dailyRing = RingUiState(today.pushUps, config.dailyGoal, "Pompes")
         val weeklyRing = RingUiState(week.pushUps, config.weeklyGoal, "Pompes semaine")
@@ -131,7 +138,7 @@ class HomeViewModel : ViewModel() {
             )
         }
         return HomeUiState(
-            nowMs = nowMs, streak = streak, apps = apps, goals = goals,
+            nowMs = nowMs, streak = streak, bestStreak = best, apps = apps, goals = goals,
             dailyRing = dailyRing, weeklyRing = weeklyRing, pages = pages,
         )
     }

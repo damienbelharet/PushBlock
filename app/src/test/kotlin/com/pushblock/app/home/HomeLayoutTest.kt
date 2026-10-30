@@ -17,7 +17,7 @@ class HomeLayoutTest {
         assertEquals(listOf(HomeTileId.SCREEN_TODAY, HomeTileId.BLOCKED_APP, HomeTileId.JOKERS), d.pages[0].tiles)
         assertEquals(HomeRing.WEEKLY, d.pages[1].ring)
         assertEquals(listOf(HomeTileId.LEVEL, HomeTileId.AVERAGE_SCREEN, HomeTileId.CHALLENGES_TODAY), d.pages[1].tiles)
-        assertTrue(d.available.isEmpty())
+        assertEquals(listOf(HomeTileId.WEEK_PUSHUPS, HomeTileId.STREAK, HomeTileId.BEST_STREAK), d.available)
     }
 
     @Test fun slotCountsFollowThePageType() {
@@ -64,7 +64,7 @@ class HomeLayoutTest {
     @Test fun clearTileKeepsTheSlotEmpty() {
         val l = d.clearTile(0, 1)
         assertEquals(listOf(HomeTileId.SCREEN_TODAY, null, HomeTileId.JOKERS), l.pages[0].tiles)
-        assertEquals(listOf(HomeTileId.BLOCKED_APP), l.available)
+        assertTrue(HomeTileId.BLOCKED_APP in l.available)
     }
 
     @Test fun removedRingLeavesAnEmptyRingSlot() {

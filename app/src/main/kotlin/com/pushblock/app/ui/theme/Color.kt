@@ -93,5 +93,9 @@ object PbTiles {
     val Red = TilePalette(Color(0xFF5A1A15), Color(0xFFB3392F), Color(0xFF330D0A), Color(0xFFFFB4AB), Color(0xFFFFC9C2), Color(0xFFFFEDEA))
     val Blue = TilePalette(Color(0xFF1A2F66), Color(0xFF3367D6), Color(0xFF0E1B40), Color(0xFFAEC6FF), Color(0xFFDCE6FF), Color(0xFFEFF3FF))
     val Teal = TilePalette(Color(0xFF0F4A45), Color(0xFF1F8F86), Color(0xFF07302C), Color(0xFF4FD6C9), Color(0xFF9FEAE3), Color(0xFFE0FBF8))
+    /** Bleu clair de l'anneau hebdomadaire. */
+    val Sky = TilePalette(Color(0xFF1E3A63), Color(0xFF4A7BC2), Color(0xFF0F2342), Color(0xFF8FBAFF), Color(0xFFBBD5FF), Color(0xFFEAF2FF))
+    val Orange = TilePalette(Color(0xFF5A2A00), Color(0xFF9A4A00), Color(0xFF361500), Color(0xFFFFB870), Color(0xFFFFCFA0), Color(0xFFFFE8D2))
+    val AmberDark = TilePalette(Color(0xFF3A2A00), Color(0xFF5E4600), Color(0xFF221800), Color(0xFFE8BE5A), Color(0xFFEBCB7E), Color(0xFFFFF0C4))
     val Gray = TilePalette(Color(0xFF343537), Color(0xFF45464A), Color(0xFF1B1B1B), Color(0xFFC5C6C8), Color(0xFFC5C6C8), Color(0xFFC5C6C8))
 }

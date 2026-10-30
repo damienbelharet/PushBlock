@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val Context.homeDataStore by preferencesDataStore(name = "home")
+internal val Context.homeDataStore by preferencesDataStore(name = "home")
 
 /** Disposition de l'Accueil en mémoire (StateFlow) + persistance DataStore « home » ; la logique est dans [HomeLayout]. */
 object HomeLayoutRepository {

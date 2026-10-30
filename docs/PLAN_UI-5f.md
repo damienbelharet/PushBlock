@@ -5,8 +5,8 @@ Pas de commit automatique : l'utilisateur commite lui-même. Arrêts accessibili
 ## Étapes
 
 - [x] **A** — Retouches visuelles (icônes, chip série, cercles 1-2-3, label Pompes semaine) — commitée
-- [x] **B** — Modèle de pages + DataStore (`home/HomeLayout.kt`, `HomeLayoutRepository.kt`, DataStore « home »). Corrigée : deux types de page, 4 pages max, emplacements vides — en attente de validation sur téléphone (accessibilité) avant commit
-- [ ] **C** — Nouvelles tuiles
+- [x] **B** — Modèle de pages + DataStore (`home/HomeLayout.kt`, `HomeLayoutRepository.kt`, DataStore « home »), deux types de page, 4 pages max, emplacements vides — vérifiée sur téléphone, commitée
+- [x] **C** — Nouvelles tuiles (Pompes semaine, Série, Meilleure série ; record de série persisté dans le DataStore « home »)
 - [ ] **D** — Actions au tap
 - [ ] **E** — Écran « Modifier l'accueil » *(lire health_edit_2.jpeg, health_edit_3.jpeg, health_goals.jpeg avant)* — **arrêt accessibilité + résumé pour commit**
 - [ ] **F** — Détail des objectifs *(lire les mêmes références avant)* — **arrêt accessibilité + résumé pour commit**
@@ -36,7 +36,53 @@ Pas de commit automatique : l'utilisateur commite lui-même. Arrêts accessibili
 
 ## Spec UI-5f d'origine
 
-Ce fichier ne contient PAS le texte intégral de la spec UI-5f (sections 1 à 5) : seulement le plan A–G, les décisions de reprise et la correction de B ci-dessus. À recoller si besoin.
+Les décisions de reprise ci-dessus priment en cas de conflit avec cette spec. La section 1 correspond à l'étape A (faite).
+
+Références : docs/ref/health_edit_1.jpeg, health_edit_2.jpeg, health_edit_3.jpeg (écran "Edit focus"), health_goals.jpeg (cartes d'objectifs, sceau vert "atteint"), health_goal_detail.jpeg (détail d'un objectif). Fidélité stricte, mesure comme pour UI-5d.
+
+### 1. Retouches visuelles de l'Accueil (FAIT, étape A)
+Icônes des tuiles agrandies selon mesure ; chip haut-gauche = flamme + nombre ; cercles d'objectifs 1 2 3 remplis de gauche à droite ; anneau hebdo labellisé "Pompes semaine".
+
+### 2. Actions au tap sur les tuiles (remplacent le Bottom Sheet de description)
+- Appli bloquée : si bloquée → écran de défi ; sinon → détail du temps restant par appli.
+- Jokers : utiliser un joker avec confirmation ; si 0 → "Plus de joker aujourd'hui".
+- Défis du jour : lance un défi.
+- Niveau : onglet Parcours.
+- Écran du jour, Écran moy./jour : onglet Progrès sur le temps d'écran.
+- Pompes semaine, Série, Meilleure série : onglet Progrès sur la statistique correspondante.
+Aucune règle de blocage ou de joker ne change : réutiliser les actions existantes.
+
+### 3. Nouvelles tuiles (étape C)
+- **Pompes semaine** : valeur "N / objectif hebdo", libellé "Pompes semaine". Couleur = bleu clair de l'anneau hebdo. Remplissage = N / objectif hebdo. Sceau quand l'objectif hebdo est atteint.
+- **Série** : valeur "N j", libellé "Série", icône flamme. Couleur ambre/orange. Fond plein (pas de remplissage partiel). Sceau quand la série égale ou bat le record (et N > 0).
+- **Meilleure série** : valeur "N j", libellé "Meilleure série", icône trophée. Couleur ambre plus sombre. Fond plein, pas de sceau. Valeur 0 → état "sans donnée" (gris).
+Même anatomie que les autres tuiles (pilule, valeur en haut, libellé en dessous, polices UI-5e).
+
+### 4. Écran d'édition (bouton crayon) — clone de "Edit focus"
+- L'Accueil = liste de pages (max 4), types ANNEAU + 3 TUILES et GRILLE DE 6 (déjà fait en B).
+- Catalogue : tuiles = Écran du jour, Appli bloquée, Jokers, Niveau, Écran moy./jour, Défis du jour, Pompes semaine, Série, Meilleure série ; anneaux = Pompes du jour, Pompes semaine. Un élément n'est placé qu'une fois.
+- Barre du haut : flèche retour + "Modifier l'accueil".
+- Aperçu de la page courante (rendu identique à l'Accueil), swipe entre pages, pagination, bouton rond bleu "−" en haut à droite de chaque élément pour le retirer.
+- Section "Ajouter des tuiles" : "Petites" (grille 2 colonnes, toutes les tuiles avec leurs vraies données) et "Grandes" (les anneaux). Disponible = en couleur avec "+" bleu ; déjà placé = grisé sans bouton. "+" place dans le premier emplacement compatible libre de la page affichée ; sinon message court.
+- Ajouter une page (choix du type), supprimer une page vide. Pas de glisser-déposer dans ce lot.
+- Changements appliqués immédiatement. Sur l'Accueil, les "+" des emplacements vides ouvrent cet écran.
+- Pas de sélecteur Standard/Expanded.
+
+### 5. Détail d'un objectif — clone de l'écran Health
+Tap sur une carte d'objectif → écran plein :
+- Barre du haut avec retour ; carte de l'objectif avec sa progression.
+- Texte de coaching : phrases préécrites choisies par règles selon les données (3 à 5 variantes par objectif), pas d'IA.
+- "Défis suggérés" (style "Workout suggestions" : icône dans rond teal + titre + sous-titre) : "Défi rapide" 10 pompes ; "Séries" 3 × 10 (flux de séries avec repos, 20 min de récompense) ; pas de "Maximum en 1 minute" (reporté). Tap → lance le défi. Même comportement que le défi libre actuel.
+- "Ta progression" : phrase préécrite selon l'avancement.
+- Objectif atteint : sceau vert avec coche (réutiliser le sceau), sur la carte de l'Accueil et dans le détail.
+
+### 6. Règles de travail
+- Ne pas toucher à la détection ML Kit, à l'AccessibilityService ni aux règles de blocage.
+- Après chaque réinstallation : s'arrêter et dire "réactive l'accessibilité". Pas d'appops, pas d'écriture des réglages d'accessibilité par adb.
+- Build + tests à chaque étape, captures comparées aux références à la fin. Pas de commit.
+
+### Remarque
+Les « + » des emplacements vides de l'Accueil, déjà en place (B), ouvriront l'écran d'édition (E).
 
 ## Références
 

@@ -81,4 +81,54 @@ class HomeTilesTest {
         assertEquals(0f, RingUiState(5, 0, "Pompes").fraction, 0f)
         assertEquals("20 pompes sur 50", RingUiState(20, 50, "Pompes").description)
     }
+
+    // --- tuiles Pompes semaine, Série, Meilleure série ---
+
+    private fun streakInput(week: Int = 40, goal: Int = 100, streak: Int = 3, best: Int = 5) =
+        input().copy(weekPushUps = week, weekGoal = goal, streak = streak, bestStreak = best)
+
+    @Test fun weekPushUpsShowsProgressAndSealsAtGoal() {
+        val t = HomeTiles.weekPushUps(streakInput())
+        assertEquals("40 / 100", t.value)
+        assertEquals("Pompes semaine", t.label)
+        assertEquals(TileTone.SKY, t.tone)
+        assertEquals(0.4f, t.fill, 0.001f)
+        assertFalse(t.rewarded)
+        assertTrue(HomeTiles.weekPushUps(streakInput(week = 100)).rewarded)
+        assertEquals(1f, HomeTiles.weekPushUps(streakInput(week = 150)).fill, 0f)
+    }
+
+    @Test fun weekPushUpsWithoutGoalIsNoData() = assertTrue(HomeTiles.weekPushUps(streakInput(goal = 0)).noData)
+
+    @Test fun streakTileIsFullAndSealedOnRecord() {
+        val t = HomeTiles.streak(streakInput(streak = 3, best = 5))
+        assertEquals("3 j", t.value)
+        assertEquals("Série", t.label)
+        assertEquals(TileTone.ORANGE, t.tone)
+        assertEquals(1f, t.fill, 0f)
+        assertFalse(t.rewarded)
+        assertTrue(HomeTiles.streak(streakInput(streak = 5, best = 5)).rewarded)
+        assertTrue(HomeTiles.streak(streakInput(streak = 6, best = 5)).rewarded)
+        assertFalse(HomeTiles.streak(streakInput(streak = 0, best = 0)).rewarded)
+    }
+
+    @Test fun bestStreakTileHasNoSealAndZeroIsNoData() {
+        val t = HomeTiles.bestStreak(streakInput(best = 7))
+        assertEquals("7 j", t.value)
+        assertEquals("Meilleure série", t.label)
+        assertEquals(TileTone.AMBER_DARK, t.tone)
+        assertEquals(1f, t.fill, 0f)
+        assertFalse(t.rewarded)
+        val none = HomeTiles.bestStreak(streakInput(best = 0))
+        assertTrue(none.noData)
+        assertEquals(TileTone.GRAY, none.tone)
+    }
+
+    @Test fun streakRecordNeverBelowStoredComputedOrCurrent() {
+        assertEquals(9, HomeLogic.streakRecord(9, 4, 3))
+        assertEquals(6, HomeLogic.streakRecord(2, 6, 3))
+        assertEquals(8, HomeLogic.streakRecord(2, 6, 8))
+    }
+
+    @Test fun ofCoversEveryCatalogTile() = HomeTileId.entries.forEach { HomeTiles.of(it, input()) }
 }

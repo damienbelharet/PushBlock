@@ -83,6 +83,9 @@ object HomeLogic {
         return best
     }
 
+    /** Record de série : le plus grand du record sauvegardé, du maximum calculable sur l'historique conservé et de la série en cours. */
+    fun streakRecord(stored: Int, computedBest: Int, current: Int): Int = maxOf(stored, computedBest, current)
+
     /** Appli de la tuile « la plus proche de sa limite » : plus grande part consommée ; à égalité, celle qui n'est pas sous joker. */
     fun closestApp(apps: List<AppRow>): AppRow? =
         apps.withIndex().sortedWith(compareByDescending<IndexedValue<AppRow>> { it.value.fraction }

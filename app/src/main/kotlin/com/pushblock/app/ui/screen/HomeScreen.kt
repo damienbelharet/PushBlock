@@ -74,6 +74,7 @@ import com.pushblock.app.home.AppRow
 import com.pushblock.app.home.ChallengeAction
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.home.JourneyLevels
+import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.home.UsageLevel
 import com.pushblock.app.home.WeeklyGoals
 import com.pushblock.app.permissions.PermissionChecker
@@ -120,6 +121,8 @@ fun HomeScreen(
         context.contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, observer)
         onDispose { context.contentResolver.unregisterContentObserver(observer) }
     }
+    // Le record monte dès que la série le dépasse ; il est alors sauvegardé (les statistiques ne gardent que 90 jours).
+    LaunchedEffect(ui.bestStreak) { StreakRecordRepository.raise(context, ui.bestStreak) }
     val banner = ProtectionBanner.of(perms)
     val nowMs = ui.nowMs
     // Le joker ne s'utilise que sur une appli bloquée (même flux que l'écran de blocage).

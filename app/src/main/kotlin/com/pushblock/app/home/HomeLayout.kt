@@ -4,7 +4,7 @@ package com.pushblock.app.home
 enum class HomeRing { DAILY, WEEKLY }
 
 /** Tuiles disponibles. L'ordre de l'enum est celui du catalogue (écran « Modifier l'accueil »). */
-enum class HomeTileId { SCREEN_TODAY, BLOCKED_APP, JOKERS, LEVEL, AVERAGE_SCREEN, CHALLENGES_TODAY }
+enum class HomeTileId { SCREEN_TODAY, BLOCKED_APP, JOKERS, LEVEL, AVERAGE_SCREEN, CHALLENGES_TODAY, WEEK_PUSHUPS, STREAK, BEST_STREAK }
 
 /** Type de page : un anneau + 3 tuiles empilées, ou une grille de 6 tuiles (2 colonnes × 3 lignes) sans anneau. */
 enum class PageType(val slots: Int) { RING_TILES(3), GRID(6) }

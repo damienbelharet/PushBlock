@@ -1,10 +1,10 @@
 package com.pushblock.app.home
 
 /** Famille de couleur d'une tuile ; la palette réelle est choisie par l'interface. */
-enum class TileTone { PURPLE, GREEN, AMBER, RED, BLUE, TEAL, GRAY }
+enum class TileTone { PURPLE, GREEN, AMBER, RED, BLUE, TEAL, GRAY, SKY, ORANGE, AMBER_DARK }
 
 /** Icône d'une tuile (choisie par l'interface). */
-enum class TileIcon { SCREEN, APP, JOKER, LEVEL, AVERAGE, CHALLENGES }
+enum class TileIcon { SCREEN, APP, JOKER, LEVEL, AVERAGE, CHALLENGES, PUSHUPS, FLAME, TROPHY }
 
 /**
  * État d'une tuile tel que l'interface l'affiche, sans autre calcul.
@@ -28,7 +28,7 @@ data class RingUiState(val value: Int, val goal: Int, val topLabel: String) {
     val description: String get() = "$value pompes sur $goal"
 }
 
-/** Données brutes dont dépendent les six tuiles ; tout le reste est calculé par [HomeTiles]. */
+/** Données brutes dont dépendent les tuiles ; tout le reste est calculé par [HomeTiles]. */
 data class HomeTilesInput(
     val screenTodayMs: Long,
     val screenLimitMs: Long,
@@ -44,6 +44,12 @@ data class HomeTilesInput(
     /** Le niveau en cours vient d'être précédé d'un niveau réussi aujourd'hui. */
     val levelReachedToday: Boolean,
     val weekAverageScreenMs: Long,
+    /** Pompes de la semaine (lundi → aujourd'hui) et objectif hebdomadaire. */
+    val weekPushUps: Int = 0,
+    val weekGoal: Int = 0,
+    /** Série en cours et record (le record est toujours >= la série en cours), en jours. */
+    val streak: Int = 0,
+    val bestStreak: Int = 0,
 )
 
 /** Règles de couleur, de remplissage et de sceau des tuiles de l'Accueil : logique pure. */
@@ -113,6 +119,26 @@ object HomeTiles {
     fun challengesToday(i: HomeTilesInput): TileUiState =
         TileUiState(TileTone.TEAL, TileIcon.CHALLENGES, "${i.challengesToday}", "Défis du jour", fill = 1f)
 
+    fun weekPushUps(i: HomeTilesInput): TileUiState {
+        val label = "Pompes semaine"
+        if (i.weekGoal <= 0) return TileUiState(TileTone.GRAY, TileIcon.PUSHUPS, "${i.weekPushUps}", label, fill = 0f, noData = true)
+        return TileUiState(
+            TileTone.SKY, TileIcon.PUSHUPS, "${i.weekPushUps} / ${i.weekGoal}", label,
+            fill = (i.weekPushUps.toFloat() / i.weekGoal).coerceIn(0f, 1f), rewarded = i.weekPushUps >= i.weekGoal,
+        )
+    }
+
+    /** Fond plein ; sceau quand la série en cours égale ou bat le record (et n'est pas nulle). */
+    fun streak(i: HomeTilesInput): TileUiState = TileUiState(
+        TileTone.ORANGE, TileIcon.FLAME, "${i.streak} j", "Série", fill = 1f,
+        rewarded = i.streak > 0 && i.streak >= i.bestStreak,
+    )
+
+    /** Fond plein, jamais de sceau ; record à 0 = sans donnée. */
+    fun bestStreak(i: HomeTilesInput): TileUiState =
+        if (i.bestStreak <= 0) TileUiState(TileTone.GRAY, TileIcon.TROPHY, "—", "Meilleure série", fill = 0f, noData = true)
+        else TileUiState(TileTone.AMBER_DARK, TileIcon.TROPHY, "${i.bestStreak} j", "Meilleure série", fill = 1f)
+
     fun of(id: HomeTileId, i: HomeTilesInput): TileUiState = when (id) {
         HomeTileId.SCREEN_TODAY -> screenToday(i)
         HomeTileId.BLOCKED_APP -> blockedApp(i)
@@ -120,5 +146,8 @@ object HomeTiles {
         HomeTileId.LEVEL -> level(i)
         HomeTileId.AVERAGE_SCREEN -> averageScreen(i)
         HomeTileId.CHALLENGES_TODAY -> challengesToday(i)
+        HomeTileId.WEEK_PUSHUPS -> weekPushUps(i)
+        HomeTileId.STREAK -> streak(i)
+        HomeTileId.BEST_STREAK -> bestStreak(i)
     }
 }
