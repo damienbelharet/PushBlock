@@ -9,7 +9,7 @@ Pas de commit automatique : l'utilisateur commite lui-même. Arrêts accessibili
 - [x] **C** — Nouvelles tuiles (Pompes semaine, Série, Meilleure série ; record de série persisté dans le DataStore « home »)
 - [x] **D** — Actions au tap (`HomeScreen.onTile`, `ProgressFocus` + carte « Série » dans Progrès)
 - [x] **E** (codée, en attente de validation sur téléphone) — Écran « Modifier l'accueil » (`EditHomeScreen`) *(lire health_edit_2.jpeg, health_edit_3.jpeg, health_goals.jpeg avant)* — **arrêt accessibilité + résumé pour commit**
-- [ ] **F** — Détail des objectifs *(lire les mêmes références avant)* — **arrêt accessibilité + résumé pour commit**
+- [x] **F** (codée, en attente de validation sur téléphone) — Détail des objectifs (`GoalDetailScreen`, `GoalCoaching`, séries 3 × 10 dans `ChallengeFlowScreen`) *(lire les mêmes références avant)* — **arrêt accessibilité + résumé pour commit**
 - [ ] **G** — Captures / mesures
 
 ## Décisions validées

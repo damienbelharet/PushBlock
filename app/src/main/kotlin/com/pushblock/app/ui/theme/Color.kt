@@ -21,6 +21,9 @@ object PbColors {
     /** Onglet actif, liens. */
     val AccentBlue = Color(0xFFA8C7FA)
     /** Boutons « − » / « + » de l'écran « Modifier l'accueil ». */
+    /** Rond teal des défis suggérés (détail d'un objectif). */
+    val SuggestionCircle = Color(0xFF1F3B38)
+    val SuggestionIcon = Color(0xFF4FD6C9)
     val EditButton = Color(0xFF0842A0)
     val OnEditButton = Color(0xFFD3E3FD)
 

@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -42,6 +44,7 @@ import com.pushblock.app.block.ChallengeScreen
 import com.pushblock.app.block.ChallengeViewModel
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.block.FreeOption
+import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.settings.AppLabels
@@ -100,6 +103,9 @@ private fun AppPickerSheet(apps: List<Pair<String, Long>>, onPick: (String) -> U
 private const val STAGE_RUN = 0
 private const val STAGE_PICK = 1
 private const val STAGE_DONE = 2
+private const val STAGE_REST = 3
+/** Repos indicatif entre deux séries (le bouton « Prêt » reste disponible). */
+private const val REST_SECONDS = 60
 
 /**
  * Défi lancé depuis l'Accueil, avec l'écran de défi EXISTANT (caméra, détecteur, bip, libération de la caméra). Deux origines :
@@ -126,7 +132,7 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if ((context as? Activity)?.isChangingConfigurations == true) return@LifecycleEventEffect
         when (stage) {
-            STAGE_RUN -> onClose()
+            STAGE_RUN, STAGE_REST -> onClose()
             STAGE_PICK -> usage.usage.entries.maxByOrNull { it.value.usedMs }?.key?.let { credit(it) }
         }
     }
@@ -141,8 +147,10 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
                     vm.targetPackage?.let { UsageTracker.completeChallenge(it, BlockSettings.config.value.graceMs, vm.required) }
                     Toast.makeText(context, "Défi réussi", Toast.LENGTH_SHORT).show()
                     onClose()
+                } else if (vm.setIndex < vm.sets - 1) {
+                    stage = STAGE_REST // série suivante après le repos ; rien n'est compté avant la dernière
                 } else {
-                    gainedMs = UsageTracker.completeFreeChallenge(vm.required, vm.rewardMinutes)
+                    gainedMs = UsageTracker.completeFreeChallenge(vm.required * vm.sets, vm.rewardMinutes)
                     val apps = UsageTracker.state.value.usage.keys.toList()
                     when {
                         gainedMs <= 0L || apps.isEmpty() -> stage = STAGE_DONE
@@ -152,6 +160,10 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
                 }
             })
         }
+        STAGE_REST -> {
+            BackHandler { onClose() }
+            SeriesRest(done = vm.setIndex + 1, sets = vm.sets, onReady = { vm.nextSet(); stage = STAGE_RUN })
+        }
         STAGE_PICK -> {
             BackHandler { } // le choix est obligatoire : le temps gagné ne se perd pas
             Box(Modifier.fillMaxSize().background(PbColors.Background))
@@ -159,8 +171,26 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
         }
         else -> {
             BackHandler { onClose() }
-            FreeChallengeResult(gainedMs, appliedPkg, vm.required, onClose)
+            FreeChallengeResult(gainedMs, appliedPkg, vm.required * vm.sets, onClose)
         }
+    }
+}
+
+/** Repos entre deux séries : décompte indicatif de [REST_SECONDS] s, « Prêt » lance la série suivante quand tu veux. */
+@Composable
+private fun SeriesRest(done: Int, sets: Int, onReady: () -> Unit) {
+    var left by rememberSaveable { mutableIntStateOf(REST_SECONDS) }
+    LaunchedEffect(Unit) { while (left > 0) { delay(1_000L); left-- } }
+    Column(
+        Modifier.fillMaxSize().background(PbColors.Background).safeDrawingPadding().padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Série $done sur $sets terminée", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, textAlign = TextAlign.Center)
+        Text(
+            if (left > 0) "Repos : ${HomeLogic.clock(left * 1_000L)}" else "Prêt quand tu veux", style = PbText.Subtitle,
+            color = PbColors.TextSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp),
+        )
+        PbPillButton("Commencer la série ${done + 1}", onClick = onReady, modifier = Modifier.fillMaxWidth().padding(top = 40.dp))
     }
 }
 

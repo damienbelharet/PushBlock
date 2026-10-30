@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.block.FreeOption
+import com.pushblock.app.home.GoalKind
 import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.usage.UsageTracker
@@ -82,6 +83,7 @@ fun MainShell(
     onFreeChallenge: (FreeOption) -> Unit,
     onBlockedChallenge: (String) -> Unit,
     onEditHome: () -> Unit,
+    onOpenGoal: (GoalKind) -> Unit,
 ) {
     // Badges : recalculés à l'ouverture et quand les données changent (série, jours sans joker, total de pompes).
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
@@ -107,7 +109,7 @@ fun MainShell(
             ) { t ->
                 TintedBackground(t.tint) {
                     when (t) {
-                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge, onOpenProgress = { progressFocus = it; onTab(Tab.PROGRESS) }, onOpenJourney = { progressFocus = null; onTab(Tab.JOURNEY) }, onEditHome = onEditHome)
+                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge, onOpenProgress = { progressFocus = it; onTab(Tab.PROGRESS) }, onOpenJourney = { progressFocus = null; onTab(Tab.JOURNEY) }, onEditHome = onEditHome, onOpenGoal = onOpenGoal)
                         Tab.PROGRESS -> ProgressScreen(progressFocus)
                         Tab.JOURNEY -> JourneyScreen()
                         Tab.SETTINGS -> SettingsScreen(settingsVm, onBack = { selectTab(Tab.HOME) })

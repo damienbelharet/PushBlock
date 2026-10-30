@@ -9,6 +9,10 @@ data class FreeOption(val pushUps: Int, val minutes: Int)
  */
 object FreeChallenge {
     val OPTIONS = listOf(FreeOption(10, 5), FreeOption(20, 12), FreeOption(30, 20))
+    /** « Séries » : 3 séries de 10 pompes, 20 minutes de récompense à la fin (même plafond journalier que le défi libre). */
+    const val SERIES_SETS = 3
+    const val SERIES_PUSHUPS = 10
+    const val SERIES_REWARD_MIN = 20
     const val DAILY_CAP_MS = 30 * 60_000L
 
     /** Temps qu'il reste à gagner aujourd'hui (ms). */

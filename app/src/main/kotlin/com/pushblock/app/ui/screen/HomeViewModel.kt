@@ -10,6 +10,7 @@ import com.pushblock.app.home.HomeTiles
 import com.pushblock.app.home.HomeTilesInput
 import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.RingUiState
+import com.pushblock.app.home.GoalContext
 import com.pushblock.app.home.HomeLayout
 import com.pushblock.app.home.HomeLayoutRepository
 import com.pushblock.app.home.HomeRing
@@ -45,6 +46,8 @@ data class HomeUiState(
     val bestStreak: Int,
     val apps: List<AppRow>,
     val goals: List<WeeklyGoal>,
+    /** Contexte de la semaine pour le coaching des objectifs. */
+    val goalContext: GoalContext,
     val dailyRing: RingUiState,
     val weeklyRing: RingUiState,
     val pages: List<HomePageUi>,
@@ -141,7 +144,9 @@ class HomeViewModel : ViewModel() {
             )
         }
         return HomeUiState(
-            nowMs = nowMs, streak = streak, bestStreak = best, apps = apps, goals = goals,
+            nowMs = nowMs, streak = streak, bestStreak = best, apps = apps, goals = goals, goalContext = GoalContext(
+                daysLeft = (weekStart + 6 - todayEpoch).toInt().coerceIn(0, 6), jokersUsedThisWeek = week.emergencies,
+            ),
             dailyRing = dailyRing, weeklyRing = weeklyRing, pages = pages, tiles = allTiles,
         )
     }

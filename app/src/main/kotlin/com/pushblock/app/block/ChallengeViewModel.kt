@@ -51,6 +51,15 @@ class ChallengeViewModel : ViewModel() {
     var rewardMinutes: Int = 0
         private set
 
+    /** Nombre de séries du défi (1 hors « Séries ») et indice (0..) de la série en cours ; [required] = pompes par série. */
+    @Volatile
+    var sets: Int = 1
+        private set
+
+    @Volatile
+    var setIndex: Int = 0
+        private set
+
     /** Un défi lancé depuis l'Accueil est en cours (faux après une mort du processus : l'écran revient alors à l'Accueil). */
     @Volatile
     var active: Boolean = false
@@ -75,7 +84,24 @@ class ChallengeViewModel : ViewModel() {
         begin(pushUps, null, config)
     }
 
-    private fun begin(pushUps: Int, target: String?, config: BlockConfig) {
+    /** Démarre « Séries » : [sets] séries de [pushUpsPerSet] pompes avec repos, [rewardMin] minutes à la toute fin (comme un défi libre). */
+    fun startSeries(config: BlockConfig, pushUpsPerSet: Int, sets: Int, rewardMin: Int) {
+        kind = ChallengeKind.FREE
+        rewardMinutes = rewardMin
+        begin(pushUpsPerSet, null, config, sets)
+    }
+
+    /** Série suivante : compteur à zéro, même défi. */
+    fun nextSet() {
+        setIndex++
+        succeeded = false
+        detector.reset()
+        _snapshot.value = null
+    }
+
+    private fun begin(pushUps: Int, target: String?, config: BlockConfig, sets: Int = 1) {
+        this.sets = sets
+        setIndex = 0
         required = pushUps
         targetPackage = target
         active = true

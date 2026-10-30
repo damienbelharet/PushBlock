@@ -2,6 +2,8 @@ package com.pushblock.app.ui.screen
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -138,18 +140,19 @@ fun HomePageView(
 
 /** Section « Objectifs » : titre 22 sp puis une carte par objectif de la semaine. */
 @Composable
-fun GoalsSection(goals: List<WeeklyGoal>) {
+fun GoalsSection(goals: List<WeeklyGoal>, onGoal: (GoalKind) -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Objectifs", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.padding(start = 4.dp))
-        goals.forEach { GoalCard(it) }
+        goals.forEach { g -> GoalCard(g, onClick = { onGoal(g.kind) }) }
     }
 }
 
-/** Carte d'objectif : fond #1E1F20, rayon 28 dp, padding 22 dp ; texte à gauche, visuel à droite (sceau vert si atteint). */
+/** Carte d'objectif : fond #1E1F20, rayon 28 dp, padding 22 dp ; texte à gauche, visuel à droite (sceau vert si atteint). [onClick] null = non cliquable. */
 @Composable
-private fun GoalCard(goal: WeeklyGoal) {
+fun GoalCard(goal: WeeklyGoal, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(PbDims.CardRadius)).background(PbColors.Card).padding(22.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(PbDims.CardRadius)).background(PbColors.Card)
+            .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }.padding(22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

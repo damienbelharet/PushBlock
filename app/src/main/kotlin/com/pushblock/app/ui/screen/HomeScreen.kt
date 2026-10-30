@@ -72,6 +72,7 @@ import com.pushblock.app.block.FreeOption
 import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.home.AppRow
 import com.pushblock.app.home.ChallengeAction
+import com.pushblock.app.home.GoalKind
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.home.HomeRing
 import com.pushblock.app.home.HomeTileId
@@ -110,6 +111,7 @@ fun HomeScreen(
     onOpenProgress: (ProgressFocus) -> Unit = {},
     onOpenJourney: () -> Unit = {},
     onEditHome: () -> Unit = {},
+    onOpenGoal: (GoalKind) -> Unit = {},
     vm: HomeViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -230,7 +232,7 @@ fun HomeScreen(
 
             if (ui.apps.isNotEmpty()) TimeLeftCard(ui.apps)
 
-            GoalsSection(ui.goals)
+            GoalsSection(ui.goals, onOpenGoal)
         }
     }
 }

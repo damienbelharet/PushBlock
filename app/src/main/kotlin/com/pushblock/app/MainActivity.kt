@@ -32,7 +32,10 @@ import com.pushblock.app.ui.screen.CelebrationHost
 import com.pushblock.app.ui.screen.ChallengeFlowScreen
 import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
+import com.pushblock.app.home.GoalKind
+import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.ui.screen.EditHomeScreen
+import com.pushblock.app.ui.screen.GoalDetailScreen
 import com.pushblock.app.ui.screen.MainShell
 import com.pushblock.app.ui.screen.Tab
 import com.pushblock.app.ui.screen.OnboardingScreen
@@ -50,6 +53,8 @@ enum class Screen(val parent: Screen?) {
     CHALLENGE(HOME),
     /** Écran « Modifier l'accueil » (bouton crayon et « + » des emplacements vides). */
     EDIT_HOME(HOME),
+    /** Détail d'un objectif de la semaine (tap sur sa carte de l'Accueil). */
+    GOAL_DETAIL(HOME),
 }
 
 /** Écrans réservés à la version debug. */
@@ -86,6 +91,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val onboardingDone by SettingsRepository.onboardingDone.collectAsStateWithLifecycle()
                     var screen by rememberSaveable { mutableStateOf<Screen?>(null) }
+                    var goalKind by rememberSaveable { mutableStateOf(GoalKind.FREE_CHALLENGES) }
                     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
                     // Démarrage : onboarding si jamais terminé OU si une permission vitale manque, sinon l'Accueil.
                     LaunchedEffect(onboardingDone) {
@@ -109,6 +115,7 @@ class MainActivity : ComponentActivity() {
                                     onPermissions = { screen = Screen.PERMISSIONS },
                                     onDevTools = { screen = Screen.DEV_TOOLS },
                                     onEditHome = { screen = Screen.EDIT_HOME },
+                                    onOpenGoal = { goalKind = it; screen = Screen.GOAL_DETAIL },
                                     onFreeChallenge = { option ->
                                         challengeVm.startFreeChallenge(BlockSettings.config.value, option.pushUps, option.minutes)
                                         screen = Screen.CHALLENGE
@@ -130,6 +137,18 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             Screen.EDIT_HOME -> EditHomeScreen(onBack = { screen = Screen.HOME })
+                            Screen.GOAL_DETAIL -> GoalDetailScreen(
+                                goalKind, onBack = { screen = Screen.HOME },
+                                onQuick = {
+                                    val o = FreeChallenge.OPTIONS.first()
+                                    challengeVm.startFreeChallenge(BlockSettings.config.value, o.pushUps, o.minutes)
+                                    screen = Screen.CHALLENGE
+                                },
+                                onSeries = {
+                                    challengeVm.startSeries(BlockSettings.config.value, FreeChallenge.SERIES_PUSHUPS, FreeChallenge.SERIES_SETS, FreeChallenge.SERIES_REWARD_MIN)
+                                    screen = Screen.CHALLENGE
+                                },
+                            )
                             Screen.PERMISSIONS -> OnboardingScreen(
                                 done = onboardingDone == true,
                                 onDone = {
