@@ -1,6 +1,16 @@
 package com.pushblock.app.ui.screen
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import com.pushblock.app.home.StreakRecordRepository
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,9 +62,16 @@ import com.pushblock.app.ui.theme.PbDims
 import com.pushblock.app.ui.theme.PbText
 import com.pushblock.app.usage.UsageTracker
 
-/** Onglet Progrès (teinte violette) : phrase-résumé, sélecteur Jour / Semaine / Mois, graphique, cartes. Tout est calculé par [ProgressLogic]. */
+/** Ce que l'Accueil veut montrer en ouvrant Progrès : la carte correspondante est amenée à l'écran. */
+enum class ProgressFocus { SCREEN_TIME, PUSHUPS_DAY, PUSHUPS_WEEK, STREAK, BEST_STREAK }
+
+/**
+ * Onglet Progrès (teinte violette) : phrase-résumé, sélecteur Jour / Semaine / Mois, graphique, cartes. Tout est calculé par [ProgressLogic].
+ * [focus] : carte à amener à l'écran à l'ouverture (tap d'une tuile de l'Accueil).
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ProgressScreen() {
+fun ProgressScreen(focus: ProgressFocus? = null) {
     val stats by StatsRepository.data.collectAsStateWithLifecycle()
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val settings by SettingsRepository.state.collectAsStateWithLifecycle()
@@ -64,6 +81,28 @@ fun ProgressScreen() {
     val screenLimitMs = settings.active.screenLimitMin * 60_000L
     val data = remember(stats, period, today, usage.weekStart, thresholds, screenLimitMs) {
         ProgressLogic.compute(stats, period, today, usage.weekStart, thresholds, screenLimitMs)
+    }
+    val storedRecord by StreakRecordRepository.record.collectAsStateWithLifecycle()
+    val streak = remember(stats, today, thresholds, usage.anyBlocked) { HomeLogic.streak(stats, today, thresholds, usage.anyBlocked) }
+    val best = remember(stats, today, thresholds, usage.anyBlocked, storedRecord, streak) {
+        HomeLogic.streakRecord(storedRecord, HomeLogic.bestStreak(stats, today, thresholds, usage.anyBlocked), streak)
+    }
+    val screenCard = remember { BringIntoViewRequester() }
+    val pushUpsCard = remember { BringIntoViewRequester() }
+    val streakCard = remember { BringIntoViewRequester() }
+    LaunchedEffect(focus) {
+        when (focus) {
+            ProgressFocus.PUSHUPS_DAY -> period = Period.DAY
+            ProgressFocus.PUSHUPS_WEEK -> period = Period.WEEK
+            else -> Unit
+        }
+        delay(80) // laisse la période changée se recomposer avant de viser la carte
+        when (focus) {
+            ProgressFocus.SCREEN_TIME -> screenCard.bringIntoView()
+            ProgressFocus.PUSHUPS_DAY, ProgressFocus.PUSHUPS_WEEK -> pushUpsCard.bringIntoView()
+            ProgressFocus.STREAK, ProgressFocus.BEST_STREAK -> streakCard.bringIntoView()
+            null -> Unit
+        }
     }
 
     Column(
@@ -82,9 +121,10 @@ fun ProgressScreen() {
         PeriodSelector(period) { period = it }
         MainChartCard(data)
         Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ScreenTotalCard(data, Modifier.weight(1f).fillMaxHeight())
-            PushUpsCard(data, Modifier.weight(1f).fillMaxHeight())
+            ScreenTotalCard(data, Modifier.weight(1f).fillMaxHeight().bringIntoViewRequester(screenCard))
+            PushUpsCard(data, Modifier.weight(1f).fillMaxHeight().bringIntoViewRequester(pushUpsCard))
         }
+        StreakCard(streak, best, Modifier.bringIntoViewRequester(streakCard))
         data.apps.forEach { AppProgressCard(it, data.period) }
     }
 }
@@ -150,6 +190,24 @@ private fun ScreenTotalCard(data: ProgressData, modifier: Modifier) {
             if (s.perDay) Text(" /j", fontSize = 15.sp, color = PbColors.TextSecondary, modifier = Modifier.padding(bottom = 6.dp), maxLines = 1)
         }
         Box(Modifier.padding(top = 12.dp)) { PbBadge(s.badge, badgeKind(s.level)) }
+    }
+}
+
+/** Petite carte « Série » : série en cours et record, en jours. */
+@Composable
+private fun StreakCard(streak: Int, best: Int, modifier: Modifier) {
+    PbCard(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(28.dp), tint = if (streak > 0) PbColors.Flame else PbColors.TextSecondary)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Série", style = PbText.Label, color = PbColors.TextSecondary)
+                Text(HomeLogic.streakLine(streak), fontSize = 14.sp, color = PbColors.TextSecondary)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("$streak j", style = PbText.BigNumber, color = PbColors.TextPrimary, maxLines = 1, softWrap = false)
+                Text("Record : $best j", fontSize = 13.sp, color = PbColors.TextSecondary, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 

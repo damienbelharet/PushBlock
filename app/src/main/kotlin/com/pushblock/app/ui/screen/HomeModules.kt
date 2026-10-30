@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
+import androidx.compose.ui.unit.Dp
+import com.pushblock.app.ui.components.RemoveButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,81 +52,86 @@ import com.pushblock.app.ui.components.RingStyle
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 
+/** Actions de modification d'une page affichée dans l'écran d'édition : bouton « − » sur chaque élément retirable. */
+class PageEditHooks(val onRemoveTile: (slot: Int) -> Unit, val onRemoveRing: () -> Unit)
+
+/** Gabarit d'une page : diamètre de l'anneau (= largeur d'une colonne), hauteur d'une tuile et de la colonne de 3 tuiles. */
+class PageDims(val ring: Dp, val tile: Dp, val column: Dp) {
+    companion object {
+        fun of(width: Dp): PageDims {
+            val ring = (width - ModuleDims.Gap) / 2
+            val tile = ring * ModuleDims.TileHeightRatio
+            return PageDims(ring, tile, tile * 3 + ModuleDims.TileGap * 2)
+        }
+    }
+}
+
 /**
- * Module principal : carrousel de 2 pages de même gabarit (anneau à gauche, 3 tuiles empilées à droite ; colonnes de même largeur,
- * colonne de tuiles plus haute que l'anneau, qui est centré dessus) et indicateur de pages. [disabled] : tout en gris (protection coupée).
+ * Module principal : carrousel de pages (anneau à gauche + 3 tuiles à droite, ou grille de 6 tuiles) et indicateur de pages.
+ * [disabled] : tout en gris (protection coupée). [onTile] : tap d'une tuile ; [onEdit] : « + » d'un emplacement vide.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeModules(state: HomeUiState, disabled: Boolean = false, onOpenProgress: () -> Unit = {}, onEdit: () -> Unit = {}) {
-    var sheet by remember { mutableStateOf<ModuleSheet?>(null) }
-    sheet?.let { ModuleDetailSheet(it, onDismiss = { sheet = null }) }
+fun HomeModules(
+    state: HomeUiState, disabled: Boolean = false, onTile: (HomeTileId) -> Unit = {}, onRing: (HomeRing) -> Unit = {}, onEdit: () -> Unit = {},
+) {
     val pager = rememberPagerState { state.pages.size }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Un Canvas n'a pas de taille intrinsèque : le diamètre de l'anneau est calculé ici (= largeur d'une des deux colonnes).
-        val ring = (maxWidth - ModuleDims.Gap) / 2
-        val tileH = ring * ModuleDims.TileHeightRatio
-        val column = tileH * 3 + ModuleDims.TileGap * 2
-        val tapOf: (HomeTileId, TileUiState) -> (() -> Unit)? = { id, t ->
-            when (id) {
-                HomeTileId.SCREEN_TODAY -> onOpenProgress
-                HomeTileId.BLOCKED_APP -> ({ sheet = ModuleSheet.App(t.label) })
-                HomeTileId.JOKERS -> ({ sheet = ModuleSheet.Jokers })
-                else -> null
-            }
-        }
+        val dims = PageDims.of(maxWidth)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            HorizontalPager(pager, Modifier.fillMaxWidth().height(column)) { index ->
-                val page = state.pages[index]
-                Row(Modifier.fillMaxWidth().height(column), horizontalArrangement = Arrangement.spacedBy(ModuleDims.Gap)) {
-                    if (page.type == PageType.GRID) {
-                        // 6 emplacements : 2 colonnes × 3 lignes, même gabarit de tuile que la colonne des pages à anneau.
-                        for (c in 0..1) {
-                            Column(Modifier.weight(1f).height(column), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-                                for (r in 0..2) Slot(page.tiles[r * 2 + c], tileH, disabled, onEdit, tapOf)
-                            }
-                        }
-                    } else {
-                        Box(Modifier.weight(1f).height(column), contentAlignment = Alignment.Center) {
-                            val r = page.ring
-                            val kind = page.ringKind
-                            if (r == null || kind == null) EmptyRing(ring, disabled, onEdit)
-                            else RingGauge(r, ring, disabled = disabled, style = if (kind == HomeRing.DAILY) RingStyle.DAILY else RingStyle.WEEKLY, onClick = onOpenProgress)
-                        }
-                        Column(Modifier.weight(1f).height(column), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
-                            page.tiles.forEach { Slot(it, tileH, disabled, onEdit, tapOf) }
-                        }
-                    }
-                }
+            HorizontalPager(pager, Modifier.fillMaxWidth().height(dims.column)) { index ->
+                HomePageView(state.pages[index], dims, disabled, onTile, onRing, onEdit, edit = null)
             }
             PageIndicator(state.pages.size, pager.currentPage)
         }
     }
 }
 
-/** Un emplacement : la tuile, ou une tuile grise vide avec « + » qui ouvre l'édition. */
+/**
+ * Une page, rendue de la même façon sur l'Accueil et dans l'aperçu de l'édition. [edit] != null (édition) : les éléments ne réagissent
+ * plus au tap et portent un « − » ; les « + » des emplacements vides n'ont alors pas d'effet.
+ */
 @Composable
-private fun Slot(
-    slot: Pair<HomeTileId, TileUiState>?, height: androidx.compose.ui.unit.Dp, disabled: Boolean, onEdit: () -> Unit,
-    tapOf: (HomeTileId, TileUiState) -> (() -> Unit)?,
+fun HomePageView(
+    page: HomePageUi, dims: PageDims, disabled: Boolean, onTile: (HomeTileId) -> Unit, onRing: (HomeRing) -> Unit, onEdit: () -> Unit,
+    edit: PageEditHooks?,
 ) {
-    val m = Modifier.fillMaxWidth().height(height)
-    if (slot == null) EmptyTile(m, onEdit) else HomeTile(slot.second, m, disabled, tapOf(slot.first, slot.second))
-}
-
-/** Feuille ouverte par une tuile de la page 1. */
-private sealed interface ModuleSheet {
-    data class App(val name: String) : ModuleSheet
-    data object Jokers : ModuleSheet
-}
-
-/** Feuille de base (le détail et l'édition viendront plus tard). */
-@Composable
-private fun ModuleDetailSheet(sheet: ModuleSheet, onDismiss: () -> Unit) {
-    PbSheet(onDismiss) {
-        when (sheet) {
-            is ModuleSheet.App -> Text("Détails de ${sheet.name} et raccourci pour changer la limite", fontSize = 16.sp, color = PbColors.TextPrimary)
-            ModuleSheet.Jokers -> Text("Historique des jokers", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
+    val slot: @Composable (Int) -> Unit = { i ->
+        val entry = page.tiles[i]
+        Box(Modifier.fillMaxWidth().height(dims.tile)) {
+            if (entry == null) EmptyTile(Modifier.fillMaxSize(), onClick = if (edit == null) onEdit else ({}))
+            else {
+                HomeTile(entry.second, Modifier.fillMaxSize(), disabled, if (edit == null) ({ onTile(entry.first) }) else null)
+                if (edit != null) RemoveButton("Retirer ${entry.second.label}", Modifier.align(Alignment.TopEnd)) { edit.onRemoveTile(i) }
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().height(dims.column), horizontalArrangement = Arrangement.spacedBy(ModuleDims.Gap)) {
+        if (page.type == PageType.GRID) {
+            // 6 emplacements : 2 colonnes × 3 lignes, même gabarit de tuile que la colonne des pages à anneau.
+            for (c in 0..1) {
+                Column(Modifier.weight(1f).height(dims.column), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
+                    for (r in 0..2) slot(r * 2 + c)
+                }
+            }
+        } else {
+            Box(Modifier.weight(1f).height(dims.column), contentAlignment = Alignment.Center) {
+                val r = page.ring
+                val kind = page.ringKind
+                Box(Modifier.size(dims.ring)) {
+                    if (r == null || kind == null) EmptyRing(dims.ring, disabled, onClick = if (edit == null) onEdit else ({}))
+                    else {
+                        RingGauge(
+                            r, dims.ring, disabled = disabled, style = if (kind == HomeRing.DAILY) RingStyle.DAILY else RingStyle.WEEKLY,
+                            onClick = if (edit == null) ({ onRing(kind) }) else null,
+                        )
+                        if (edit != null) RemoveButton("Retirer l'anneau ${r.topLabel}", Modifier.align(Alignment.TopEnd)) { edit.onRemoveRing() }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f).height(dims.column), verticalArrangement = Arrangement.spacedBy(ModuleDims.TileGap)) {
+                for (i in 0..2) slot(i)
+            }
         }
     }
 }

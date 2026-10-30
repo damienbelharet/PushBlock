@@ -73,6 +73,9 @@ import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.home.AppRow
 import com.pushblock.app.home.ChallengeAction
 import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.home.HomeRing
+import com.pushblock.app.home.HomeTileId
+import com.pushblock.app.ui.components.PbSheet
 import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.home.UsageLevel
@@ -104,7 +107,9 @@ fun HomeScreen(
     onDevTools: () -> Unit,
     onFreeChallenge: (FreeOption) -> Unit,
     onBlockedChallenge: (String) -> Unit,
-    onOpenProgress: () -> Unit = {},
+    onOpenProgress: (ProgressFocus) -> Unit = {},
+    onOpenJourney: () -> Unit = {},
+    onEditHome: () -> Unit = {},
     vm: HomeViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -140,6 +145,37 @@ fun HomeScreen(
     // Une appli bloquée : le bouton devient « Défi » (défi normal de cette appli, sans crédit de temps) ; sinon « Défi libre ».
     val blockedPkg = (HomeLogic.challengeAction(usage.blocked, usage.blockTarget(nowMs)) as? ChallengeAction.Blocked)?.pkg
     var showFreeSheet by remember { mutableStateOf(false) }
+    var showTimeLeft by remember { mutableStateOf(false) }
+    // Même action que le bouton principal : défi de l'appli bloquée, sinon feuille du défi libre.
+    val startChallenge = { if (blockedPkg != null) onBlockedChallenge(blockedPkg) else showFreeSheet = true }
+    // Joker : seulement sur une appli bloquée et s'il en reste (même flux que le bouton Joker).
+    val askJoker = {
+        when {
+            jokerTarget == null -> Toast.makeText(context, "Aucune appli bloquée à débloquer", Toast.LENGTH_SHORT).show()
+            usage.emergencyLeft <= 0 -> Toast.makeText(context, "Plus de joker aujourd'hui", Toast.LENGTH_SHORT).show()
+            else -> { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); confirmingJoker = true }
+        }
+    }
+    val onTile: (HomeTileId) -> Unit = { id ->
+        when (id) {
+            HomeTileId.SCREEN_TODAY, HomeTileId.AVERAGE_SCREEN -> onOpenProgress(ProgressFocus.SCREEN_TIME)
+            HomeTileId.WEEK_PUSHUPS -> onOpenProgress(ProgressFocus.PUSHUPS_WEEK)
+            HomeTileId.STREAK -> onOpenProgress(ProgressFocus.STREAK)
+            HomeTileId.BEST_STREAK -> onOpenProgress(ProgressFocus.BEST_STREAK)
+            HomeTileId.LEVEL -> onOpenJourney()
+            HomeTileId.JOKERS -> askJoker()
+            HomeTileId.CHALLENGES_TODAY -> startChallenge()
+            HomeTileId.BLOCKED_APP -> {
+                val app = HomeLogic.closestApp(ui.apps)
+                when {
+                    app == null -> Toast.makeText(context, "Aucune appli surveillée", Toast.LENGTH_SHORT).show()
+                    app.blocked -> onBlockedChallenge(app.pkg)
+                    else -> showTimeLeft = true
+                }
+            }
+        }
+    }
+    if (showTimeLeft) PbSheet(onDismiss = { showTimeLeft = false }) { TimeLeftCard(ui.apps) }
     if (showFreeSheet) {
         FreeChallengeSheet(
             usage.freeCreditMs,
@@ -166,26 +202,28 @@ fun HomeScreen(
                 })
             }
 
-            val editHome = { Toast.makeText(context, "Bientôt : personnalise tes modules", Toast.LENGTH_SHORT).show() }
-            HomeModules(ui, disabled = banner?.greysOut == true, onOpenProgress = onOpenProgress, onEdit = editHome)
+            HomeModules(
+                ui, disabled = banner?.greysOut == true, onTile = onTile, onEdit = onEditHome,
+                onRing = { onOpenProgress(if (it == HomeRing.DAILY) ProgressFocus.PUSHUPS_DAY else ProgressFocus.PUSHUPS_WEEK) },
+            )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 PbPillButton(
                     if (blockedPkg != null) "Défi" else "Défi libre",
-                    onClick = { if (blockedPkg != null) onBlockedChallenge(blockedPkg) else showFreeSheet = true },
+                    onClick = { startChallenge() },
                     modifier = Modifier.weight(1f), icon = Icons.Filled.Add,
                 )
                 val jokerReady = jokerTarget != null && usage.emergencyLeft > 0
                 PbPillButton(
                     "Joker (${usage.emergencyLeft})",
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); confirmingJoker = true },
+                    onClick = { askJoker() },
                     modifier = Modifier.weight(1f), filled = jokerReady,
                     enabled = jokerReady,
                     icon = Icons.Filled.Style,
                 )
                 Box(
                     Modifier.size(48.dp).clip(CircleShape).background(PbColors.SurfaceHigh)
-                        .clickable(role = Role.Button, onClick = editHome),
+                        .clickable(role = Role.Button, onClick = onEditHome),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Filled.Edit, "Personnaliser les modules", Modifier.size(20.dp), tint = PbColors.TextPrimary) }
             }

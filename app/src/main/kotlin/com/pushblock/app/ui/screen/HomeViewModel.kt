@@ -48,6 +48,8 @@ data class HomeUiState(
     val dailyRing: RingUiState,
     val weeklyRing: RingUiState,
     val pages: List<HomePageUi>,
+    /** Toutes les tuiles du catalogue avec leurs vraies données (écran d'édition). */
+    val tiles: Map<HomeTileId, TileUiState>,
 )
 
 /** Une page prête à afficher : anneau et emplacements (tuile avec son identifiant, pour le tap). */
@@ -131,15 +133,16 @@ class HomeViewModel : ViewModel() {
         )
         val dailyRing = RingUiState(today.pushUps, config.dailyGoal, "Pompes")
         val weeklyRing = RingUiState(week.pushUps, config.weeklyGoal, "Pompes semaine")
+        val allTiles = HomeTileId.entries.associateWith { HomeTiles.of(it, input) }
         val pages = layout.pages.map { p ->
             HomePageUi(
                 p.type, p.ring, p.ring?.let { if (it == HomeRing.DAILY) dailyRing else weeklyRing },
-                p.tiles.map { t -> t?.let { it to HomeTiles.of(it, input) } },
+                p.tiles.map { t -> t?.let { it to allTiles.getValue(it) } },
             )
         }
         return HomeUiState(
             nowMs = nowMs, streak = streak, bestStreak = best, apps = apps, goals = goals,
-            dailyRing = dailyRing, weeklyRing = weeklyRing, pages = pages,
+            dailyRing = dailyRing, weeklyRing = weeklyRing, pages = pages, tiles = allTiles,
         )
     }
 }

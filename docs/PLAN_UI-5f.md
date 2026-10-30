@@ -7,8 +7,8 @@ Pas de commit automatique : l'utilisateur commite lui-même. Arrêts accessibili
 - [x] **A** — Retouches visuelles (icônes, chip série, cercles 1-2-3, label Pompes semaine) — commitée
 - [x] **B** — Modèle de pages + DataStore (`home/HomeLayout.kt`, `HomeLayoutRepository.kt`, DataStore « home »), deux types de page, 4 pages max, emplacements vides — vérifiée sur téléphone, commitée
 - [x] **C** — Nouvelles tuiles (Pompes semaine, Série, Meilleure série ; record de série persisté dans le DataStore « home »)
-- [ ] **D** — Actions au tap
-- [ ] **E** — Écran « Modifier l'accueil » *(lire health_edit_2.jpeg, health_edit_3.jpeg, health_goals.jpeg avant)* — **arrêt accessibilité + résumé pour commit**
+- [x] **D** — Actions au tap (`HomeScreen.onTile`, `ProgressFocus` + carte « Série » dans Progrès)
+- [x] **E** (codée, en attente de validation sur téléphone) — Écran « Modifier l'accueil » (`EditHomeScreen`) *(lire health_edit_2.jpeg, health_edit_3.jpeg, health_goals.jpeg avant)* — **arrêt accessibilité + résumé pour commit**
 - [ ] **F** — Détail des objectifs *(lire les mêmes références avant)* — **arrêt accessibilité + résumé pour commit**
 - [ ] **G** — Captures / mesures
 
@@ -83,6 +83,12 @@ Tap sur une carte d'objectif → écran plein :
 
 ### Remarque
 Les « + » des emplacements vides de l'Accueil, déjà en place (B), ouvriront l'écran d'édition (E).
+
+## Ajouts D / E
+
+- Un anneau n'est placé qu'une fois sur tout l'Accueil (comme les tuiles) ; une nouvelle page est créée vide, sans anneau.
+- Tap des tuiles : toutes ont une action ; `ProgressFocus` amène la carte voulue à l'écran de Progrès (Pompes jour/semaine, Écran, Série).
+- Écran d'édition : `Screen.EDIT_HOME`, ouvert par le crayon et par les « + » des emplacements vides ; boutons « − »/« + » ronds bleu foncé (couleurs `PbColors.EditButton`) ; « Supprimer la page » seulement si la page est vide.
 
 ## Références
 

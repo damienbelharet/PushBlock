@@ -32,6 +32,7 @@ import com.pushblock.app.ui.screen.CelebrationHost
 import com.pushblock.app.ui.screen.ChallengeFlowScreen
 import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
+import com.pushblock.app.ui.screen.EditHomeScreen
 import com.pushblock.app.ui.screen.MainShell
 import com.pushblock.app.ui.screen.Tab
 import com.pushblock.app.ui.screen.OnboardingScreen
@@ -47,6 +48,8 @@ enum class Screen(val parent: Screen?) {
     HOME(null), PERMISSIONS(HOME), DEV_TOOLS(HOME), DETECTOR_TEST(DEV_TOOLS), HISTORY(DETECTOR_TEST),
     /** Défi lancé depuis l'Accueil (défi libre, ou « Défi » d'une appli bloquée) avec l'écran de défi existant. */
     CHALLENGE(HOME),
+    /** Écran « Modifier l'accueil » (bouton crayon et « + » des emplacements vides). */
+    EDIT_HOME(HOME),
 }
 
 /** Écrans réservés à la version debug. */
@@ -105,6 +108,7 @@ class MainActivity : ComponentActivity() {
                                     settingsVm = settingsVm,
                                     onPermissions = { screen = Screen.PERMISSIONS },
                                     onDevTools = { screen = Screen.DEV_TOOLS },
+                                    onEditHome = { screen = Screen.EDIT_HOME },
                                     onFreeChallenge = { option ->
                                         challengeVm.startFreeChallenge(BlockSettings.config.value, option.pushUps, option.minutes)
                                         screen = Screen.CHALLENGE
@@ -125,6 +129,7 @@ class MainActivity : ComponentActivity() {
                                     LaunchedEffect(Unit) { screen = Screen.HOME }
                                 }
                             }
+                            Screen.EDIT_HOME -> EditHomeScreen(onBack = { screen = Screen.HOME })
                             Screen.PERMISSIONS -> OnboardingScreen(
                                 done = onboardingDone == true,
                                 onDone = {

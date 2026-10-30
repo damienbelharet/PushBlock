@@ -71,11 +71,11 @@ class HomeLayoutTest {
         val l = d.setRing(0, null)
         assertNull(l.pages[0].ring)
         assertEquals(d.pages[0].tiles, l.pages[0].tiles)
-        assertEquals(HomeRing.WEEKLY, l.setRing(0, HomeRing.WEEKLY).pages[0].ring)
+        assertEquals(HomeRing.DAILY, l.setRing(0, HomeRing.DAILY).pages[0].ring)
     }
 
     @Test fun gridPageHasNoRing() {
-        val l = d.addPage(PageType.GRID, HomeRing.DAILY)
+        val l = d.addPage(PageType.GRID)
         assertNull(l.pages[2].ring)
         assertEquals(l, l.setRing(2, HomeRing.WEEKLY))
     }
@@ -123,5 +123,35 @@ class HomeLayoutTest {
         assertEquals(HomeTileId.LEVEL, l.pages[0].tiles[0])
         assertNull(l.pages[1].tiles[0])
         assertEquals(HomeTileId.JOKERS, l.pages[1].tiles[1])
+    }
+
+    @Test fun aRingIsPlacedOnlyOnce() {
+        assertEquals(d, d.setRing(1, HomeRing.DAILY)) // déjà sur la page 1
+        assertTrue(d.availableRings.isEmpty())
+        val l = d.setRing(0, null)
+        assertEquals(listOf(HomeRing.DAILY), l.availableRings)
+        assertEquals(HomeRing.DAILY, l.setRing(1, HomeRing.DAILY).pages[1].ring)
+    }
+
+    @Test fun decodeDropsDuplicateRings() {
+        val l = HomeLayout.decode("RING_TILES:DAILY:_,_,_;RING_TILES:DAILY:_,_,_")
+        assertEquals(HomeRing.DAILY, l.pages[0].ring)
+        assertNull(l.pages[1].ring)
+    }
+
+    @Test fun addRingNeedsAFreeRingSlotAndAFreeRing() {
+        val l = d.setRing(0, null)
+        assertEquals(HomeRing.DAILY, l.addRing(0, HomeRing.DAILY).pages[0].ring)
+        assertEquals(l, l.addRing(0, HomeRing.WEEKLY)) // WEEKLY est sur la page 2
+        assertEquals(d, d.addRing(0, HomeRing.DAILY)) // la page a déjà son anneau
+        val g = l.addPage(PageType.GRID)
+        assertEquals(g, g.addRing(2, HomeRing.DAILY)) // une grille n'a pas d'anneau
+    }
+
+    @Test fun newPagesAreBlankAndOnlyBlankPagesCanBeRecognised() {
+        val l = d.addPage(PageType.RING_TILES)
+        assertTrue(l.pages[2].isBlank)
+        assertFalse(l.pages[0].isBlank)
+        assertNull(l.pages[2].ring)
     }
 }

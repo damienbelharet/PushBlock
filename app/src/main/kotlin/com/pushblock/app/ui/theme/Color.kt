@@ -20,6 +20,9 @@ object PbColors {
     val OnFab = Color(0xFF001D35)
     /** Onglet actif, liens. */
     val AccentBlue = Color(0xFFA8C7FA)
+    /** Boutons « − » / « + » de l'écran « Modifier l'accueil ». */
+    val EditButton = Color(0xFF0842A0)
+    val OnEditButton = Color(0xFFD3E3FD)
 
     val BadgeSuccess = Color(0xFF0F5223)
     val OnBadgeSuccess = Color(0xFFC4EED0)

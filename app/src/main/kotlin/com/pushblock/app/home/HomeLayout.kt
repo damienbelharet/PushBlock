@@ -17,9 +17,12 @@ data class HomePage(val type: PageType, val ring: HomeRing?, val tiles: List<Hom
     companion object {
         fun ringPage(ring: HomeRing?, vararg tiles: HomeTileId?) = HomePage(PageType.RING_TILES, ring, tiles.toList()).padded()
         fun grid(vararg tiles: HomeTileId?) = HomePage(PageType.GRID, null, tiles.toList()).padded()
-        fun empty(type: PageType, ring: HomeRing? = if (type == PageType.RING_TILES) HomeRing.DAILY else null) =
+        fun empty(type: PageType, ring: HomeRing? = null) =
             HomePage(type, ring, List(type.slots) { null }).padded()
     }
+
+    /** Page sans anneau ni tuile : la seule qu'on peut supprimer depuis l'écran d'édition. */
+    val isBlank: Boolean get() = ring == null && tiles.all { it == null }
 
     /** Complète avec des emplacements vides ou tronque à la taille du type. */
     internal fun padded(): HomePage =
@@ -36,6 +39,10 @@ data class HomeLayout(val pages: List<HomePage>) {
 
     /** Tuiles du catalogue qu'on peut encore placer. */
     val available: List<HomeTileId> get() = HomeTileId.entries.filter { it !in used }
+
+    /** Anneaux déjà placés, et ceux qu'on peut encore placer. */
+    val usedRings: Set<HomeRing> get() = pages.mapNotNull { it.ring }.toSet()
+    val availableRings: List<HomeRing> get() = HomeRing.entries.filter { it !in usedRings }
 
     val canAddPage: Boolean get() = pages.size < MAX_PAGES
     val canRemovePage: Boolean get() = pages.size > MIN_PAGES
@@ -73,15 +80,24 @@ data class HomeLayout(val pages: List<HomePage>) {
         return withPage(page, p.copy(tiles = list))
     }
 
-    /** Change l'anneau d'une page RING_TILES ; null le retire (emplacement vide). Sans effet sur une GRID. */
+    /**
+     * Change l'anneau d'une page RING_TILES ; null le retire (emplacement vide). Sans effet sur une GRID, ni si l'anneau est
+     * déjà placé sur une autre page.
+     */
     fun setRing(page: Int, ring: HomeRing?): HomeLayout {
         val p = pages.getOrNull(page) ?: return this
-        return if (p.type == PageType.GRID) this else withPage(page, p.copy(ring = ring))
+        if (p.type == PageType.GRID) return this
+        if (ring != null && ring in usedRings && p.ring != ring) return this
+        return withPage(page, p.copy(ring = ring))
     }
 
-    /** Ajoute une page vide en fin de carrousel. */
-    fun addPage(type: PageType, ring: HomeRing? = if (type == PageType.RING_TILES) HomeRing.DAILY else null): HomeLayout =
-        if (!canAddPage) this else HomeLayout(pages + HomePage.empty(type, ring))
+    /** Place [ring] sur la page [page] si elle a un emplacement d'anneau libre (RING_TILES sans anneau) et si l'anneau est libre. */
+    fun addRing(page: Int, ring: HomeRing): HomeLayout =
+        if (pages.getOrNull(page)?.ring != null) this else setRing(page, ring)
+
+    /** Ajoute une page vide en fin de carrousel (sans anneau : les anneaux se placent depuis le catalogue). */
+    fun addPage(type: PageType): HomeLayout =
+        if (!canAddPage) this else HomeLayout(pages + HomePage.empty(type, null))
 
     fun removePage(page: Int): HomeLayout =
         if (!canRemovePage || page !in pages.indices) this else HomeLayout(pages.filterIndexed { i, _ -> i != page })
@@ -94,9 +110,13 @@ data class HomeLayout(val pages: List<HomePage>) {
     /** Taille des emplacements, doublons retirés (la première occurrence gagne), au plus [MAX_PAGES] pages, au moins une. */
     fun normalized(): HomeLayout {
         val seen = mutableSetOf<HomeTileId>()
+        val seenRings = mutableSetOf<HomeRing>()
         val cleaned = pages.take(MAX_PAGES).map { p ->
             val padded = p.padded()
-            padded.copy(tiles = padded.tiles.map { t -> if (t != null && seen.add(t)) t else null })
+            padded.copy(
+                ring = padded.ring?.takeIf { seenRings.add(it) },
+                tiles = padded.tiles.map { t -> if (t != null && seen.add(t)) t else null },
+            )
         }
         return if (cleaned.isEmpty()) DEFAULT else HomeLayout(cleaned)
     }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.block.FreeOption
 import com.pushblock.app.journey.JourneyRepository
@@ -79,6 +81,7 @@ fun MainShell(
     onDevTools: () -> Unit,
     onFreeChallenge: (FreeOption) -> Unit,
     onBlockedChallenge: (String) -> Unit,
+    onEditHome: () -> Unit,
 ) {
     // Badges : recalculés à l'ouverture et quand les données changent (série, jours sans joker, total de pompes).
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
@@ -87,8 +90,11 @@ fun MainShell(
     LaunchedEffect(stats, usage.anyBlocked, usage.usage.mapValues { it.value.thresholdMs }, journey.ready, journey.pushUps) {
         UsageTracker.evaluateJourney()
     }
+    // Carte de Progrès à amener à l'écran (tap d'une tuile de l'Accueil) ; effacée dès qu'on change d'onglet à la main.
+    var progressFocus by remember { mutableStateOf<ProgressFocus?>(null) }
+    val selectTab: (Tab) -> Unit = { progressFocus = null; onTab(it) }
     // Retour depuis un autre onglet : retour à l'Accueil (Réglages gère lui-même son brouillon puis appelle onBack).
-    BackHandler(enabled = tab != Tab.HOME) { onTab(Tab.HOME) }
+    BackHandler(enabled = tab != Tab.HOME) { selectTab(Tab.HOME) }
     Column(Modifier.fillMaxSize().background(PbColors.Background)) {
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
             AnimatedContent(
@@ -101,15 +107,15 @@ fun MainShell(
             ) { t ->
                 TintedBackground(t.tint) {
                     when (t) {
-                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge, onOpenProgress = { onTab(Tab.PROGRESS) })
-                        Tab.PROGRESS -> ProgressScreen()
+                        Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge, onOpenProgress = { progressFocus = it; onTab(Tab.PROGRESS) }, onOpenJourney = { progressFocus = null; onTab(Tab.JOURNEY) }, onEditHome = onEditHome)
+                        Tab.PROGRESS -> ProgressScreen(progressFocus)
                         Tab.JOURNEY -> JourneyScreen()
-                        Tab.SETTINGS -> SettingsScreen(settingsVm, onBack = { onTab(Tab.HOME) })
+                        Tab.SETTINGS -> SettingsScreen(settingsVm, onBack = { selectTab(Tab.HOME) })
                     }
                 }
             }
         }
-        PbNavigationBar(tab, onTab)
+        PbNavigationBar(tab, selectTab)
     }
 }
 
