@@ -47,7 +47,6 @@ object PbColors {
 
     // Teintes de fond par onglet (dégradé vertical en haut de l'écran) ; Accueil et Réglages : aucune.
     val TintProgress = Color(0xFF2B2540)
-    val TintJourney = Color(0xFF0E3B3A)
 
     // Progrès : sélecteur segmenté.
     val SegmentTrack = Color(0xFF2B2930)
@@ -61,23 +60,23 @@ object PbColors {
     val TodayRing = Color(0xFFE3E3E3)
     val OnTodayRing = Color(0xFF1E1F20)
 
-    // Parcours (docs/PLAN_parcours.md §3.3) : gris = verrouillé / à venir ; couleur de la métrique = obtenu (icône et chiffre sombres).
-    /** Pompes, niveaux, tracé obtenu : teal ; l'arête est l'ombre de relief. */
-    val ParcoursTeal = Color(0xFF43DCD0)
-    val ParcoursTealEdge = Color(0xFF00867D)
-    /** Séries et « semaine sans joker » : orange Série. */
-    val SerieOrange = Color(0xFFFFAD5C)
-    val SerieOrangeEdge = Color(0xFFBE5B00)
-    /** Nœud récompense obtenu : bleu clair ; arête = le même bleu à 55 % de luminosité (icône sombre dessus). */
-    val RewardBlue = Color(0xFF7FCFFF)
-    val RewardBlueEdge = Color(0xFF46728C)
-    val ParcoursLocked = Color(0xFF2A3433)
-    val ParcoursLockedEdge = Color(0xFF1A2120)
-    val OnParcoursLocked = Color(0xFFA3A9A8)
-    /** Chiffre ou icône sombre posé sur une forme colorée (obtenu, niveau courant). */
-    val OnParcoursObtained = Color(0xFF00201F)
-    /** Tracé pointillé au-delà du niveau courant. */
-    val ParcoursPathDashed = Color(0xFF333537)
+    // Parcours « voie à rail » (docs/PLAN_parcours.md §3quater, maquette D3 bleu) : fond neutre, surfaces tonales, XP en « bleu Google ».
+    val XpAccent = Color(0xFFA8C7FA)
+    val OnXpAccent = Color(0xFF062E6F)
+    val XpContainer = Color(0xFF284777)
+    val OnXpContainer = Color(0xFFD3E3FD)
+    val RankLockedShape = Color(0xFF2E3031)
+    val RailTrack = Color(0xFF262728)
+    val RailDotUpcoming = Color(0xFF3A3B3C)
+    val CardReached = Color(0xFF1E1F20)
+    val CardUpcoming = Color(0xFF1A1B1C)
+    val CheckGreen = Color(0xFF82DA8A)
+    val HeaderBarTrack = Color(0xFF2A2B2C)
+    val ParcoursTextMuted = Color(0xFFA9B1B0)
+    val ParcoursTextFaint = Color(0xFF8A9190)
+    val ParcoursIconMuted = Color(0xFFA3A9A8)
+    val ParcoursTitleMuted = Color(0xFFC6C6C6)
+    val ParcoursTileLocked = Color(0xFF262728)
 
     // Accueil : anneau des pompes, indicateur de pages, objectifs.
     // Couleurs échantillonnées sur docs/ref/health_today*.png|jpeg (script docs/ref/tools/measure.py).

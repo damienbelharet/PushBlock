@@ -78,7 +78,7 @@ import com.pushblock.app.ui.theme.PbDims
 enum class Tab(val label: String, val icon: ImageVector, val iconOutlined: ImageVector, val tint: Color?) {
     HOME("Accueil", Icons.Filled.Home, Icons.Outlined.Home, null),
     PROGRESS("Progrès", Icons.Filled.BarChart, Icons.Outlined.BarChart, null),
-    JOURNEY("Parcours", Icons.Filled.Flag, Icons.Outlined.Flag, PbColors.TintJourney),
+    JOURNEY("Parcours", Icons.Filled.Flag, Icons.Outlined.Flag, null),
     SETTINGS("Réglages", Icons.Filled.Settings, Icons.Outlined.Settings, null),
 }
 

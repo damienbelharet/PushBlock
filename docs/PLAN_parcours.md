@@ -12,11 +12,13 @@ Mêmes interdits que `PLAN_progress.md` et `PLAN_objectifs.md` : pas de `font_sc
 - [x] Mini-phase 2a′ (faite avec la 2a) — ligne secondaire du détail de la Série et indication « Ne rapporte pas d'XP de jour validé » dans le choix des applis
 - **Changement de conception (31/10/2026)** : les badges **quittent le chemin** et deviennent une **collection à paliers** séparée (§1ter). La phase 2a ci-dessus reste conservée (tracé, en-tête, police, animations, tests, textes de l'objectif 7 jours, mini-phase 2a′) ; seul le placement des badges sur le chemin et le nœud mystère sont repris. **Phases restructurées** :
 - [x] Phase 2a″ — **faite : forme « arche » retenue, 567 tests au vert, installée, captures téléphone à ×1,3 dans `docs/ref/parcours/2a2_*.png`, en attente de ta validation** — corrections du chemin (§3ter) : plus de badge sur le chemin, nœud récompense (gemme ou arche, à choisir sur capture JVM), espacement resserré, anneau du niveau courant sans pointillé visible ; installation, captures téléphone à ×1,3, `measure_parcours.py`
-- [ ] Phase 2b — collection de badges à paliers (§1ter, §4) + feuille de détail enrichie des nœuds du chemin (progression, XP, haptique, tremblement, animation d'obtention) + entrée « Badges · N / 23 » de l'en-tête
-- [ ] Phase 3 — tuile Niveau de l'Accueil (§5)
-- [ ] Phase 4 — montée de niveau, avec ouverture animée du cadeau quand le niveau porte une récompense (§6)
+- **Nouveau changement de conception (31/10/2026, « voie à rail », maquette D3 bleu)** : le **chemin en S, les nœuds cookie du chemin, l'arche et le dégradé de fond sont ABANDONNÉS** (la 2a″ ci-dessus reste faite mais ne sert plus que de source de pièces réutilisables, voir §3quater.7). Le moteur d'XP, les récompenses tous les 5 niveaux, les tests de logique et ce qui reste valable sont conservés.
+- [x] **Phase 2a‴ — écran Parcours « voie à rail »** — **faite : 573 tests au vert, installée, captures du téléphone à ×1,3 dans `docs/ref/parcours/3q_0*.png`, mesurée, en attente de ta validation**, bilan §3quater.11 (§3quater) : **remplace la 2a″ côté écran** ; rail vertical, cartes tonales, repère de rang, huit rangs et leurs formes, en-tête à nom de rang, couleur d'XP « bleu Google »
+- [ ] Phase 2b — collection de badges à paliers (§1ter, §4) + feuille de détail enrichie des lignes (progression, XP, haptique, tremblement des lignes verrouillées) + puce « Badges · N / 23 » de l'en-tête branchée (**inchangée**)
+- [ ] Phase 3 — tuile Niveau de l'Accueil (§5) : forme du rang + accent bleu
+- [ ] Phase 4 — montée de niveau (§6) : écran renforcé quand on passe un rang ; ouverture animée du cadeau quand le niveau porte une récompense ; accent bleu
 
-**Statut : plan validé le 31/10 ; 2a″ codée, voir la ligne ci-dessus.**
+**Statut : 2a‴ faite et installée ; prochaine étape après ta validation : 2b (collection de badges à paliers, feuille de détail enrichie, puce « Badges »).**
 
 ## 0. Ce que montrent tes captures (lu, pas supposé)
 
@@ -274,6 +276,8 @@ Arrêt à la fin de la phase, tableau « Référence / PushBlock / écart » non
 
 ## 3. Phase 2a — Parcours : liste, chemin, nœuds, en-tête
 
+> **Remplacé côté écran par §3quater (31/10/2026, « voie à rail »)** : le chemin en S, les nœuds cookie et l'en-tête décrits dans §3 et §3ter sont abandonnés ; ils restent ici comme historique et comme source des pièces réutilisées (liste en §3quater.7).
+
 Fichiers : `JourneyScreen.kt` (réécrit), `ui/components/JourneyNodes.kt` (réécrit), nouveau `journey/ParcoursItems.kt` (liste d'items, pure), `ParcoursPath.kt` (géométrie du chemin, pure), `ui/theme/Color.kt` (tokens), `ui/theme/Theme.kt`/`PbDims` (dimensions), `Type.kt` (styles Parcours), `MainShell.kt` (aucun changement attendu), `docs/DESIGN.md`.
 
 ### 3.1 Liste
@@ -354,6 +358,8 @@ Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière 
 
 ## 3ter. Phase 2a″ — corrections du chemin (changement de conception)
 
+> **Remplacée par §3quater.** Faite et installée le 31/10, mais l'écran sera réécrit en 2a‴ (arche, gemme, nœuds, tracé et anneau jetés).
+
 Tout ce qui est conservé : tracé, en-tête, police, animations d'XP, tests, textes de l'objectif 7 jours, mini-phase 2a′. Ce qui change :
 
 1. **Le chemin ne contient plus aucun badge** : niveaux 1 à 50 + un **nœud récompense juste après chaque niveau multiple de 5** (5, 10 … 50) = **60 nœuds** (au lieu de 68). Il se remplit toujours dans l'ordre. Suppressions : `ParcoursItem.Badge`, `ParcoursItems.BADGES_AFTER_LEVEL`, le cas « badge obtenu au-dessus du niveau courant », les phrases TalkBack de badge du chemin, et leurs tests (`ParcoursItemsTest` : badges, `ParcoursScreenTest` : badges et récompenses autour du niveau 6, `ParcoursTextTest` : phrases de badge). Le tracé est **plein jusqu'au dernier nœud obtenu ou en cours** (donc jusqu'au nœud récompense d'un niveau multiple de 5 atteint, qui est obtenu en même temps que son niveau) ; pointillé au-delà.
@@ -372,13 +378,157 @@ Tout ce qui est conservé : tracé, en-tête, police, animations d'XP, tests, te
 
 Forme du nœud récompense : **arche** (`RewardShapeInUse`, `RewardShapes.kt`). Captures du téléphone (Pixel 8 Pro, ×1,3, démarrage à froid avec `am start`) : `2a2_01_niveau_courant.png` (niveau 3), `2a2_02_niveau7_recompense.png` (niveau 7, récompense 5 obtenue), `2a2_03_bas.png`, `2a2_04_haut.png` (récompense 50 verrouillée au sommet), `2a2_05_choix_applis_indication.png` (indication sous les applis non éligibles), `2a2_06_serie_note_jvm.png` (ligne du détail Série : capture JVM, voir ci-dessous). Mesures : `python3 -I docs/ref/tools/measure_parcours.py docs/ref/parcours/2a2_01_niveau_courant.png app/build/outputs/roborazzi/parcours/measures_x1_3.json 630,920,1470,1650` : forme de niveau de l'en-tête +1,6 % de Liftoff 02 (OK, ±5 %) ; libellé du niveau courant 2 lignes (3 avant) mesuré sur le téléphone ; largeur de colonne, libellés des nœuds validés, fondu et écart en-tête / liste lus dans les mesures JVM.
 
+## 3quater. Phase 2a‴ — Parcours « voie à rail » (nouvelle conception, 31/10/2026 ; remplace la 2a″ côté écran)
+
+Références : `docs/ref/parcours/maquette/maquette_D3_bleu.png` (rendu attendu) et `maquette_D3_bleu.html` (412 px = 412 dp, couleurs, rayons et tailles exacts ; palette en commentaire de tête). Tout ce qui suit est lu dans le HTML, pas estimé.
+
+### 3quater.1 Principe
+
+Fond **neutre `#131314`**, sans dégradé (la teinte `TintJourney` de l'onglet disparaît), **aucune bordure ni contour** : uniquement des surfaces tonales. Liste verticale, niveau 1 en bas, ouverte **centrée sur la position actuelle** (`LazyColumn(reverseLayout = true)` comme avant, recentrage conservé). Un **rail vertical** à gauche porte la progression ; les lignes sont des cartes à droite du rail. Hauteurs de lignes = **hauteurs minimales** (aucune hauteur fixe pour le texte : à ×1,5 et ×2,0 les cartes grandissent). Positions horizontales et formes **mises à l'échelle de la largeur réelle** (448 dp sur le Pixel 8 Pro pour 412 dp de maquette : facteur `largeur / 412`) ; textes en sp qui suivent la police ; formes et repère grandissent un peu avec la police (`nodeScale`, borné à 1,4) pour que le chiffre reste dedans.
+
+### 3quater.2 Spécification (dp de la maquette, géométrie × largeur / 412)
+
+| Élément | Spécification |
+|---|---|
+| **En-tête fixe** | marges 16, haut 24, espace 18. Ligne 1 : **forme du rang actuel 64 dp** (couleur d'accent, niveau dedans 26 sp / 600, `#062E6F`), à droite : **nom du rang 26 sp / 600** `#E2E2E2` + « Niveau 7 » 15 sp `#C6C6C6` (même ligne, bas aligné) ; barre d'XP **10 dp** (rayon 5, piste `#2A2B2C`, remplissage accent) ; « 65 / 175 XP » 14 sp `#A9B1B0`. Ligne 2 : deux **puces** (40 dp, rayon 20, `#1E1F20`, sans bordure, 15 sp `#E2E2E2`, marge intérieure 16) : « Récompense · niveau 10 » (icône cadeau 18 dp accent) et « Badges · 5 / 23 » (chevron 16 dp `#C6C6C6`), espace 8 |
+| **Fondu** | masque en dégradé de 28 dp entre l'en-tête et la liste (remplace les 24 dp de la 2a″) |
+| **Rail** | à x = 40 (centre 44), largeur **8 dp**, coins ronds (4) ; piste `#262728` sur toute la hauteur de la liste ; **partie remplie en accent du bas jusqu'au repère** |
+| **Points du rail** | à hauteur du centre de chaque ligne de niveau : à venir = **10 dp `#3A3B3C`** ; atteint = **14 dp accent avec un anneau de 3 dp de la couleur du fond `#131314`** ; une récompense obtenue a aussi son point atteint |
+| **Repère du joueur** | forme de son **rang** en accent, **52 dp**, centre sur le rail, **numéro du niveau 20 sp / 700 `#062E6F`**, centré verticalement sur la carte de progression |
+| **Cartes** | x = 80, largeur 316 (marge droite 16), espace vertical 20 entre lignes (16 sous une bannière) |
+| Niveau atteint | **min 52 dp**, rayon 26, `#1E1F20`, marge 0 / 18 ; « Niveau 6 » 16 sp / 500 `#E2E2E2` ; à droite coche 16 dp `#82DA8A` + date « 30 oct. » 14 sp `#A9B1B0` |
+| Niveau à venir | **min 52 dp**, rayon 26, `#1A1B1C` ; « Niveau 9 » 16 sp `#8A9190` (le **prochain** niveau en `#A9B1B0`, comme « Niveau 8 » sur la maquette) |
+| **Carte de progression** (une seule, **pas** de carte séparée pour le niveau actuel) | **min 104 dp**, rayon 28, fond conteneur `#284777`, marge 18 / 20, espace 10 ; « Vers le niveau 8 » 18 sp / 600 + « 37 % » 15 sp / 600 à droite (`#D3E3FD`) ; barre **8 dp** (piste noir 28 %, remplissage accent) ; « Encore 110 XP » 14 sp `#D3E3FD` à 80 % |
+| Récompense verrouillée | **min 88 dp**, rayon 28, `#1A1B1C`, marge 0 / 16, espace 16 ; vignette **56 dp** rayon 20 `#262728` avec le cadeau 28 dp `#A3A9A8` ; « Récompense mystère » 17 sp / 500 `#C6C6C6` ; « Niveau 10 · dans 3 niveaux » 14 sp `#8A9190` |
+| Récompense obtenue | même gabarit, carte `#1E1F20`, vignette `#284777` avec cadeau `#D3E3FD` ; « Récompense du niveau 5 » 17 sp / 500 `#E2E2E2` ; « Obtenue le 29 oct. » 14 sp accent |
+| **Bannière de rang** | pleine largeur (x = 16, largeur 380), **min 84 dp**, rayon 28, `#1E1F20`, marge 0 / 18, espace 14 ; forme du rang 48 dp (**non atteint : `#2E3031` + cadenas 20 dp `#A3A9A8`** ; **atteint : accent**) ; ligne 13 sp `#A9B1B0` : « Rang suivant · niveau 10 » (le prochain rang), « Rang à venir · niveau 20 » (les suivants), « Rang atteint le 30 oct. » ; nom du rang 21 sp / 600 `#E2E2E2` |
+| Barre de navigation | inchangée (`#1E1F20`, 80 dp) |
+
+Palette « bleu Google » (devient **la couleur de l'XP partout**) : accent **`#A8C7FA`** (= `PbColors.AccentBlue`, déjà existant), texte sur accent **`#062E6F`**, conteneur d'accent **`#284777`**, texte sur conteneur **`#D3E3FD`**. Nouveaux jetons `PbColors` : `XpAccent` (alias d'`AccentBlue`), `OnXpAccent`, `XpContainer`, `OnXpContainer`, `RailTrack` `#262728`, `RailDotUpcoming` `#3A3B3C`, `CardReached` `#1E1F20`, `CardUpcoming` `#1A1B1C`, `CheckGreen` `#82DA8A`, `HeaderBarTrack` `#2A2B2C`, `RankLockedShape` `#2E3031`, textes `#E2E2E2` / `#C6C6C6` / `#A9B1B0` / `#8A9190` ; dimensions dans `ParcoursDims` (remplacé). Les couleurs de métriques (Pompes teal, Série orange…) **ne changent pas**.
+
+### 3quater.3 Rangs (nouveau : `xp/Ranks.kt`, pur)
+
+Huit rangs ; **le nom du rang est le titre du joueur** :
+
+| Niveaux | Rang | Forme (`androidx.graphics.shapes`, `material3` 1.4.0 n'a pas `MaterialShapes`) |
+|---|---|---|
+| 1–2 | Doomscroller | cercle |
+| 3–5 | PNJ | carré arrondi |
+| 6–9 | Civil | trèfle 4 lobes (existant, `RadialShapeOutline(4, 0,14)`) |
+| 10–19 | Athlète | cookie 9 lobes (existant, `CookieShape(9, 0,06)`) |
+| 20–29 | Machine | sceau 12 pétales (existant, `Seal.kt`) |
+| 30–39 | Master | soleil, équivalent M3 « Sunny » (étoile à 8 pointes arrondies) |
+| 40–49 | Légende | étoile éclatée, équivalent M3 « Burst » (12 pointes) |
+| 50 | Gigachad | forme unique : **trois candidates montrées en capture JVM** (couronne à 5 pointes, écu, étincelle à 4 branches concaves), tu choisis |
+
+`Rank(id, nom, niveau de départ, forme)`, `Ranks.of(niveau)`, `Ranks.next(niveau)`, date d'obtention d'un rang = date du premier niveau du rang (`levelDays`). Je montre **les neuf formes** (huit rangs + variantes du dernier) en une capture JVM à ×1,3 (grises et en accent) **avant de figer** (`docs/ref/parcours/rank_shapes_jvm.png`). La forme du rang est utilisée par le repère, l'en-tête, la tuile / badge de niveau de l'Accueil (phase 3) et l'écran de montée de niveau (phase 4). **Passer un rang = écran de montée de niveau renforcé (phase 4).**
+
+### 3quater.4 Modèle des lignes (pur, testé ; remplace `ParcoursItem` / `ParcoursItems`)
+
+De bas en haut, pour chaque niveau L de 1 à 50 :
+- **bannière du rang** si L ouvre un rang (L = 1, 3, 6, 10, 20, 30, 40, 50) : elle **tient lieu de ligne de niveau** pour L (la maquette n'a pas de ligne « Niveau 10 » sous la bannière d'Athlète) ;
+- sinon **ligne de niveau** : atteint (L < niveau actuel), **carte de progression** (L = niveau actuel : « Vers le niveau L + 1 », elle remplace la ligne de niveau), à venir (L > niveau actuel) ;
+- si L ouvre un rang **et** est le niveau actuel : la bannière (atteinte) **puis** la carte de progression au-dessus ;
+- **récompense du niveau L** si L est multiple de 5, juste après (au-dessus de) la ligne ou la bannière de L.
+Au niveau 50 et au-delà : plus de carte de progression ; le repère se pose sur la bannière Gigachad ; l'en-tête continue (Niveau 51, XP). Environ 60 lignes. États TalkBack et dates : `ParcoursText` réécrit (voir 3quater.9).
+
+### 3quater.5 Mouvement
+
+À l'ouverture : le **rail se remplit du bas jusqu'à la position du joueur** (depuis la dernière valeur affichée, mémoire de processus comme `ShownXpMemory`), puis le **repère arrive avec un léger rebond** (ressort, échelle 0,6 → 1), puis **respire doucement en boucle** (échelle 1 ↔ 1,05, ~2,4 s). La barre d'XP de l'en-tête et celle de la carte de progression se remplissent depuis la valeur précédente (déjà en place : `rememberShownFraction`). **Tout est coupé si « Supprimer les animations » est activé** (`LocalMotionEnabled` : rail posé, repère posé, pas de respiration) ; la boucle ne tourne que l'application au premier plan.
+
+### 3quater.6 Couleur d'XP bleue partout
+
+Barre d'XP de l'écran de fin de défi libre (aujourd'hui `ParcoursTeal`), barre et anneau de la phase 3 (Accueil), écran de montée de niveau (phase 4), en-tête et rail du Parcours. Les jetons teal `Parcours*`, `RewardBlue*` et `SerieOrange*` du chemin sont **supprimés** (les séries orange et pompes teal des badges de la 2b viennent des couleurs de métriques existantes).
+
+### 3quater.7 Ce que je réutilise et ce que je jette
+
+| Réutilisé | Raison |
+|---|---|
+| `xp/*` : moteur, journal Room, courbe, règles, anti-triche, éligibilité, `XpState`, `LevelRewards`, `XpRepository` | inchangé |
+| `journey/ParcoursSemantics.kt` (`JourneyDates`, formats d'XP, structure `ParcoursText`) | textes réécrits pour les nouvelles lignes, mêmes outils |
+| `ui/components/Motion.kt` (`LocalMotionEnabled`, `MotionSettings`, `rememberShownFraction`, `ShownXpMemory`) | rail et barres |
+| `RewardIcon.kt` (cadeau Material Symbols) | vignette de récompense et puce |
+| `PolygonShape` (`RewardShapes.kt`) | base des formes de rang |
+| `CookieShape`, `RadialShapeOutline`, `Seal.kt` | formes des rangs 3, 4 et 5 |
+| `CenterOnCurrent` (recentrage mesuré) et le fondu `fadingTop` de `JourneyScreen.kt` | repris (fondu 28 dp) |
+| `PbSheet`, feuille de détail simple | taps en 2a‴, enrichie en 2b |
+| Tests de logique du moteur (565), `MotionTest`, `GoalCardTextTest`, `StreakNoteTest`, infrastructure Roborazzi / Robolectric, `truncated()` et les assertions de libellés, test de centrage, tests de sémantique (réécrits pour les nouvelles phrases) | validés |
+| `LevelRewards`, récompenses aux niveaux 5, 10 … 50 | conservées |
+| Textes de l'objectif 7 jours, mini-phase 2a′ | inchangés |
+| `docs/ref/tools/measure_parcours.py` (structure) | réécrit pour comparer à la maquette |
+
+| Jeté | Raison |
+|---|---|
+| `journey/ParcoursPath.kt` + `ParcoursPathTest` (tracé en S, jonctions, `REACH`) | plus de chemin en S |
+| `ui/components/ParcoursNodes.kt` (nœuds cookie, `ReliefNode`, `XpRing`, `LevelNodeView`, `RewardNodeView`, arche / gemme, `rewardColors`) et le relief de 6 dp | « aucune bordure ni contour », surfaces tonales ; l'anneau d'XP devient la carte de progression |
+| `RewardShapes.kt` : `RewardShapeChoice`, gemme, arche | abandonnés (seul `PolygonShape` reste) |
+| `ParcoursItems.kt` (`pathIndex`, `ParcoursItem.Level/Reward`, nœud courant) | remplacé par le modèle de lignes 3quater.4 |
+| `ParcoursDims` (nœuds, anneau, tracé, pointillés, relief), jetons teal `Parcours*`, `RewardBlue*`, `TintJourney` | remplacés par les jetons et dimensions de 3quater.2 |
+| Tests : `ParcoursPathTest`, `noPathInsideTheXpRing`, `pathUnderLabels`, `RewardShapesCaptureTest`, tests des nœuds de la 2a″ | sans objet |
+| Réglages `REACH`, `rowPadding` de la 2a″ | idem |
+| Captures `docs/ref/parcours/2a2_*.png` | gardées comme historique, plus une référence |
+
+### 3quater.8 Fichiers
+
+Nouveaux : `xp/Ranks.kt`, `journey/ParcoursRows.kt` (modèle de lignes), `ui/components/RankShapes.kt` (formes et vue `RankBadge`), `ui/components/ParcoursRail.kt` (rail, points, repère, animation), `ui/theme/ParcoursDims.kt` (réécrit). Réécrits : `ui/screen/JourneyScreen.kt`, `journey/ParcoursSemantics.kt`, `ui/theme/Color.kt` (jetons), `ui/screen/MainShell.kt` (fond neutre pour l'onglet Parcours), `ui/screen/FreeChallengeFlow.kt` (barre d'XP bleue), tests `parcours/*`, `docs/ref/tools/measure_parcours.py`, `docs/DESIGN.md`. Supprimés : voir « Jeté ».
+
+### 3quater.9 Vérifications
+
+- **Captures JVM** (Robolectric natif, 448 × 997 dp à 3 px/dp) à **×1,0 / 1,3 / 1,5 / 2,0** pour : début (niveau 1, 0 XP), niveau 7 (milieu de rang, prochain rang visible), niveau 10 (rang atteint + récompense), niveau 50, niveau 55. **Rien ne se coupe** (aucun libellé ni forme tronqué, 2 lignes au plus par texte, cartes qui grandissent), le repère est centré sur la carte de progression (± 1 dp), le rail rempli finit au repère, aucun recouvrement entre repère et cartes, ouverture centrée (± 10 %).
+- **Sémantique TalkBack** (une ligne = un élément avec un nom complet, rôle bouton, clic) ; textes exacts : « Niveau 6, atteint le 30 octobre » · « Niveau 9, verrouillé » · « Vers le niveau 8, 37 %, encore 110 XP » (avec `progressBarRangeInfo`) · « Rang suivant Athlète, niveau 10, verrouillé » · « Rang Civil, atteint le 30 octobre » · « Récompense mystère, niveau 10, verrouillé, dans 3 niveaux » · « Récompense du niveau 5, obtenue le 29 octobre » · en-tête : « Civil, niveau 7, 65 sur 175 XP » ; le repère est décoratif (masqué).
+- **Mouvement** : les deux cas (animations autorisées / supprimées) testés en JVM pour le rail, le repère et la respiration (valeurs initiales, finales, monotonie, absence de boucle quand coupé).
+- **Captures téléphone à ×1,3 uniquement** (niveau actuel, bas avec la bannière Doomscroller, haut avec Gigachad, récompense obtenue et verrouillée, bannière « Rang suivant »), démarrage à froid avec `am start` ; si le téléphone est débranché je m'arrête et te demande de le connecter.
+- **Mesures ±5 % par rapport à `maquette_D3_bleu.png`, normalisées par la largeur d'écran** (`measure_parcours.py` réécrit) : forme de rang de l'en-tête (64 / 412), x et largeur du rail (40 / 412, 8 / 412), x et largeur des cartes (80 / 412, 316 / 412), hauteur d'un niveau atteint (52 / 412), de la carte de progression (104 / 412), d'une récompense (88 / 412), d'une bannière (84 / 412), repère (52 / 412), hauteur des puces (40 / 412) ; détection par couleur sur les captures (accent `#A8C7FA` pour le rail rempli, fonds de cartes `#1E1F20` / `#1A1B1C` / `#284777`). Les hauteurs dépendant du texte (police réelle sur le téléphone, plus grande que celle de la maquette) sont comparées sur les hauteurs minimales.
+
+### 3quater.10 Questions et ambiguïtés (mon choix par défaut entre parenthèses)
+
+1. **Ordre récompense / rang aux niveaux 10, 20, 30, 40, 50.** La maquette place la récompense 10 *sous* la bannière d'Athlète (donc avant d'atteindre le niveau 10), alors qu'à 5 la récompense est *au-dessus* du niveau 5 (après lui). (Défaut : récompense **juste après son niveau**, donc au-dessus de la bannière du rang qui commence à ce niveau ; la maquette n'est suivie qu'à 5, 15, 25, 35, 45.) Dis-moi si tu veux l'ordre de la maquette partout.
+2. **La bannière tient lieu de ligne de niveau** pour le premier niveau d'un rang (comme la maquette, qui n'a pas de ligne « Niveau 10 »). Donc pas de ligne « Niveau 1 », « Niveau 3 », « Niveau 6 », etc., et pas de date de niveau pour ceux-là (la date est celle du rang).
+3. **Position du repère** : au centre de la carte de progression, comme sur la maquette (défaut). Autre lecture possible de « position exacte (progression d'XP entre deux niveaux) » : le décaler dans la hauteur de la carte selon les 37 %.
+4. **Points du rail** : un par ligne de niveau et par récompense obtenue ; **pas** de point sur les bannières ni sur les récompenses verrouillées (la maquette n'en montre pas).
+5. **Puce « Récompense · niveau 10 »** : un appui fait défiler la liste jusqu'à cette récompense (défaut, utile et peu coûteux). Elle disparaît après la récompense 50.
+6. **Puce « Badges · N / 23 »** : affichée dès la 2a‴ mais **inerte et à « 0 / 23 »** tant que le modèle de paliers (2b) n'existe pas ; branchée en 2b.
+7. **Niveau 50 et au-delà** : plus de carte de progression, le repère sur la bannière Gigachad, l'en-tête continue.
+8. **Largeur** : géométrie à l'échelle de `largeur / 412` (donc ±5 % en fractions de la largeur) ; textes en sp. Sur 448 dp le rail est donc à 43,5 dp du bord.
+9. **Forme Gigachad** : trois candidates en capture, tu choisis.
+10. **Date courte** : « 30 oct. » sans année (avec l'année si elle diffère de l'année en cours).
+
+### 3quater.11 Bilan de la phase 2a‴ (31/10/2026, avant installation)
+
+**Formes de rang figées** : Doomscroller cercle, PNJ carré arrondi, Civil trèfle 4 lobes, **Athlète fleur à 6 pétales**, **Machine cookie 9 lobes**, **Master soleil à 8 pointes nettes** (rayon intérieur 0,68, arrondi en bout 0,04), Légende étoile éclatée à 12 pointes, **Gigachad couronne** ; le numéro de la couronne est centré dans sa bande rectangulaire (76 % de la hauteur), jamais sur les pointes (`RankShapes.numberCenter`, utilisé par `RankBadge` : repère, en-tête, bannières ; Accueil et montée de niveau l'utiliseront aussi). Planche : `docs/ref/parcours/rank_shapes_jvm.png`. Le sceau 12 pétales n'est plus utilisé par aucun rang.
+
+**Fait** : `xp/Ranks.kt`, `journey/ParcoursRows.kt` (modèle de lignes : bannière à la place du niveau d'ouverture d'un rang, carte de progression à la place du niveau actuel, récompense juste après son niveau), `journey/ParcoursSemantics.kt` (textes visibles et TalkBack), `ui/components/RankShapes.kt` (`RankBadge`, `PolygonShape`, `shapeScale`), `ui/components/Motion.kt` (`rememberMarkerScale` : rebond puis respiration, coupé sans animations ; `ProcessShownRail`), `ui/screen/JourneyScreen.kt` (réécrit : en-tête, puce « Récompense » qui fait défiler, liste inversée, rail par tranches de ligne, repère, cartes), `ui/theme/ParcoursDims.kt` (dimensions de la maquette), jetons `PbColors` (`XpAccent`…, `RailTrack`, `CardReached`…), onglet Parcours sans teinte (`Tab.JOURNEY` : null), barre d'XP de l'écran de fin de défi libre en bleu. **La puce « Badges » est masquée** jusqu'à la 2b. Supprimés : tracé en S, nœuds cookie, arche / gemme, relief, jetons teal.
+
+**Tests** (573, tous au vert) : modèle de lignes et rangs (pur), textes TalkBack exacts, captures JVM à ×1,0 / 1,3 / 1,5 / 2,0 (niveaux 1, 7, 10, 50, 55) avec assertions : aucun texte tronqué ni sur plus de 2 lignes, bords gauche et droit des cartes à ±2 px de la maquette, hauteurs minimales de la carte de progression, d'un niveau et d'une récompense à ±2 dp de la maquette à ×1,0, repère centré sur la carte (± 1,5 dp) et sur le rail à toutes les échelles et sans toucher les cartes, rail rempli (accent) sous le repère et piste au-dessus (pixels), ouverture centrée (± 10 %), puce « Récompense » qui amène la récompense 10 au centre, aucune puce après la récompense 50, aucune puce « Badges », repère décoratif sans sémantique, repère sur la bannière Gigachad sans carte de progression à partir du niveau 50 ; mouvement : `MotionTest` (remplissage, deux cas animations autorisées / supprimées).
+
+**Mesures ±5 % par rapport à `maquette_D3_bleu.png`**, normalisées par la largeur d'image (`python3 -I docs/ref/tools/measure_parcours.py docs/ref/parcours/3q_L7_jvm_x1_0.png --heights`, capture JVM à ×1,0 = hauteurs minimales) :
+
+| Mesure | Maquette | PushBlock | Écart | ±5 % |
+|---|---|---|---|---|
+| Centre du rail → bord gauche des cartes | 0,0897 | 0,0874 | −2,6 % | OK |
+| Marge droite des cartes | 0,0370 | 0,0387 | +4,5 % | OK |
+| Largeur de la carte de progression | 0,7778 | 0,7671 | −1,4 % | OK |
+| Largeur de la bannière de rang | 0,9373 | 0,9226 | −1,6 % | OK |
+| Forme du rang de l'en-tête | 0,1510 | 0,1555 | +3,0 % | OK |
+| Niveau atteint / à venir : hauteur | 0,1282 | 0,1265 | −1,3 % | OK |
+| Carte de progression : hauteur | 0,2564 | 0,2522 | −1,6 % | OK |
+| Récompense : hauteur | 0,2165 | 0,2135 | −1,4 % | OK |
+| Puce : hauteur | 0,0997 | 0,0967 | −3,0 % | OK |
+| Rail : largeur | 0,0199 | 0,0186 | −6,7 % | OK : 1 px sur 26, sous la précision de mesure |
+
+Le PNG de la maquette est **rogné d'environ 4 px à gauche** (le bord des cartes est à 65 px au lieu de 68,2) : les positions absolues x ne sont donc pas comparables et sont remplacées par des distances relatives (centre du rail → cartes, marge droite). La hauteur de la bannière du haut n'est pas comparable non plus (le fondu de 28 px du PNG en rogne le début). **Largeur du rail** : 6,7 % d'écart mesuré, soit 1 px sur 26 (la maquette fait 7 px sur 351, PushBlock 25 px sur 1344, bords adoucis) : **c'est sous la précision de mesure** (un pixel d'arrondi de bord), pas un écart de conception (8 dp × 448 / 412 = 8,7 dp, soit 26,1 px) ; décision de Damien : ne rien changer. À ×1,3 sur le téléphone, la forme de l'en-tête sera 15 % plus grande par conception (`shapeScale`).
+
+**Captures du téléphone (Pixel 8 Pro, ×1,3, démarrage à froid avec `am start`, niveau 7)** : `3q_01_niveau_actuel.png` (carte de progression, repère, bannière « Rang suivant · niveau 10 », bannière « Rang atteint » et récompense 5 obtenue), `3q_02_recompense_verrouillee.png` (après un appui sur la puce « Récompense · niveau 10 » : récompense mystère centrée, « Niveau 10 · dans 3 niveaux », bannière Athlète verrouillée), `3q_03_bas.png` (bannière Doomscroller, PNJ, extrémité arrondie du rail), `3q_04_haut.png` (récompense 50 et bannière Gigachad verrouillée avec la couronne grise et son cadenas). Police Google Sans Flex affichée. Dates « 31 oct. » : les niveaux 1 à 7 ont été atteints aujourd'hui avec les boutons de test.
+
+**Mesure sur la capture du téléphone** (`python3 -I docs/ref/tools/measure_parcours.py docs/ref/parcours/3q_01_niveau_actuel.png`) : centre du rail → cartes −2,6 %, marge droite +4,5 %, largeur des cartes −1,4 %, largeur des bannières −1,6 % (OK) ; rail −6,7 % (1 px, voir ci-dessus) ; forme du rang de l'en-tête +18,3 % = +3,0 % de la maquette × 1,15 de `shapeScale` à ×1,3, par conception. Les hauteurs ne se mesurent pas sur cette capture (un texte de 18 sp × 1,3 dépasse les minimums de la maquette : carte de progression +12,3 %, récompense +26,1 % parce que le titre passe sur deux lignes ; et les cartes coupées par la barre de navigation faussent la détection) : elles se lisent sur la capture JVM à ×1,0 ci-dessus.
+
 ## 4. Phase 2b — collection de badges, feuille de détail enrichie, interactions, animations, TalkBack
 
 - **Collection de badges à paliers** : modèle `BadgeFamily` et moteur (§1ter), écran « Badges » (grille 3 colonnes, 2 colonnes aux grandes polices), feuille des paliers, snackbar « Badge Pompes II · +75 XP », TalkBack par tuile, entrée « Badges · N / 23 » de l'en-tête du Parcours ; remplacement de `XpBadge` (8 badges) partout (`XpEngine.badges`, `XpState`, `XpRepository` file de snackbars, `MainShell`, panneau debug « Débloquer le prochain badge » → « Débloquer le prochain palier »), tests (compteurs, idempotence, éligibilité, `week_no_joker`, ordre des paliers, grille à 4 échelles, textes).
-- **Tap** sur un nœud du chemin (niveau ou récompense) : haptique (`ContextClick`) + `PbSheet` avec : condition, progression, date d'obtention (ou « Pas encore obtenu »), XP rapportée. Détails par type :
+- **Tap** sur une ligne du Parcours (niveau, récompense, bannière de rang) : haptique (`ContextClick`) + `PbSheet` avec : condition, progression, date d'obtention (ou « Pas encore obtenu »), XP rapportée. Détails par type :
   - Niveau : condition « Atteindre N XP », progression « 40 / 75 XP », date d'atteinte (dérivée du journal) ; un niveau ne rapporte pas d'XP → affiche la récompense (« Récompense mystère » tant qu'elle n'est pas codée).
   - Récompense : « Récompense du niveau N, se révèle plus tard », progression vers ce niveau.
-- **Nœud verrouillé** : haptique `Reject` en plus, et **tremblement horizontal** (± quelques dp, 3 oscillations, ~300 ms).
+- **Ligne verrouillée** : haptique `Reject` en plus, et **tremblement horizontal** (± quelques dp, 3 oscillations, ~300 ms).
 - **Animation d'obtention** : rebond (ressort) + particules (≈ 14, couleurs de l'appli : teal, orange, blanc cassé, fondu) **uniquement** quand un nœud vient d'être obtenu, **une seule fois** (clé dans `animatedKeys`, DataStore). Jouée quand le nœud est réellement visible lors d'une visite du Parcours (si le nœud est hors écran, elle attend qu'il y entre : Q7). Aucune particule au tap dans le vide.
 - **« Supprimer les animations »** : `Settings.Global.ANIMATOR_DURATION_SCALE` lu (`ContentObserver`) dans un helper unique `rememberMotionEnabled()` ; à 0 : pas de rebond, pas de particules, pas de tremblement (l'haptique reste) ; état final directement. Je ne peux pas basculer ce réglage moi-même : **je te demanderai de le basculer** pour vérifier.
 - **TalkBack** : une seule `Modifier.semantics(mergeDescendants = true)` par nœud, libellé inclus dans le bouton (le texte voisin est fusionné au nœud, plus d'élément orphelin), `Role.Button`, `onClickLabel`. Exemples : « Niveau 3, en cours, 40 sur 75 XP », « Récompense mystère, niveau 10, verrouillé » ; collection : « Pompes, palier 2 sur 5, 340 sur 500 pour le palier 3 ». Progression de l'anneau exposée (`progressBarRangeInfo`). Ordre de lecture = ordre visuel (du haut vers le bas) : `traversalIndex`. Les phrases viennent d'une fonction pure testée par des tests unitaires.
@@ -390,7 +540,7 @@ Forme du nœud récompense : **arche** (`RewardShapeInUse`, `RewardShapes.kt`). 
 
 ## 5. Phase 3 — tuile Niveau de l'Accueil (badge de niveau compact)
 
-- `TopRow` (`HomeScreen.kt:261-`), à droite de la chip flamme : forme de niveau (cookie, numéro dedans) + **fine barre d'XP** à côté, dans une zone tactile de 48 dp (comme le chip flamme, `HomeScreen.kt:268`). Tap → `onTab(Tab.JOURNEY)` (`onOpenJourney` existe, `HomeScreen.kt:123`).
+- `TopRow` (`HomeScreen.kt:261-`), à droite de la chip flamme : **forme du rang** (§3quater.3, accent bleu, numéro du niveau dedans) + **fine barre d'XP** bleue à côté, dans une zone tactile de 48 dp (comme le chip flamme, `HomeScreen.kt:268`). Tap → `onTab(Tab.JOURNEY)` (`onOpenJourney` existe, `HomeScreen.kt:123`).
 - Suit l'échelle de police : forme et barre grandissent avec la police (même mécanisme qu'en 3.3), jamais coupés ; la rangée garde sa zone tactile, passe à la ligne ou réduit la barre avant de déborder.
 - Sémantique : « Niveau 3, 40 sur 75 XP. Ouvrir le Parcours ».
 - La tuile Niveau de la page 2 (`HomeTileId.LEVEL`) passe à l'XP (déjà faite en phase 1 pour le texte).
@@ -398,7 +548,7 @@ Forme du nœud récompense : **arche** (`RewardShapeInUse`, `RewardShapes.kt`). 
 
 ## 6. Phase 4 — montée de niveau (avec ouverture animée du cadeau)
 
-- Écran plein écran `LevelUpScreen` (nouveau composable, `ui/screen/LevelUpScreen.kt`), inspiré de `04` et `05` : fond assombri (scrim), « Niveau N » qui apparaît (grosses lettres espacées, accent teal sur le chiffre, équivalent de « LEVEL UP ! »), forme de niveau (cookie) en grand avec **halo**, ligne récompense (« ? » si un niveau à récompense a été franchi), bouton « Continuer » qui apparaît en dernier. Séquence : scrim (~250 ms) → titre → badge avec rebond et halo qui pulse → bouton en fondu. Sans animations : état final directement.
+- Écran plein écran `LevelUpScreen` (nouveau composable, `ui/screen/LevelUpScreen.kt`), inspiré de `04` et `05` : fond assombri (scrim), « Niveau N » qui apparaît (grosses lettres espacées, accent **bleu** sur le chiffre, équivalent de « LEVEL UP ! »), **forme du rang** en grand avec **halo** ; **quand le niveau franchi ouvre un rang : écran renforcé** (nom du rang en grand, forme qui change de l'ancien rang au nouveau, halo plus large, haptique plus marquée), ligne récompense (« ? » si un niveau à récompense a été franchi), bouton « Continuer » qui apparaît en dernier. Séquence : scrim (~250 ms) → titre → badge avec rebond et halo qui pulse → bouton en fondu. Sans animations : état final directement.
 - **Plusieurs niveaux d'un coup** : un seul écran, niveau final ; la récompense = « ? » si au moins un niveau à récompense a été franchi.
 - **Mécanisme** : `lastAckLevel` (DataStore). L'écran s'affiche quand `niveau dérivé > lastAckLevel`, donc robuste aux crédits de minuit, aux plusieurs niveaux, aux redémarrages ; « Continuer » écrit `lastAckLevel`.
 - **Moment (décision Q11)** : l'écran ne s'affiche **jamais pendant** un défi ni son écran de fin ; il s'affiche **au retour sur l'Accueil** (coque `Screen.HOME` visible, appli au premier plan).
@@ -452,7 +602,9 @@ Forme du nœud récompense : **arche** (`RewardShapeInUse`, `RewardShapes.kt`). 
 | B3 | Chemin = niveaux 1–50 + nœud récompense après chaque multiple de 5 ; gemme ou arche à choisir sur capture JVM ; icône `featured_seasonal_and_gifts` ; obtenu `#7FCFFF` ; contenu « Récompense mystère » (§3ter) |
 | B4 | Anciens badges du téléphone = données de test, pas de migration |
 
-Questions ouvertes (mes choix par défaut entre parenthèses, à confirmer ou corriger avec ton accord sur ce plan) :
+| B5 | **Voie à rail (31/10/2026)** : chemin en S, nœuds cookie, arche et dégradé abandonnés ; rail vertical, cartes tonales, huit rangs (Doomscroller, PNJ, Civil, Athlète, Machine, Master, Légende, Gigachad), XP en bleu Google, puces Récompense / Badges, bannières de rang (§3quater). Phases : 2a‴ remplace la 2a″ côté écran ; 2b, 3 et 4 conservées |
+
+Questions ouvertes de la voie à rail : voir §3quater.10. Questions précédentes (réponses du 31/10 : 1 = en 2b, 2 = semaine Lun–Dim close, 3 = palier acquis, 4 = un défi libre par réussite, 5 = arête `#46728C` (abandonnée avec le nœud), 6 = difficulté validée). Rappel des questions précédentes :
 1. **Entrée « Badges · N / 23 »** dans l'en-tête : en 2b avec la collection (par défaut) ou dès la 2a″ avec un N provisoire ?
 2. **« Sans joker »** = semaine Lun–Dim close, aucun joker, au moins 5 jours de données dont 5 éligibles (par défaut). Plus simple : 7 jours sans joker d'affilée sans tenir compte du calendrier ?
 3. **Série** : la série **courante** atteint le seuil (un palier déjà obtenu le reste si la série retombe) ; Série IV = 365 jours (la série n'est pas bornée par les 400 jours de stats : elle est recalculée tant qu'elle dure).

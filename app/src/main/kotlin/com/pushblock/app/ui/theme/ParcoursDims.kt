@@ -2,38 +2,43 @@ package com.pushblock.app.ui.theme
 
 import androidx.compose.ui.unit.dp
 
-/** Dimensions de l'onglet Parcours (dp de base : les nœuds grandissent avec la police, voir ParcoursNodes.nodeScale). */
+/**
+ * Dimensions de l'onglet Parcours « voie à rail », en dp **de la maquette** (412 dp de large : `docs/ref/parcours/maquette/maquette_D3_bleu.html`).
+ * La géométrie (rail, cartes, formes, hauteurs minimales) est multipliée par `largeur réelle / [REF_WIDTH]` ; les textes restent en sp.
+ */
 object ParcoursDims {
-    val LevelNode = 76.dp
-    val CurrentNode = 104.dp
-    /** Anneau d'XP autour du niveau courant : marge de chaque côté du nœud et épaisseur du trait. */
-    val CurrentRingExtra = 16.dp
-    val RingStroke = 7.dp
-    val BadgeNode = 64.dp
-    val RewardNode = 68.dp
-    val Relief = 6.dp
+    const val REF_WIDTH = 412f
 
-    /** Hauteurs minimales d'une ligne (le contenu les fait grandir). */
-    val RowLevel = 108.dp
-    val RowCurrent = 184.dp
-    val RowReward = 96.dp
-    val RowPadding = 18.dp
+    // Rail
+    val RailLeft = 40.dp
+    val RailWidth = 8.dp
+    val DotUpcoming = 10.dp
+    val DotReached = 14.dp
+    val DotRing = 3.dp
+    val Marker = 52.dp
 
-    val LabelGap = 14.dp
+    // Cartes
+    val CardLeft = 80.dp
     val SideMargin = 16.dp
+    val RowGap = 20.dp
+    val BannerGap = 16.dp
+    val LevelRowHeight = 52.dp
+    val LevelRowRadius = 26.dp
+    val ProgressHeight = 104.dp
+    val RewardHeight = 88.dp
+    val BigRadius = 28.dp
+    val Tile = 56.dp
+    val TileRadius = 20.dp
+    val TileIcon = 28.dp
+    val BannerHeight = 84.dp
+    val BannerShape = 48.dp
 
-    val PathStroke = 6.dp
-    /** Pointillés : épaisseur (part du trait plein) et intervalle. */
-    const val DottedStrokeShare = 0.8f
-    val DotSpacing = 17.dp
-    /** Pente de raccord du tracé à la jonction de deux lignes : dénivelé de référence (même valeur des deux côtés). */
-    val JunctionRise = 120.dp
+    // En-tête
+    val HeaderShape = 64.dp
+    val HeaderBar = 10.dp
+    val ProgressBar = 8.dp
+    val Chip = 40.dp
 
     /** Fondu du haut de la liste, sous l'en-tête. */
-    val TopFade = 24.dp
-
-    /** En-tête fixe. */
-    val HeaderShape = 60.dp
-    val HeaderBar = 8.dp
-    val HeaderPadding = 16.dp
+    val TopFade = 28.dp
 }

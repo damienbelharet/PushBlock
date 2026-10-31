@@ -4,6 +4,13 @@ import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -81,4 +88,30 @@ fun rememberShownFraction(target: Float, level: Int, memory: ShownXpMemory = Pro
         memory.fraction = target
     }
     return anim.value
+}
+
+/** Dernière position affichée du remplissage du rail (durée de vie du processus). */
+val ProcessShownRail = ShownXpMemory()
+
+/**
+ * Échelle du repère du joueur : arrivée avec un léger rebond (ressort, 0,6 → 1), puis respiration lente en boucle (1 ↔ 1,05). Posée à 1 quand les
+ * animations sont coupées (aucune boucle ne tourne alors).
+ */
+@Composable
+fun rememberMarkerScale(motion: Boolean = LocalMotionEnabled.current): Float {
+    val arrival = remember { Animatable(if (motion) 0.6f else 1f) }
+    LaunchedEffect(motion) {
+        if (motion) {
+            arrival.snapTo(0.6f)
+            arrival.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessLow))
+        } else {
+            arrival.snapTo(1f)
+        }
+    }
+    val breath = if (motion) {
+        rememberInfiniteTransition(label = "marker").animateFloat(
+            1f, 1.05f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath",
+        ).value
+    } else 1f
+    return arrival.value * breath
 }
