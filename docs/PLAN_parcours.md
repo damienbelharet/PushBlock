@@ -522,6 +522,106 @@ Le PNG de la maquette est **rogné d'environ 4 px à gauche** (le bord des carte
 
 **Mesure sur la capture du téléphone** (`python3 -I docs/ref/tools/measure_parcours.py docs/ref/parcours/3q_01_niveau_actuel.png`) : centre du rail → cartes −2,6 %, marge droite +4,5 %, largeur des cartes −1,4 %, largeur des bannières −1,6 % (OK) ; rail −6,7 % (1 px, voir ci-dessus) ; forme du rang de l'en-tête +18,3 % = +3,0 % de la maquette × 1,15 de `shapeScale` à ×1,3, par conception. Les hauteurs ne se mesurent pas sur cette capture (un texte de 18 sp × 1,3 dépasse les minimums de la maquette : carte de progression +12,3 %, récompense +26,1 % parce que le titre passe sur deux lignes ; et les cartes coupées par la barre de navigation faussent la détection) : elles se lisent sur la capture JVM à ×1,0 ci-dessus.
 
+## 3quinquies. Phase 2a⁗ — arènes, raretés et finale Gigachad (31/10/2026 ; prolonge la 2a‴, remplace les bannières de rang)
+
+Références : `docs/ref/parcours/maquette/maquette_E1_arenes.png` / `.html` (arène verrouillée, progression, arène atteinte), `maquette_E2_finale.png` / `.html` (finale en haut, arène Légende dessous), `maquette_E3_rangs.png` / `.html` (planche des 8 rangs). Valeurs exactes lues dans les HTML (412 px = 412 dp) ; géométrie × `largeur / 412` et textes en sp, comme pour la 2a‴.
+
+### 3quinquies.1 Arènes (remplacent les bannières de rang)
+
+- **Pas une carte** : bloc sans fond, centré, avec du vide au-dessus et en dessous ; le rail continue derrière, jamais coupé. Remplace la bannière (le premier niveau du rang reste remplacé par l'arène ; elle se place au-dessus du dernier niveau du rang précédent).
+- Contenu centré (maquette E1) : halo radial de la couleur du rang (260 dp, 20 % → 6 % à 45 % → 0 à 70 %) ; forme **104 dp** (**88 dp** pour un rang déjà passé, halo à 22 %) ; étiquette de rareté (pilule, rayon 12, marges 4 / 12, 12 sp / 600, majuscules, espacement 1,5, fond couleur à 14 %), écart 6 ; nom 30 sp / 600 `#E2E2E2` ; ligne d'info 14 sp `#A9B1B0` ; phrase 15 sp en couleur du rang éclaircie (ex. `#9FD9E2` pour `#6FD8E8`), entre « ».
+- **Verrouillée** : forme à **38 %** d'opacité + cadenas (dans le corps de la forme), « Débloqué au niveau 10 · niveaux 10 à 19 ». **Atteinte** : forme pleine, « Atteint le 31 oct. · niveaux 6 à 9 ». Dernier rang avant la finale : « niveaux 40 à 49 ».
+- Hauteurs : minimales, tout grandit avec la police (pas de hauteur fixe de texte) ; la forme suit `shapeScale` borné.
+
+### 3quinquies.2 Raretés, couleurs, phrases (`xp/Ranks.kt` : champs `rarity`, `color`, `phrase`)
+
+| Rang | Rareté | Couleur | Phrase |
+|---|---|---|---|
+| Doomscroller | COMMUN | `#C4C7C5` | « Le pouce chauffe, pas les bras. » |
+| PNJ | PEU COMMUN | `#8FD8A0` | « Tu existes, c'est un début. » |
+| Civil | RARE | `#A8C7FA` | « Une vie normale, enfin. » |
+| Athlète | SUPER RARE | `#6FD8E8` | « Tu bouges plus que tu ne scrolles. » |
+| Machine | ÉPIQUE | `#CDB4FF` | « Rien ne t'arrête. » |
+| Master | MYTHIQUE | `#FFB2BC` | « Les autres prennent exemple. » |
+| Légende | LÉGENDAIRE | `#F6C944` | « Ton pouce a pris sa retraite. » |
+| Gigachad | ULTIME | dégradé `#A8C7FA → #CDB4FF → #FFB2BC → #F6C944` | « L'algorithme te supplie de revenir. » |
+
+- La couleur du rang s'applique à : forme de l'arène, halo, étiquette, **forme de l'en-tête** et **repère du rail** (chiffre dessus en version très sombre de la couleur, calculée par teinte conservée / luminosité basse, **contraste ≥ 4,5:1 testé pour chacune des 8 couleurs**). Forme de l'en-tête et repère de Gigachad : couronne prismatique, chiffre sombre.
+- Restent en **bleu XP** (`#A8C7FA` / `#284777`) quel que soit le rang : rail (piste, remplissage, points), barre d'XP de l'en-tête, carte de progression, récompenses.
+- Nouveaux jetons `PbColors` : couleur de rang × 8 (+ stops du prisme), `RankOn*` calculés ; la teinte de la phrase est dérivée (mélange 25 % de blanc).
+- Formes : celles figées en 2a‴ (Légende = étoile éclatée à 12 pointes, taille 92 dp dans la maquette E2 pour compenser sa surface visuelle ; je teste 104 dp et ajuste à l'œil si elle paraît petite).
+
+### 3quinquies.3 Finale Gigachad (tout en haut, à part)
+
+- Halo multicolore (360 dp, dégradé radial doré → violet → bleu → 0), couronne prismatique **156 dp** (dégradé diagonal des 4 couleurs ; **verrouillée : 50 % + cadenas dans le corps de la couronne** ; **atteinte : pleine avec « 50 »** dans le corps — réutilise `RankShapes.numberCenter`), étiquette « ULTIME · NIVEAU MAX » (fond dégradé horizontal, 12 sp / 700, espacement 2, texte `#1A1B1C`), « Gigachad » **34 sp / 700** `#F2F2F2`, « Niveau 50 · le sommet du Parcours » 14 sp, phrase 15 sp `#E3D3F7`.
+- **Récompense du niveau 50 intégrée sous la finale** : « Récompense finale » / « Débloquée au niveau 50 » (carte 300 dp centrée, min 72, rayon 28, `#1A1B1C`, vignette 48 dp) ; obtenue : « Obtenue le … » en bleu XP. Plus de ligne de récompense 50 dans la liste.
+- **Le rail s'arrête sous la finale** avec une extrémité marquée : anneau 20 dp (bord 3 dp `#3A3B3C`, fond `#131314`) ; atteint : anneau bleu XP. Rien au-dessus (piste ni fond).
+- Atteinte : ligne d'info « Niveau max · tu continues de gagner de l'XP » ; l'en-tête continue (Niveau 51, XP) ; le repère se pose sur l'arène / la finale comme en 2a‴ pour le niveau ≥ 50.
+
+### 3quinquies.4 Corrections de textes
+
+- « dans N niveaux » **seulement sur la PROCHAINE récompense** ; les suivantes : « Niveau 50 ».
+- « Récompense du niveau 5 » → « **Récompense · niv. 5** » (tient sur une ligne à ×1,3). TalkBack garde la forme longue (« Récompense du niveau 5, obtenue le … »).
+
+### 3quinquies.5 Mouvement
+
+- Arène qui **entre à l'écran** : forme zoom 0,9 → 1 (≈ 300 ms) + halo en fondu (≈ 400 ms), une seule fois par apparition dans la composition (déclenchement par `LazyColumn`, état mémorisé par clé de rang).
+- Arène **atteinte récemment et non encore vue** : forme atténuée → pleine, **une seule fois**, avec haptique (`HapticFeedbackType`), puis marquée « vue » (préférence DataStore `seenArenaRank`, mise à jour à l'affichage).
+- **Tout coupé si « Supprimer les animations »** (`LocalMotionEnabled` : états finaux posés, pas de zoom ni de fondu ; l'haptique reste ? voir question 4).
+
+### 3quinquies.6 Modèle de lignes et sémantique
+
+- `ParcoursRows` : `RankBanner` → `Arena(rank, state{Locked, Reached, Passed}, reachedOn)` ; nouvelle ligne `Finale(state)` avec la récompense 50 intégrée ; la ligne `Reward(50)` disparaît ; `NextReward` (booléen « dans N niveaux ») calculé dans le modèle.
+- TalkBack (une arène = un élément) : « Arène Athlète, super rare, verrouillée, débloquée au niveau 10 » · « Arène Civil, rare, atteinte le 31 octobre » · « Gigachad, niveau maximum, verrouillé » / « Gigachad, niveau maximum, atteint » ; récompense finale : « Récompense finale, niveau 50, verrouillée ». Formes, halos : décoratifs.
+
+### 3quinquies.7 Fichiers
+
+Modifiés : `xp/Ranks.kt`, `journey/ParcoursRows.kt`, `journey/ParcoursSemantics.kt`, `ui/components/RankShapes.kt` (`RankBadge` en couleur de rang, couronne prismatique), `ui/components/ParcoursRail.kt` (arrêt du rail + anneau, repère en couleur de rang), `ui/components/Motion.kt` (zoom / fondu / « vue »), `ui/screen/JourneyScreen.kt` (arène, finale, en-tête en couleur de rang), `ui/theme/Color.kt`, `ui/theme/ParcoursDims.kt`, `docs/DESIGN.md`, `docs/ref/tools/measure_parcours.py`. Nouveau : `ui/components/RankArena.kt` (arène et finale). Supprimé : bannières de rang (composable et dimensions).
+
+### 3quinquies.8 Vérifications
+
+- **Captures JVM** ×1,0 / 1,3 / 1,5 / 2,0 : arène verrouillée, atteinte, passée (88 dp), les 8 rangs ; finale verrouillée et atteinte ; niveaux 1, 7, 10, 50, 55. Assertions : rien de tronqué (≤ 2 lignes par texte), arène centrée (± 1 dp), rail non coupé derrière l'arène, rail qui s'arrête sous la finale et rien au-dessus, forme 104 / 88 / 156 dp à l'échelle, repère centré sur la carte de progression comme avant.
+- **Contraste** : pour chacune des 8 couleurs, texte de l'étiquette sur son fond à 14 % et chiffre du repère / de l'en-tête sur la forme ≥ 4,5:1 (calcul WCAG dans un test pur) ; textes d'info et phrases ≥ 4,5:1 sur `#131314`.
+- **Sémantique TalkBack** : textes exacts ci-dessus (test).
+- **Mouvement** : zoom / fondu / « une seule fois » / coupé sans animations (tests purs sur les valeurs, comme `MotionTest`).
+- **Téléphone, ×1,3** (Pixel 8 Pro, `am start`, règles permanentes : aucun réglage d'accessibilité ni de densité, pas de force-stop, pas de commit, `mCurrentFocus` vérifié avant chaque tap, `adb devices` d'abord) : arène verrouillée + progression + arène atteinte, finale, récompense « Récompense · niv. 5 » sur une ligne.
+- **Mesures ±5 %** de `maquette_E1` et `maquette_E2` (normalisées par la largeur) : forme 104 / 412, forme passée 88 / 412, couronne 156 / 412, étiquette (hauteur), carte de récompense finale (300 / 412 de large), anneau (20 / 412) ; détection par couleur (forme du rang, prisme).
+
+### 3quinquies.9 Questions et ambiguïtés (mon choix par défaut entre parenthèses)
+
+1. **Verrou des arènes en forme** : le cadenas est dans le corps de la forme (cercle central 40 % de la forme), pas sur une pointe (défaut). Pour la couronne : dans la bande rectangulaire.
+2. **Récompense 5, 10 … 45 par rapport à l'arène** : le défaut de la 2a‴ (récompense juste après son niveau, donc **au-dessus de l'arène** du rang qui commence à ce niveau) est conservé.
+3. **Arène « atteinte récemment »** = rang atteint depuis moins de 7 jours et jamais affiché plein au premier plan (défaut) ; « vue » mémorisée par rang.
+4. **Haptique avec « Supprimer les animations »** : l'animation est coupée mais l'haptique est un réglage système séparé : je la garde, sauf avis contraire (défaut : on la garde).
+5. **Rang Doomscroller (niveau 1)** : arène « atteinte » dès le début (pas de verrou) ; sa date = premier niveau (défaut).
+6. **Couleur de la forme de l'en-tête de Gigachad** : couronne prismatique à partir du niveau 50 (défaut).
+7. **Phrase éclaircie** : seule la valeur de `#6FD8E8` (`#9FD9E2`) est donnée par la maquette ; les autres sont calculées (+25 % de blanc) et vérifiées ≥ 4,5:1 (défaut).
+8. **Taille de la forme Légende** : 104 dp comme les autres ; la maquette E2 la montre à 92 dp, mais E1 / E3 n'indiquent pas de compensation (défaut : 104 dp pour tous).
+9. **Une arène dont la forme est passée (88 dp)** garde sa phrase et sa ligne d'info (défaut, comme la maquette E1).
+
+### 3quinquies.10 Décisions de Damien (31/10/2026) et bilan de la phase 2a⁗
+
+**Décisions** : (3) pas de limite de 7 jours : une arène s'anime tant qu'elle n'a jamais été affichée pleine ; au premier lancement de cette version toutes les arènes déjà atteintes sont marquées vues (`ArenaSeen`, `ArenaSeenRepository`, migration lancée par `MainActivity`). (8) Légende à 104 dp (les 92 dp de E2 étaient une erreur de maquette). **Tailles d'arène** : 104 dp pour les arènes verrouillées **et** pour le rang actuel, 88 dp uniquement pour les rangs dépassés. **Retours à la ligne** : la carte « Récompense finale » a la même largeur que les autres cartes (x = 80, marge droite 16) ; sa 2ᵉ ligne est « Niveau 50 » (toujours, même quand elle est la prochaine : la puce dit « dans N niveaux ») ; finale atteinte : « Niveau max atteint » ; ces deux lignes et « Récompense · niv. 45 » tiennent sur une ligne à ×1,3 (testé). **Outil développeur** (debug uniquement, derrière `BuildConfig.DEBUG` : panneau atteint par 7 appuis sur « PushBlock ») : bouton « Aller au niveau 50 » (écrit l'XP manquante).
+
+**Fait** : `xp/Ranks.kt` (rareté, couleur, phrase, `RankColors` : teinte sombre, mélange, contraste WCAG, `ArenaSeen`), `xp/ArenaSeenRepository.kt`, `journey/ParcoursRows.kt` (`Arena`, `Finale` à la place de `RankBanner` et de la ligne récompense 50 : 59 lignes), `journey/ParcoursSemantics.kt` (textes, TalkBack), `ui/components/RankArena.kt` (arène, pilule, forme avec halo), `ui/components/Motion.kt` (`ArenaMotion`, `rememberArenaAnim`), `ui/components/RankShapes.kt` (couleur, prisme, `brush`), `ui/screen/JourneyScreen.kt` (arènes, finale, extrémité du rail, en-tête et repère en couleur du rang), `ui/theme/ParcoursDims.kt`, `docs/DESIGN.md`, `docs/ref/tools/measure_arenes.py`.
+
+**Tests** (tous au vert) : modèle (59 lignes, 7 arènes + finale en haut, récompenses 5 à 45, récompense 50 portée par la finale), textes et TalkBack exacts (« Arène Athlète, super rare, verrouillée, débloquée au niveau 10 », « Gigachad, niveau maximum, verrouillé »…), raretés / couleurs / phrases des 8 rangs, **contrastes ≥ 4,5:1** (chiffre sur chaque couleur de rang et sur chaque arrêt du prisme, étiquette sur son fond à 14 %, phrases et info sur le fond), **migration et animation des arènes** (`onFirstLaunchOfThisVersionEveryReachedArenaIsMarkedSeen`, `anArenaAnimatesUntilItHasBeenSeenFullWhateverTheDelay`), valeurs de mouvement avec et sans animations, captures JVM ×1,0 / 1,3 / 1,5 / 2,0 (arènes centrées sans fond, rail derrière, tailles 104 / 88 / 156, couleurs de chaque rang par pixels, rail sans rien au-dessus de la finale, « 50 » dans le corps de la couronne, repère sous la récompense finale).
+
+**Captures du téléphone (Pixel 8 Pro, ×1,3, `am start`)** : `docs/ref/parcours/4_01_arene_verrouillee.png`, `4_02_arene_rang_actuel.png`, `4_03_arene_depassee.png`, `4_04_finale_verrouillee.png`, `4_05_finale_atteinte.png` (+ `4_06`). Le téléphone est resté au niveau 50 (bouton « Réinitialiser l'XP » pour revenir en arrière).
+
+**Mesures ±5 %** (`python3 -I docs/ref/tools/measure_arenes.py`, largeur de la forme / largeur d'image, capture JVM ×1,0 = valeurs de conception) :
+
+| Mesure | Maquette | PushBlock | Écart |
+|---|---|---|---|
+| E1 forme verrouillée Athlète (104 / 412) | 0,2524 | 0,2426 | −3,9 % (OK) |
+| E1 forme du rang actuel Civil (104 / 412) | 0,2524 | 0,2522 | −0,1 % (OK) |
+| E1 forme d'un rang dépassé PNJ (88 / 412) | 0,2136 | 0,2135 | 0,0 % (OK) |
+| E2 couronne verrouillée (156 / 412, ×1,15 à ×1,3) | 0,4354 | 0,4353 | 0,0 % (OK) |
+
+Sur le téléphone à ×1,3 (attendu ×1,15 par `shapeScale`) : Civil 0,2902 pour 0,2903 attendu (0,0 %), Doomscroller dépassé 0,2455 pour 0,2456 (0,0 %), Athlète verrouillée 0,2790 pour 0,2903 (−3,9 %, la fleur à 6 pétales a une boîte englobante moins large que son rayon). Écart Athlète : forme de la fleur, pas de la taille.
+
+**À noter** : à ×1,3 la ligne d'info (« Débloqué au niveau 10 · niveaux 10 à 19 ») et les phrases longues passent sur 2 lignes dans l'arène (limite de 2 lignes respectée ; la colonne de texte reste à droite du rail, marges 52 dp). L'haptique de révélation utilise `HapticFeedbackType.Confirm`. Non vérifié sur téléphone : le zoom / fondu / révélation animés (vérifiés en valeurs, pas à l'œil).
+
 ## 4. Phase 2b — collection de badges, feuille de détail enrichie, interactions, animations, TalkBack
 
 - **Collection de badges à paliers** : modèle `BadgeFamily` et moteur (§1ter), écran « Badges » (grille 3 colonnes, 2 colonnes aux grandes polices), feuille des paliers, snackbar « Badge Pompes II · +75 XP », TalkBack par tuile, entrée « Badges · N / 23 » de l'en-tête du Parcours ; remplacement de `XpBadge` (8 badges) partout (`XpEngine.badges`, `XpState`, `XpRepository` file de snackbars, `MainShell`, panneau debug « Débloquer le prochain badge » → « Débloquer le prochain palier »), tests (compteurs, idempotence, éligibilité, `week_no_joker`, ordre des paliers, grille à 4 échelles, textes).

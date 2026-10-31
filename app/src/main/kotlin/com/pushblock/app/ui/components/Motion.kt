@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.launch
 
 /**
  * Animations autorisées ? Faux quand « Supprimer les animations » est activé (`ANIMATOR_DURATION_SCALE` = 0) : plus aucune animation,
@@ -114,4 +115,54 @@ fun rememberMarkerScale(motion: Boolean = LocalMotionEnabled.current): Float {
         ).value
     } else 1f
     return arrival.value * breath
+}
+
+/** Valeurs de départ / d'arrivée du mouvement des arènes (pur, testé). */
+object ArenaMotion {
+    const val ZOOM_FROM = 0.9f
+    const val DIM = 0.38f
+    const val ZOOM_MILLIS = 300
+    const val HALO_MILLIS = 400
+    const val REVEAL_MILLIS = 700
+
+    fun zoomStart(motion: Boolean) = if (motion) ZOOM_FROM else 1f
+    fun haloStart(motion: Boolean) = if (motion) 0f else 1f
+
+    /** Opacité de départ de la forme d'une arène atteinte : atténuée si elle n'a jamais été vue pleine (et animations permises), sinon pleine. */
+    fun revealStart(unseen: Boolean, motion: Boolean) = if (unseen && motion) DIM else 1f
+}
+
+/** État animé d'une arène : zoom de la forme, opacité du halo, opacité de la forme atteinte (atténuée → pleine, une seule fois). */
+class ArenaAnim(val zoom: Float, val halo: Float, val reveal: Float)
+
+/**
+ * Entrée d'une arène à l'écran : la forme zoome (0,9 → 1) et le halo apparaît en fondu ; si l'arène atteinte n'a jamais été vue pleine
+ * ([unseen]), la forme passe d'atténuée à pleine, avec [onRevealed] (haptique, marquage « vue ») à la fin. Sans animations : états finaux posés,
+ * [onRevealed] appelé tout de suite.
+ */
+@Composable
+fun rememberArenaAnim(unseen: Boolean, onRevealed: () -> Unit, motion: Boolean = LocalMotionEnabled.current): ArenaAnim {
+    val zoom = remember { Animatable(ArenaMotion.zoomStart(motion)) }
+    val halo = remember { Animatable(ArenaMotion.haloStart(motion)) }
+    val reveal = remember { Animatable(ArenaMotion.revealStart(unseen, motion)) }
+    LaunchedEffect(motion) {
+        if (!motion) {
+            zoom.snapTo(1f)
+            halo.snapTo(1f)
+        } else {
+            launch { zoom.animateTo(1f, tween(ArenaMotion.ZOOM_MILLIS, easing = EmphasizedDecelerate)) }
+            halo.animateTo(1f, tween(ArenaMotion.HALO_MILLIS))
+        }
+    }
+    LaunchedEffect(unseen, motion) {
+        if (!unseen) return@LaunchedEffect
+        if (motion) {
+            reveal.snapTo(ArenaMotion.DIM)
+            reveal.animateTo(1f, tween(ArenaMotion.REVEAL_MILLIS, delayMillis = 250, easing = FastOutSlowInEasing))
+        } else {
+            reveal.snapTo(1f)
+        }
+        onRevealed()
+    }
+    return ArenaAnim(zoom.value, halo.value, reveal.value)
 }

@@ -21,7 +21,6 @@ object ParcoursDims {
     val CardLeft = 80.dp
     val SideMargin = 16.dp
     val RowGap = 20.dp
-    val BannerGap = 16.dp
     val LevelRowHeight = 52.dp
     val LevelRowRadius = 26.dp
     val ProgressHeight = 104.dp
@@ -30,8 +29,21 @@ object ParcoursDims {
     val Tile = 56.dp
     val TileRadius = 20.dp
     val TileIcon = 28.dp
-    val BannerHeight = 84.dp
-    val BannerShape = 48.dp
+
+    // Arènes (maquettes E1, E2)
+    val ArenaShape = 104.dp
+    val ArenaShapePassed = 88.dp
+    val ArenaHalo = 260.dp
+    val ArenaPadTop = 16.dp
+    val ArenaPadBottom = 12.dp
+    val CrownShape = 156.dp
+    val FinaleHalo = 360.dp
+    val FinaleReward = 300.dp
+    val FinaleRewardHeight = 72.dp
+    val FinaleTile = 48.dp
+    val RingEnd = 20.dp
+    val RingBorder = 3.dp
+    val RailCap = 28.dp
 
     // En-tête
     val HeaderShape = 64.dp

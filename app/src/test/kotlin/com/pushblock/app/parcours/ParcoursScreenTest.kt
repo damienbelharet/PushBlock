@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -120,7 +121,7 @@ class ParcoursScreenTest {
     private fun checkFit(fontScale: Float, xp: XpState, name: String) {
         show(xp, fontScale)
         capture("${name}_x${scaleName(fontScale)}")
-        val texts = nodes("parcours_title:") + nodes("parcours_line:") + nodes("parcours_header_name") + nodes("parcours_header_xp") + nodes("parcours_header_level")
+        val texts = nodes("parcours_title:") + nodes("parcours_line:") + nodes("parcours_phrase:") + nodes("parcours_pill:") + nodes("parcours_header_name") + nodes("parcours_header_xp") + nodes("parcours_header_level")
         assertTrue("aucun texte affiché", texts.size >= 6)
         val bad = texts.filter { truncated(layout(it)) }.map { "${tag(it)}[${layout(it).lineCount} lignes]" }
         assertTrue("textes sur plus de 2 lignes ou coupés à ×$fontScale : $bad", bad.isEmpty())
@@ -130,10 +131,20 @@ class ParcoursScreenTest {
         nodes("parcours_row:", unmerged = false).forEach { row ->
             val f = frame(row)
             val key = tag(row).removePrefix("parcours_row:")
-            val banner = key.startsWith("rank:")
-            val expectedLeft = if (banner) ParcoursDims.SideMargin.value * s * density else left
-            assertEquals("bord gauche de $key", expectedLeft, f.left, 2f)
-            assertEquals("bord droit de $key", right, f.right, 2f)
+            when {
+                key == "finale" -> { // la finale : pleine largeur moins 16 dp de marge
+                    assertEquals("bord gauche de $key", ParcoursDims.SideMargin.value * s * density, f.left, 2f)
+                    assertEquals("bord droit de $key", (ParcoursDims.REF_WIDTH - ParcoursDims.SideMargin.value) * s * density, f.right, 2f)
+                }
+                key.startsWith("rank:") -> { // arène : pleine largeur, sans carte
+                    assertEquals("bord gauche de $key", list.left, f.left, 2f)
+                    assertEquals("bord droit de $key", list.right, f.right, 2f)
+                }
+                else -> {
+                    assertEquals("bord gauche de $key", left, f.left, 2f)
+                    assertEquals("bord droit de $key", right, f.right, 2f)
+                }
+            }
             assertTrue("carte $key sortie de la liste en largeur", f.left >= list.left && f.right <= list.right)
         }
     }
@@ -194,24 +205,164 @@ class ParcoursScreenTest {
         }
     }
 
-    @Test fun startOfTheJourneyHasTheBannerAtTheBottomAndTheMarkerOnTheCard() {
+    @Test fun startOfTheJourneyHasTheArenaAtTheBottomAndTheMarkerOnTheCard() {
         show(XpState.from(emptyList()), 1.3f)
         capture("L1_x1_3")
         val list = frame(one("parcours_list"))
-        val banner = frame(one("parcours_row:rank:doomscroller"))
-        assertTrue("bannière en bas de la liste", list.bottom - banner.bottom < 40f * density)
+        val arena = frame(one("parcours_row:rank:doomscroller"))
+        assertTrue("arène en bas de la liste", list.bottom - arena.bottom < 40f * density)
         val card = frame(one("parcours_row:progress:1"))
         assertEquals(card.center.y, frame(one("parcours_marker")).center.y, 1.5f * density)
     }
 
-    @Test fun fromLevelFiftyTheMarkerSitsOnTheLastBannerAndThereIsNoProgressCard() {
+    @Test fun fromLevelFiftyTheMarkerSitsAtTheEndOfTheRailUnderTheFinaleAndThereIsNoProgressCard() {
         for (level in listOf(50, 55)) {
             show(xpAt(level, into = 30), 1.3f)
             capture("L${level}_x1_3")
             assertTrue(nodes("parcours_row:progress:", unmerged = false).isEmpty())
-            assertEquals(frame(one("parcours_row:rank:gigachad")).center.y, frame(one("parcours_marker")).center.y, 1.5f * density)
+            val reward = frame(one("parcours_row:reward:50"))
+            val marker = frame(one("parcours_marker"))
+            assertTrue("repère sous la récompense finale", marker.top >= reward.bottom - 1f)
             assertEquals("Gigachad", textOf(one("parcours_header_name", unmerged = true)))
+            assertEquals("Niveau max atteint", textOf(one("parcours_line:finale", unmerged = true)))
         }
+    }
+
+    // --- arènes et finale ---
+
+    private fun shapeSize(tag: String) = frame(one(tag, unmerged = true)).width / density
+
+    @Test fun arenaShapesAre104ForLockedAndCurrentRankAnd88ForPassedRanks() {
+        show(level7, 1.0f)
+        // rang actuel (Civil) et arène verrouillée (Athlète) : 104 dp ; rang dépassé (PNJ) : 88 dp
+        assertEquals(ParcoursDims.ArenaShape.value * s, shapeSize("parcours_shape:rank:civil"), 1f)
+        scrollToTag("parcours_row:rank:athlete")
+        assertEquals(ParcoursDims.ArenaShape.value * s, shapeSize("parcours_shape:rank:athlete"), 1f)
+        scrollToTag("parcours_row:rank:pnj")
+        assertEquals(ParcoursDims.ArenaShapePassed.value * s, shapeSize("parcours_shape:rank:pnj"), 1f)
+    }
+
+    @Test fun anArenaIsCenteredHasNoCardBackgroundAndTheRailRunsBehindIt() {
+        show(level7, 1.0f)
+        scrollToTag("parcours_row:rank:athlete")
+        capture("L7_x1_0_arena")
+        val img = ImageIO.read(File("build/outputs/roborazzi/parcours/L7_x1_0_arena.png"))
+        val arena = frame(one("parcours_row:rank:athlete"))
+        val list = frame(one("parcours_list"))
+        val shape = frame(one("parcours_shape:rank:athlete", unmerged = true))
+        assertEquals("forme centrée", list.center.x, shape.center.x, 1.5f)
+        for (id in listOf("title", "line", "phrase", "pill")) {
+            val n = frame(one("parcours_$id:rank:athlete", unmerged = true))
+            assertEquals("$id centré", list.center.x, n.center.x, 1.5f)
+        }
+        // le rail (piste) continue derrière l'arène : pixel de piste entre le haut et le bas de l'arène, à gauche des textes
+        val railX = (ParcoursDims.RailLeft.value + ParcoursDims.RailWidth.value / 2) * s * density
+        val y = (arena.top + arena.bottom) / 2f
+        val p = pixel(img, railX, y)
+        assertTrue("rail derrière l'arène : ${p.toList()}", !near(p, 0x13, 0x13, 0x14, 6))
+        // pas de fond de carte : un point de l'arène hors halo (marge) est la couleur du fond
+        val corner = pixel(img, arena.right - 4f, arena.top + 2f)
+        assertTrue("sans fond : ${corner.toList()}", near(corner, 0x13, 0x13, 0x14, 12))
+    }
+
+    @Test fun theLockedArenaShapeIsDimmedAndTheReachedOneIsFullColor() {
+        show(level7, 1.0f)
+        capture("L7_x1_0_shapes")
+        val img = ImageIO.read(File("build/outputs/roborazzi/parcours/L7_x1_0_shapes.png"))
+        val reached = frame(one("parcours_shape:rank:civil", unmerged = true))
+        val rp = pixel(img, reached.center.x - reached.width * 0.30f, reached.center.y)
+        scrollToTag("parcours_row:rank:athlete")
+        capture("L7_x1_0_shapes_locked")
+        val img2 = ImageIO.read(File("build/outputs/roborazzi/parcours/L7_x1_0_shapes_locked.png"))
+        val locked = frame(one("parcours_shape:rank:athlete", unmerged = true))
+        val lp = pixel(img2, locked.center.x - locked.width * 0.30f, locked.center.y)
+        // 38 % de #6FD8E8 sur le fond (halo à peine) : nettement plus sombre que la couleur pleine ; Civil plein = #A8C7FA
+        assertTrue("forme verrouillée atténuée : ${lp.toList()}", lp[1] < 0x90 && lp[1] > 0x40)
+        assertTrue("forme atteinte pleine : ${rp.toList()}", near(rp, 0xA8, 0xC7, 0xFA, 24))
+    }
+
+    @Test fun theFinaleSitsAtTheTopTheRailStopsUnderItWithARingAndNothingAbove() {
+        show(level7, 1.3f)
+        scrollToTop()
+        capture("L7_x1_3_finale")
+        val img = ImageIO.read(File("build/outputs/roborazzi/parcours/L7_x1_3_finale.png"))
+        val finale = frame(one("parcours_row:finale"))
+        val reward = frame(one("parcours_row:reward:50"))
+        val legendTop = reward.bottom + 28f * density * s
+        assertTrue("récompense finale sous la finale", reward.top >= finale.bottom - 1f)
+        // rien sur le rail au-dessus de la finale : fond pur à la hauteur de la couronne, sur l'axe du rail
+        val railX = (ParcoursDims.RailLeft.value + ParcoursDims.RailWidth.value / 2) * s * density
+        val above = pixel(img, railX, finale.center.y)
+        assertTrue("pas de rail au-dessus : ${above.toList()}", near(above, 0x13, 0x13, 0x14, 8))
+        // sous la récompense finale : anneau puis piste jusqu'à l'arène Légende
+        val belowReward = pixel(img, railX, reward.bottom + 40f * density)
+        assertTrue("piste sous la finale : ${belowReward.toList()}", near(belowReward, 0x26, 0x27, 0x28, 10))
+    }
+
+    @Test fun theFinaleHasTheCrown156AndTheTextsOfTheMockup() {
+        show(level7, 1.0f)
+        scrollToTop()
+        assertEquals(ParcoursDims.CrownShape.value * s, shapeSize("parcours_shape:finale"), 1.5f)
+        assertEquals("Gigachad", textOf(one("parcours_title:finale", unmerged = true)))
+        assertEquals("Niveau 50 · le sommet du Parcours", textOf(one("parcours_line:finale", unmerged = true)))
+        assertEquals("« L'algorithme te supplie de revenir. »", textOf(one("parcours_phrase:finale", unmerged = true)))
+        assertEquals("ULTIME · NIVEAU MAX", textOf(one("parcours_pill:finale", unmerged = true)))
+        assertEquals("Récompense finale", textOf(one("parcours_title:reward:50", unmerged = true)))
+        assertEquals("Niveau 50", textOf(one("parcours_line:reward:50", unmerged = true)))
+        assertTrue("pas de numéro sur la couronne verrouillée", nodes("parcours_finale_number", true).isEmpty())
+    }
+
+    @Test fun theReachedFinaleShowsFiftyInTheCrownBody() {
+        show(xpAt(50, into = 5, levelDays = (2..50).associateWith { oct30 }), 1.3f)
+        scrollToTop()
+        capture("L50_x1_3_finale")
+        val crown = frame(one("parcours_shape:finale", unmerged = true))
+        val number = frame(one("parcours_finale_number", unmerged = true))
+        assertEquals("50", textOf(one("parcours_finale_number", unmerged = true)))
+        assertTrue("« 50 » dans le corps (sous les creux)", number.center.y > crown.top + crown.height * 0.55f && number.bottom <= crown.bottom)
+        assertEquals(crown.center.x, number.center.x, 1.5f)
+    }
+
+    @Test fun everyRankColorAppearsOnItsOwnArena() {
+        show(xpAt(60), 1.0f)
+        // les formes atteintes d'une même planche : on vérifie les couleurs de capture une à une en faisant défiler
+        val ranks = listOf("pnj" to intArrayOf(0x8F, 0xD8, 0xA0), "civil" to intArrayOf(0xA8, 0xC7, 0xFA), "athlete" to intArrayOf(0x6F, 0xD8, 0xE8),
+            "machine" to intArrayOf(0xCD, 0xB4, 0xFF), "master" to intArrayOf(0xFF, 0xB2, 0xBC), "legende" to intArrayOf(0xF6, 0xC9, 0x44))
+        for ((id, rgb) in ranks) {
+            rule.runOnIdle { }
+            scrollToTag("parcours_row:rank:$id")
+            capture("arena_$id")
+            val img = ImageIO.read(File("build/outputs/roborazzi/parcours/arena_$id.png"))
+            val shape = frame(one("parcours_shape:rank:$id", unmerged = true))
+            val p = pixel(img, shape.center.x - shape.width * 0.30f, shape.center.y)
+            assertTrue("$id : ${p.toList()}", near(p, rgb[0], rgb[1], rgb[2], 30))
+        }
+    }
+
+    @Test fun theFinaleTextsAndTheShortRewardTitleFitOnOneLineAtScale1_3() {
+        show(level7, 1.3f)
+        scrollToTop()
+        listOf("parcours_line:reward:50", "parcours_title:reward:50", "parcours_line:finale").forEach { assertEquals(it, 1, layout(one(it, unmerged = true)).lineCount) }
+        show(xpAt(50, into = 5, levelDays = (2..50).associateWith { oct30 }), 1.3f)
+        scrollToTop()
+        assertEquals("Niveau max atteint", textOf(one("parcours_line:finale", unmerged = true)))
+        assertEquals(1, layout(one("parcours_line:finale", unmerged = true)).lineCount)
+        assertEquals(1, layout(one("parcours_line:reward:50", unmerged = true)).lineCount)
+        scrollToTag("parcours_row:reward:45")
+        assertEquals("Récompense · niv. 45", textOf(one("parcours_title:reward:45", unmerged = true)))
+        assertEquals(1, layout(one("parcours_title:reward:45", unmerged = true)).lineCount)
+    }
+
+    private fun scrollToTop() {
+        rule.onNodeWithTag("parcours_list").performScrollToIndex(ParcoursRows.build(xpState.value).lastIndex)
+        rule.waitForIdle()
+    }
+
+    private fun scrollToTag(tag: String) {
+        val key = tag.removePrefix("parcours_row:")
+        val i = ParcoursRows.build(xpState.value).indexOfFirst { it.key == key }
+        rule.onNodeWithTag("parcours_list").performScrollToIndex(i)
+        rule.waitForIdle()
     }
 
     // --- en-tête et puces ---
@@ -221,7 +372,7 @@ class ParcoursScreenTest {
         assertEquals("Civil", textOf(one("parcours_header_name", true)))
         assertEquals("Niveau 7", textOf(one("parcours_header_level", true)))
         assertEquals("65 / 175 XP", textOf(one("parcours_header_xp", true)))
-        assertEquals("Récompense · niveau 10", textOf(nodes("parcours_chip_reward", true).single().let { n -> rule.onAllNodes(SemanticsMatcher("texte de la puce") { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text.startsWith("Récompense ·") } == true }, useUnmergedTree = true).fetchSemanticsNodes().single() }))
+        assertEquals("Récompense · niveau 10", textOf(rule.onAllNodes(SemanticsMatcher("texte de la puce") { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text.startsWith("Récompense · niveau") } == true }, useUnmergedTree = true).fetchSemanticsNodes().single()))
         // la puce « Badges » est masquée tant que la collection n'existe pas (2b)
         val all = rule.onAllNodes(SemanticsMatcher("texte « Badges »") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith("Badges") } == true }, useUnmergedTree = true)
         assertEquals(0, all.fetchSemanticsNodes().size)
@@ -261,18 +412,25 @@ class ParcoursScreenTest {
         show(level7, 1.3f)
         assertEquals("Niveau 8, verrouillé", sentence("level:8"))
         assertEquals("Niveau 9, verrouillé", sentence("level:9"))
-        assertEquals("Rang suivant Athlète, niveau 10, verrouillé", sentence("rank:athlete"))
-        assertEquals("Rang Civil, atteint le 30 octobre", sentence("rank:civil"))
-        assertEquals("Récompense mystère, niveau 10, verrouillé, dans 3 niveaux", sentence("reward:10"))
-        // le texte voisin est fusionné : pas de texte orphelin dans l'arbre fusionné, et aucune ligne de niveau avec une progression
-        assertTrue(nodes("parcours_row:", unmerged = false).all { it.config.getOrNull(SemanticsProperties.Text) == null })
         assertNull(config("level:8").getOrNull(SemanticsProperties.ProgressBarRangeInfo))
+        // le texte voisin est fusionné : pas de texte orphelin dans l'arbre fusionné
+        assertTrue(nodes("parcours_row:", unmerged = false).all { it.config.getOrNull(SemanticsProperties.Text) == null })
+        scrollToTag("parcours_row:rank:civil")
+        assertEquals("Arène Civil, rare, atteinte le 30 octobre", sentence("rank:civil"))
+        scrollToTag("parcours_row:reward:10")
+        assertEquals("Récompense mystère, niveau 10, verrouillé, dans 3 niveaux", sentence("reward:10"))
+        scrollToTag("parcours_row:rank:athlete")
+        assertEquals("Arène Athlète, super rare, verrouillée, débloquée au niveau 10", sentence("rank:athlete"))
+        scrollToTop()
+        assertEquals("Gigachad, niveau maximum, verrouillé", sentence("finale"))
+        assertEquals("Récompense finale, niveau 50, verrouillé", sentence("reward:50"))
     }
 
     @Test fun reachedRowsAndRewardsBelowThePlayer() {
         show(level10, 1.3f)
+        scrollToTag("parcours_row:rank:athlete")
         assertEquals("Niveau 9, atteint le 29 octobre", sentence("level:9"))
-        assertEquals("Rang Athlète, atteint le 29 octobre", sentence("rank:athlete"))
+        assertEquals("Arène Athlète, super rare, atteinte le 29 octobre", sentence("rank:athlete"))
         assertEquals("Récompense du niveau 10, obtenue le 29 octobre", sentence("reward:10"))
     }
 

@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
@@ -29,6 +30,7 @@ import androidx.graphics.shapes.toPath
 import com.pushblock.app.ui.theme.HealthDigit
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.xp.Rank
+import com.pushblock.app.xp.RankColors
 
 /** Forme d'un [RoundedPolygon] étirée à la taille de la zone (le contour garde ses proportions relatives). */
 class PolygonShape(private val polygon: RoundedPolygon) : Shape {
@@ -85,9 +87,11 @@ object RankShapes {
 @Composable
 fun RankBadge(
     rank: Rank, size: Dp, color: Color, modifier: Modifier = Modifier, number: String? = null, numberSize: TextUnit = TextUnit.Unspecified,
-    numberColor: Color = PbColors.OnXpAccent, numberFamily: FontFamily = HealthDigit, content: @Composable () -> Unit = {},
+    numberColor: Color = PbColors.OnXpAccent, numberFamily: FontFamily = HealthDigit, brush: Brush? = null, alpha: Float = 1f,
+    content: @Composable () -> Unit = {},
 ) {
-    Box(modifier.size(size).clip(RankShapes.of(rank)).background(color), contentAlignment = Alignment.Center) {
+    val fill = Modifier.clip(RankShapes.of(rank)).let { if (brush != null) it.background(brush, alpha = alpha) else it.background(color.copy(alpha = color.alpha * alpha)) }
+    Box(modifier.size(size).then(fill), contentAlignment = Alignment.Center) {
         if (number != null) {
             Text(
                 number, Modifier.offset(y = size * (RankShapes.numberCenter(rank) - 0.5f)), fontFamily = numberFamily, fontSize = numberSize,
@@ -103,3 +107,15 @@ fun RankBadge(
  * jamais au-delà de 1,4.
  */
 fun shapeScale(fontScale: Float): Float = (1f + (fontScale - 1f) * 0.5f).coerceIn(1f, 1.4f)
+
+/** Couleur du rang (Gigachad : premier arrêt du prisme, utiliser [rankBrush] pour le dégradé). */
+fun rankColor(rank: Rank): Color = Color(rank.colorArgb)
+
+/** Texte sombre posé sur la forme pleine d'un rang (teinte conservée, contraste ≥ 4,5:1). */
+fun rankOnColor(rank: Rank): Color = Color(if (rank.isPrism) 0xFF1A1B1C else RankColors.onColor(rank.colorArgb))
+
+/** Couleur de la phrase d'un rang. */
+fun rankPhraseColor(rank: Rank): Color = Color(if (rank.isPrism) 0xFFE3D3F7 else RankColors.phraseColor(rank.colorArgb))
+
+/** Dégradé prismatique en diagonale (forme de Gigachad), null pour les autres rangs. */
+fun rankBrush(rank: Rank): Brush? = if (rank.isPrism) Brush.linearGradient(RankColors.PRISM.map { Color(it) }) else null

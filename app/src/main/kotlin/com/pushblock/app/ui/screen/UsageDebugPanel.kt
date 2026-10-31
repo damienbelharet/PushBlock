@@ -22,7 +22,9 @@ import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.xp.AppEligibility
 import com.pushblock.app.xp.XpBadge
+import com.pushblock.app.xp.XpCurve
 import com.pushblock.app.xp.XpRepository
+import com.pushblock.app.xp.XpRules
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,6 +143,10 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
             val p = xp.progress
             XpRepository.debugAddXp(context, (p.remaining - 5).coerceAtLeast(1), StatsRepository.todayEpoch())
         }) { Text("XP = niveau suivant − 5 (puis un défi libre)") }
+        Button(
+            onClick = { XpRepository.debugAddXp(context, XpCurve.xpForLevel(XpRules.LAST_PATH_LEVEL) - xp.totalXp, StatsRepository.todayEpoch()) },
+            enabled = xp.level < XpRules.LAST_PATH_LEVEL,
+        ) { Text("Aller au niveau 50") }
         Button(onClick = { XpRepository.debugUnlockNextBadge(context, StatsRepository.todayEpoch()) }, enabled = xp.badgeDays.size < XpBadge.entries.size) {
             Text("Débloquer le prochain badge")
         }

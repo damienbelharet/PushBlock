@@ -74,46 +74,78 @@ object ParcoursText {
 
     // --- Récompense ---
 
-    fun rewardTitle(level: Int, state: RowState) = if (state == RowState.REACHED) "Récompense du niveau $level" else "Récompense mystère"
+    /** Titre visible : « Récompense · niv. 5 » (une ligne à ×1,3), « Récompense mystère » tant qu'elle n'est pas obtenue, « Récompense finale » au niveau 50. */
+    fun rewardTitle(level: Int, state: RowState) = when {
+        level == FINAL_LEVEL -> "Récompense finale"
+        state == RowState.REACHED -> "Récompense · niv. $level"
+        else -> "Récompense mystère"
+    }
 
-    fun rewardLine(level: Int, state: RowState, xp: XpState): String =
-        if (state == RowState.REACHED) "Obtenue" + (JourneyDates.short(xp.levelDays[level])?.let { " le $it" } ?: "")
-        else "Niveau $level · ${levelsAway(level - xp.level)}"
+    /** Nom TalkBack (forme longue). */
+    fun rewardSpokenName(level: Int, state: RowState) = when {
+        level == FINAL_LEVEL -> "Récompense finale"
+        state == RowState.REACHED -> "Récompense du niveau $level"
+        else -> "Récompense mystère"
+    }
+
+    /** « dans N niveaux » seulement sur la PROCHAINE récompense ; les autres : « Niveau 20 » ; la finale : « Débloquée au niveau 50 ». */
+    fun rewardLine(level: Int, state: RowState, xp: XpState): String = when {
+        state == RowState.REACHED -> "Obtenue" + (JourneyDates.short(xp.levelDays[level])?.let { " le $it" } ?: "")
+        level == FINAL_LEVEL -> "Niveau $level" // une ligne à ×1,3 ; le chip dit « dans N niveaux »
+        ParcoursRows.isNextReward(level, xp) -> "Niveau $level · ${levelsAway(level - xp.level)}"
+        else -> "Niveau $level"
+    }
 
     fun rewardState(level: Int, state: RowState, xp: XpState): String =
         if (state == RowState.REACHED) "obtenue" + (JourneyDates.spoken(xp.levelDays[level])?.let { " le $it" } ?: "")
-        else "niveau $level, verrouillé, ${levelsAway(level - xp.level)}"
+        else "niveau $level, verrouillé" + if (ParcoursRows.isNextReward(level, xp)) ", ${levelsAway(level - xp.level)}" else ""
 
-    // --- Bannière de rang ---
+    // --- Arène ---
 
-    /** « Rang suivant · niveau 10 » (le prochain), « Rang à venir · niveau 20 » (les suivants), « Rang atteint le 30 oct. ». */
-    fun bannerLine(rank: Rank, state: RowState, xp: XpState): String = when {
-        state == RowState.REACHED -> "Rang atteint" + (JourneyDates.short(xp.levelDays[rank.fromLevel])?.let { " le $it" } ?: "")
-        rank == Rank.next(xp.level) -> "Rang suivant · niveau ${rank.fromLevel}"
-        else -> "Rang à venir · niveau ${rank.fromLevel}"
+    /** « Débloqué au niveau 10 · niveaux 10 à 19 », « Atteint le 31 oct. · niveaux 6 à 9 » ; le rang 1 : « Atteint · niveaux 1 à 2 » sans date inconnue. */
+    fun arenaLine(rank: Rank, state: RowState, xp: XpState): String {
+        val range = rank.toLevel?.let { "niveaux ${rank.fromLevel} à $it" } ?: "niveau ${rank.fromLevel}"
+        val head = if (state == RowState.REACHED) "Atteint" + (JourneyDates.short(xp.levelDays[rank.fromLevel])?.let { " le $it" } ?: "")
+        else "Débloqué au niveau ${rank.fromLevel}"
+        return "$head · $range"
     }
 
-    fun bannerName(rank: Rank, state: RowState, xp: XpState): String = when {
-        state == RowState.REACHED -> "Rang ${rank.title}"
-        rank == Rank.next(xp.level) -> "Rang suivant ${rank.title}"
-        else -> "Rang à venir ${rank.title}"
-    }
+    fun arenaPhrase(rank: Rank) = "« ${rank.phrase} »"
 
-    fun bannerState(rank: Rank, state: RowState, xp: XpState): String =
-        if (state == RowState.REACHED) "atteint" + (JourneyDates.spoken(xp.levelDays[rank.fromLevel])?.let { " le $it" } ?: "")
-        else "niveau ${rank.fromLevel}, verrouillé"
+    fun arenaName(rank: Rank) = "Arène ${rank.title}, ${rank.spokenRarity}"
+
+    fun arenaState(rank: Rank, state: RowState, xp: XpState): String =
+        if (state == RowState.REACHED) "atteinte" + (JourneyDates.spoken(xp.levelDays[rank.fromLevel])?.let { " le $it" } ?: "")
+        else "verrouillée, débloquée au niveau ${rank.fromLevel}"
+
+    // --- Finale Gigachad ---
+
+    const val FINAL_LEVEL = 50
+
+    const val FINALE_TAG = "ULTIME · NIVEAU MAX"
+
+    fun finaleLine(state: RowState) =
+        if (state == RowState.REACHED) "Niveau max atteint" else "Niveau $FINAL_LEVEL · le sommet du Parcours"
+
+    fun finaleName() = "Gigachad"
+
+    fun finaleState(state: RowState, xp: XpState): String =
+        if (state == RowState.REACHED) "niveau maximum, atteint" + (JourneyDates.spoken(xp.levelDays[FINAL_LEVEL])?.let { " le $it" } ?: "")
+        else "niveau maximum, verrouillé"
 
     // --- Nom et état TalkBack de toutes les lignes ---
 
     fun name(row: ParcoursRow, state: RowState, xp: XpState): String = when (row) {
-        is ParcoursRow.RankBanner -> bannerName(row.rank, state, xp)
+        is ParcoursRow.Arena -> arenaName(row.rank)
+        ParcoursRow.Finale -> finaleName()
         is ParcoursRow.Level -> levelTitle(row.level)
         is ParcoursRow.Progress -> progressTitle(row.level)
-        is ParcoursRow.Reward -> rewardTitle(row.level, state)
+        is ParcoursRow.Reward -> rewardSpokenName(row.level, state)
     }
 
     fun stateText(row: ParcoursRow, state: RowState, xp: XpState): String = when (row) {
-        is ParcoursRow.RankBanner -> bannerState(row.rank, state, xp)
+        is ParcoursRow.Arena -> arenaState(row.rank, state, xp)
+        ParcoursRow.Finale -> finaleState(state, xp)
         is ParcoursRow.Level -> levelState(row.level, state, xp)
         is ParcoursRow.Progress -> "${percent(xp)} %, ${progressRemaining(xp).replaceFirstChar { it.lowercase() }}"
         is ParcoursRow.Reward -> rewardState(row.level, state, xp)
