@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -256,13 +258,15 @@ fun HomeScreen(
  * reste vide : il est réservé au futur avatar du compte.
  */
 @Composable
-internal fun TopRow(streak: Int, onDevTools: () -> Unit, onStreak: () -> Unit) {
+internal fun TopRow(streak: Int, onDevTools: () -> Unit, onStreak: () -> Unit, level: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+    // À partir de ×1,5 avec le badge de niveau, le titre cède la place : il passe à gauche de l'espace restant (et s'abrège) au lieu de chevaucher.
+    val wide = level != null && LocalDensity.current.fontScale >= 1.5f
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         // Deux côtés de même poids : le titre reste centré sans que la pastille puisse le recouvrir.
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+        Row(if (wide) Modifier else Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             // Zone tactile de 48 dp mini autour du chip (taille visuelle inchangée) ; l'ondulation suit la forme du chip.
             val source = remember { MutableInteractionSource() }
             Box(
@@ -278,11 +282,12 @@ internal fun TopRow(streak: Int, onDevTools: () -> Unit, onStreak: () -> Unit) {
                     )
                 }
             }
+            level?.invoke() // badge de niveau (phase 3), à droite de la chip flamme
         }
         Text(
-            "PushBlock", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
+            "PushBlock", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary, textAlign = if (wide) TextAlign.Start else TextAlign.Center,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            modifier = (if (wide) Modifier.weight(1f).padding(start = 8.dp) else Modifier).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 if (!BuildConfig.DEBUG) return@clickable // release : pas d'outils développeur
                 val now = System.currentTimeMillis()
                 taps = if (now - lastTapMs > 2_000L) 1 else taps + 1
@@ -294,7 +299,7 @@ internal fun TopRow(streak: Int, onDevTools: () -> Unit, onStreak: () -> Unit) {
                 }
             },
         )
-        Spacer(Modifier.weight(1f))
+        if (!wide) Spacer(Modifier.weight(1f))
     }
 }
 
