@@ -166,3 +166,25 @@ fun rememberArenaAnim(unseen: Boolean, onRevealed: () -> Unit, motion: Boolean =
     }
     return ArenaAnim(zoom.value, halo.value, reveal.value)
 }
+
+/** Tremblement horizontal d'une ligne verrouillée touchée : 3 oscillations qui s'amortissent en ~300 ms (pur, testé). */
+object ShakeMotion {
+    const val MILLIS = 300
+    const val OSCILLATIONS = 3
+    const val AMPLITUDE_DP = 6f
+
+    /** Décalage (dp) à l'avancement [t] (0..1) : nul au début et à la fin. */
+    fun offsetDp(t: Float): Float =
+        if (t <= 0f || t >= 1f) 0f else AMPLITUDE_DP * kotlin.math.sin(2.0 * Math.PI * OSCILLATIONS * t).toFloat() * (1f - t)
+}
+
+/** Joue le tremblement sur [anim] (0 → 1) ; ne fait rien (état final) quand les animations sont coupées. */
+suspend fun Animatable<Float, androidx.compose.animation.core.AnimationVector1D>.shake(motion: Boolean) {
+    if (!motion) {
+        snapTo(0f)
+        return
+    }
+    snapTo(0f)
+    animateTo(1f, tween(ShakeMotion.MILLIS, easing = androidx.compose.animation.core.LinearEasing))
+    snapTo(0f)
+}

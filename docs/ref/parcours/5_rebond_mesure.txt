@@ -1,0 +1,7 @@
+Rebond d'une tuile de badge (Pixel 8 Pro, ×1,3, screenrecord sur l'appareil 672 px de large, largeur de l'hexagone en pixels)
+Ouverture 1 (palier « Série II » nouvellement obtenu, jamais vu) :
+  Série  : 97 (0 s, avant l'animation) -> 80 (0,82 × 97 = 79,5 : départ du ressort) -> 101 (dépassement ≈ +4 %) -> 96 -> 98 -> 97 (posé, 0,6 s plus tard)
+  Pompes : 97 constant (aucun palier nouveau : pas de rebond)
+Ouverture 2 (même état, aucun nouveau palier) :
+  Série  : 97 constant ; Pompes : 97 constant -> aucun rebond
+Les tuiles ne rebondissent qu'une seule fois, à la première ouverture après l'obtention.

@@ -1,5 +1,6 @@
 package com.pushblock.app.journey
 
+import com.pushblock.app.xp.FrNumber
 import com.pushblock.app.xp.LevelRewards
 import com.pushblock.app.xp.Rank
 import com.pushblock.app.xp.XpState
@@ -37,10 +38,8 @@ object JourneyDates {
  * la même chose. Pur, testé.
  */
 object ParcoursText {
-    private const val NARROW_SPACE = ' '
-
-    /** 1125 -> « 1 125 » (espace fine insécable). */
-    fun xpText(n: Int): String = if (n < 1_000) "$n" else "${n / 1_000}$NARROW_SPACE${"%03d".format(n % 1_000)}"
+    /** 1125 -> « 1 125 » (espace insécable) : voir [FrNumber]. */
+    fun xpText(n: Int): String = FrNumber.format(n)
 
     fun levelsAway(n: Int): String = "dans $n ${if (n > 1) "niveaux" else "niveau"}"
 

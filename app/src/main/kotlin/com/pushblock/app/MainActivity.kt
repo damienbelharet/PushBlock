@@ -34,11 +34,13 @@ import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.home.HomeLayoutRepository
 import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.xp.ArenaSeenRepository
+import com.pushblock.app.xp.BadgeSeenRepository
 import com.pushblock.app.xp.XpRepository
 import kotlinx.coroutines.flow.first
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.ui.screen.ChallengeFlowScreen
 import com.pushblock.app.ui.screen.DetectorTestScreen
+import com.pushblock.app.ui.screen.BadgesScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
 import com.pushblock.app.ui.screen.IconCheckScreen
 import com.pushblock.app.home.GoalKind
@@ -70,6 +72,8 @@ enum class Screen(val parent: Screen?) {
     GOAL_DETAIL(HOME),
     /** Écran détail d'une métrique de Progrès (clone d'Energy Burned). */
     PROGRESS_DETAIL(HOME),
+    /** Collection de badges à paliers (puce « Badges · N / 23 » du Parcours) ; retour = onglet Parcours. */
+    BADGES(HOME),
 }
 
 /** Écrans réservés à la version debug. */
@@ -88,6 +92,8 @@ class MainActivity : ComponentActivity() {
             ArenaSeenRepository.ensureLoaded(applicationContext)
             // Premier lancement de cette version : les arènes déjà atteintes sont marquées vues (pas d'animation en rafale).
             launch { ArenaSeenRepository.reconcile(applicationContext, XpRepository.state.first { it.ready }.level) }
+            BadgeSeenRepository.ensureLoaded(applicationContext)
+            launch { BadgeSeenRepository.reconcile(applicationContext, XpRepository.state.first { it.ready }.tierDays.keys) }
             UsageTracker.ensureLoaded(applicationContext)
             UsageTracker.refresh() // un minuit passé sans événement applique les réglages en attente
             ProtectionMonitor.check(applicationContext)
@@ -139,6 +145,7 @@ class MainActivity : ComponentActivity() {
                                     onDevTools = { screen = Screen.DEV_TOOLS },
                                     onEditHome = { screen = Screen.EDIT_HOME },
                                     onOpenGoal = { goalKind = it; screen = Screen.GOAL_DETAIL },
+                                    onOpenBadges = { screen = Screen.BADGES },
                                     onOpenProgressDetail = { key, span -> progressStack.clear(); progressStack.add(ProgressRoute(key, span, 0)); progressOrigin = Screen.HOME; screen = Screen.PROGRESS_DETAIL },
                                     onFreeChallenge = { option ->
                                         challengeVm.startFreeChallenge(BlockSettings.config.value, option.pushUps, option.minutes)
@@ -169,6 +176,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 } ?: LaunchedEffect(Unit) { screen = Screen.HOME }
                             }
+                            Screen.BADGES -> BadgesScreen(onBack = { screen = Screen.HOME })
                             Screen.GOAL_DETAIL -> GoalDetailScreen(
                                 goalKind, onBack = { screen = Screen.HOME },
                                 onOpenDay = { offset ->

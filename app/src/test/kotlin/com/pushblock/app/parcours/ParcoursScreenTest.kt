@@ -373,9 +373,9 @@ class ParcoursScreenTest {
         assertEquals("Niveau 7", textOf(one("parcours_header_level", true)))
         assertEquals("65 / 175 XP", textOf(one("parcours_header_xp", true)))
         assertEquals("Récompense · niveau 10", textOf(rule.onAllNodes(SemanticsMatcher("texte de la puce") { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text.startsWith("Récompense · niveau") } == true }, useUnmergedTree = true).fetchSemanticsNodes().single()))
-        // la puce « Badges » est masquée tant que la collection n'existe pas (2b)
-        val all = rule.onAllNodes(SemanticsMatcher("texte « Badges »") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith("Badges") } == true }, useUnmergedTree = true)
-        assertEquals(0, all.fetchSemanticsNodes().size)
+        // la puce « Badges · N / 23 » est de retour (N = paliers obtenus), zone tactile ≥ 48 dp
+        assertEquals("Badges · 0 / 23", textOf(one("parcours_chip_badges_text", true)))
+        assertTrue(frame(one("parcours_chip_badges")).height >= 48f * density - 1f)
     }
 
     @Test fun rewardChipScrollsToTheNextReward() {

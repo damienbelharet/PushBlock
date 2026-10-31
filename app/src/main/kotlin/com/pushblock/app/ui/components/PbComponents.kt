@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -213,5 +214,19 @@ fun PbSheet(onDismiss: () -> Unit, dismissible: Boolean = true, content: @Compos
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
+    }
+}
+
+
+/**
+ * Structure commune des feuilles de détail (Parcours, badges) : le contenu, 24 dp d'espace, puis le bouton « Fermer » (la poignée est celle de
+ * [PbSheet]). Jamais de feuille sans bouton, ni de bouton collé au texte.
+ */
+@Composable
+fun SheetBody(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        content()
+        Spacer(Modifier.height(24.dp))
+        PbPillButton("Fermer", onClick = onClose, filled = false, modifier = Modifier.fillMaxWidth().testTag("sheet_close"))
     }
 }

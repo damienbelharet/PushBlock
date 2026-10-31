@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.pushblock.app.stats.StatsData
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -73,12 +72,13 @@ class XpRoomLedgerTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class XpRepositoryMigrationTest {
-    /** La persistance des petites valeurs est asynchrone : on attend qu'elle ait rattrapé avant de « redémarrer ». */
+    /**
+     * La persistance est asynchrone : on attend explicitement la fin de TOUTES les écritures lancées par le dépôt ([XpRepository.flush]),
+     * puis on vérifie la valeur (échec franc, pas de délai ni de sondage).
+     */
     private suspend fun awaitPref(context: Context, key: androidx.datastore.preferences.core.Preferences.Key<String>, expected: String) {
-        repeat(100) {
-            if ((context.journeyDataStore.data.first()[key] ?: "") == expected) return
-            delay(20)
-        }
+        XpRepository.flush()
+        assertEquals(expected, context.journeyDataStore.data.first()[key] ?: "")
     }
 
     @Test fun cleanStartThenCreditsSurviveARestartWithoutBeingCreditedTwice() = runBlocking {
@@ -121,35 +121,34 @@ class XpRepositoryMigrationTest {
         assertEquals(85, XpRepository.state.value.totalXp)
 
         // la persistance est asynchrone : on attend qu'elle ait écrit
-        var rows = ledger.load()
-        repeat(100) { if (rows.size < 2) { delay(20); rows = ledger.load() } }
-        assertEquals(2, rows.size)
+        XpRepository.flush()
+        assertEquals(2, ledger.load().size)
 
         // redémarrage : mémoire vidée, même stockage -> même XP, rien de re-crédité, jour de départ conservé
         XpRepository.resetForTest()
         XpRepository.ensureLoaded(context, today = 600, ledger = ledger)
         assertEquals(85, XpRepository.state.value.totalXp)
-        assertTrue(XpBadge.FIRST_FREE in XpRepository.state.value.badgeDays)
+        assertTrue(TierId("defis_libres", 1) in XpRepository.state.value.tierDays)
         assertEquals(500L, context.journeyDataStore.data.first()[longPreferencesKey("xp_start_day")])
-        assertNotNull(XpRepository.state.value.badgeDays[XpBadge.FIRST_FREE])
+        assertNotNull(XpRepository.state.value.tierDays[TierId("defis_libres", 1)])
         assertFalse(XpRepository.recordChallenge(context, true, 30, 7_000, inputs.copy(today = 600)) != null)
         assertEquals(85, XpRepository.state.value.totalXp)
 
         // Badge obtenu : sa snackbar est en attente (et le reste après un redémarrage tant qu'elle n'a pas été montrée)
-        assertEquals(listOf(XpBadge.FIRST_FREE), XpRepository.pendingBadges.value)
-        awaitPref(context, stringPreferencesKey("xp_badges_pending"), "first_free")
+        assertEquals(listOf(TierId("defis_libres", 1)), XpRepository.pendingBadges.value)
+        awaitPref(context, stringPreferencesKey("xp_badges_pending"), "defis_libres:1")
         XpRepository.resetForTest()
         XpRepository.ensureLoaded(context, today = 600, ledger = ledger)
-        assertEquals(listOf(XpBadge.FIRST_FREE), XpRepository.pendingBadges.value)
+        assertEquals(listOf(TierId("defis_libres", 1)), XpRepository.pendingBadges.value)
         // plusieurs badges d'un coup : dans l'ordre de crédit, un par un
         XpRepository.recordChallenge(context, false, 600, 9_000, inputs.copy(today = 600))
-        assertEquals(listOf(XpBadge.FIRST_FREE, XpBadge.PUSHUPS_100, XpBadge.PUSHUPS_500), XpRepository.pendingBadges.value)
+        assertEquals(listOf(TierId("defis_libres", 1), TierId("pompes", 1), TierId("pompes", 2)), XpRepository.pendingBadges.value)
         XpRepository.dismissBadgeNotice(context)
-        assertEquals(listOf(XpBadge.PUSHUPS_100, XpBadge.PUSHUPS_500), XpRepository.pendingBadges.value)
-        awaitPref(context, stringPreferencesKey("xp_badges_pending"), "pushups_100,pushups_500")
+        assertEquals(listOf(TierId("pompes", 1), TierId("pompes", 2)), XpRepository.pendingBadges.value)
+        awaitPref(context, stringPreferencesKey("xp_badges_pending"), "pompes:1,pompes:2")
         XpRepository.resetForTest()
         XpRepository.ensureLoaded(context, today = 600, ledger = ledger)
-        assertEquals(listOf(XpBadge.PUSHUPS_100, XpBadge.PUSHUPS_500), XpRepository.pendingBadges.value)
+        assertEquals(listOf(TierId("pompes", 1), TierId("pompes", 2)), XpRepository.pendingBadges.value)
         XpRepository.dismissBadgeNotice(context)
         XpRepository.dismissBadgeNotice(context)
         XpRepository.dismissBadgeNotice(context) // file vide : sans effet
@@ -180,7 +179,7 @@ class XpRepositoryMigrationTest {
         assertNull(XpRepository.recordChallenge(context, true, 10, t + 3_600_000L, inputs.copy(today = 601)))
         assertEquals(afterSmall, XpRepository.state.value.totalXp)
         // le plus récent instant vu survit à un redémarrage : le recul reste refusé
-        repeat(100) { if (context.journeyDataStore.data.first()[longPreferencesKey("xp_high_water_ms")] != t) delay(20) }
+        XpRepository.flush()
         XpRepository.resetForTest()
         XpRepository.ensureLoaded(context, today = 601, ledger = ledger)
         XpRepository.clock = { t - 3_600_000L }

@@ -8,6 +8,9 @@ import com.pushblock.app.journey.RowState
 import com.pushblock.app.ui.components.ArenaMotion
 import com.pushblock.app.ui.components.RankShapes
 import com.pushblock.app.xp.ArenaSeen
+import com.pushblock.app.xp.BadgeFamilies
+import com.pushblock.app.xp.FrNumber
+import com.pushblock.app.xp.TierId
 import com.pushblock.app.xp.Rank
 import com.pushblock.app.xp.RankColors
 import com.pushblock.app.xp.XpCurve
@@ -270,10 +273,21 @@ class ParcoursTextTest {
         assertEquals(1f, ArenaMotion.revealStart(unseen = true, motion = false), 0f)
     }
 
-    @Test fun thousandsUseANarrowNoBreakSpace() {
-        assertEquals("999", ParcoursText.xpText(999))
-        assertEquals("1 125", ParcoursText.xpText(1_125))
-        assertEquals("30 625", ParcoursText.xpText(30_625))
+    @Test fun thousandsUseANoBreakSpaceFromOneFunction() {
+        val nb = '\u00A0'
+        assertEquals("0", FrNumber.format(0))
+        assertEquals("999", FrNumber.format(999))
+        assertEquals("1${nb}000", FrNumber.format(1_000))
+        assertEquals("10${nb}000", FrNumber.format(10_000))
+        assertEquals("1${nb}234${nb}567", FrNumber.format(1_234_567))
+        assertEquals("-1${nb}500", FrNumber.format(-1_500))
+        // les trois chemins passent par la même fonction
+        assertEquals("1${nb}125", ParcoursText.xpText(1_125))
+        assertEquals("30${nb}625", ParcoursText.xpText(30_625))
+        assertEquals("10${nb}000", BadgeFamilies.thousands(10_000))
+        assertEquals("10${nb}000 pompes", BadgeFamilies.byId("pompes")!!.thresholdText(10_000))
+        assertEquals("Badge Série IV · +1${nb}000 XP", com.pushblock.app.ui.components.PbMessages.badgeUnlocked(BadgeFamilies.label(TierId("serie", 4)), BadgeFamilies.tier(TierId("serie", 4)).xp))
+        assertTrue("aucune espace fine ni espace ordinaire dans un nombre", FrNumber.format(12_345).none { it == '\u202F' || it == ' ' })
     }
 
     @Test fun shortDatesAddTheYearOnlyWhenItIsNotThisYear() {

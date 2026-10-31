@@ -38,6 +38,9 @@ private class Sim(val startDay: Long = 100) {
 
 private val IG = setOf("com.instagram.android")
 
+/** Clé du journal du palier [n] de la famille [family]. */
+private fun tierKey(family: String, n: Int) = BadgeFamilies.byId(family)!!.key(n)
+
 private fun frozenDay(validated: Boolean = true, eligible: Set<String>? = IG, emergencies: Int = 0, challenges: Int = 0) =
     DayStats(frozen = FrozenDay(0, emptyMap(), 50, validated, eligible), emergencies = emergencies, challenges = challenges)
 
@@ -291,22 +294,20 @@ class XpEngineTest {
         }
     }
 
-    @Test fun streakAndNoJokerBadgesNeedAnEligibleAppToday() {
+    @Test fun limitLinkedFamiliesNeedAnEligibleAppToday() {
         val stats = valid(100L..108L)
         val ineligible = Sim(startDay = 100)
         ineligible.evaluate(ineligible.ctx(109, stats, eligible = false))
-        assertTrue(XpBadge.STREAK_7.key !in ineligible.keys())
-        assertTrue(XpBadge.WEEK_NO_JOKER.key !in ineligible.keys())
+        assertTrue(tierKey("serie", 1) !in ineligible.keys())
         val eligible = Sim(startDay = 100)
         eligible.evaluate(eligible.ctx(109, stats, eligible = true))
-        assertTrue(XpBadge.STREAK_7.key in eligible.keys())
-        assertTrue(XpBadge.WEEK_NO_JOKER.key in eligible.keys())
+        assertTrue(tierKey("serie", 1) in eligible.keys())
     }
 
-    @Test fun pushUpBadgesDoNotNeedAnEligibleApp() {
+    @Test fun pushUpAndFreeChallengeFamiliesDoNotNeedAnEligibleApp() {
         val s = Sim()
         s.challenge(true, 100, 1_000, s.ctx(day, eligible = false))
-        assertTrue(XpBadge.FIRST_FREE.key in s.keys() && XpBadge.PUSHUPS_100.key in s.keys())
+        assertTrue(tierKey("defis_libres", 1) in s.keys() && tierKey("pompes", 1) in s.keys())
     }
 
     // --- objectif 7 jours (journal : fonction unique avec l'Accueil) ---
@@ -363,74 +364,128 @@ class XpEngineTest {
         assertEquals(0, s.xp(XpSource.WEEK_UNDER_LIMITS))
     }
 
-    // --- badges ---
+    // --- badges à paliers ---
 
-    @Test fun firstFreeChallengeBadgeIsCreditedOnceWithItsXp() {
+    @Test fun firstFreeChallengeTierIsCreditedOnceWithItsXp() {
         val s = Sim()
         s.challenge(true, 10, 1_000, s.ctx(day))
         assertEquals(25, s.xp(XpSource.BADGE))
         s.challenge(true, 10, 2_000, s.ctx(day))
         assertEquals(25, s.xp(XpSource.BADGE))
-        assertEquals(1, s.entries.count { it.key == XpBadge.FIRST_FREE.key })
+        assertEquals(1, s.entries.count { it.key == tierKey("defis_libres", 1) })
     }
 
-    @Test fun blockChallengesDoNotGiveTheFirstFreeBadge() {
+    @Test fun freeChallengeTiersCountChallengesNotRepetitions() {
+        val s = Sim()
+        repeat(9) { s.challenge(true, 10, 1_000L + it, s.ctx(day)) }
+        assertTrue(tierKey("defis_libres", 2) !in s.keys())
+        s.challenge(true, 10, 5_000, s.ctx(day))
+        assertTrue(tierKey("defis_libres", 2) in s.keys())
+        assertEquals(25 + 50, s.entries.filter { it.key.startsWith("badge:defis_libres") }.sumOf { it.amount })
+    }
+
+    @Test fun blockChallengesDoNotCountAsFreeChallenges() {
         val s = Sim()
         s.challenge(false, 10, 1_000, s.ctx(day))
-        assertTrue(XpBadge.FIRST_FREE.key !in s.keys())
+        assertTrue(tierKey("defis_libres", 1) !in s.keys())
     }
 
-    @Test fun pushUpBadgesFollowTheLifetimeTotalOfTheLedger() {
+    @Test fun pushUpTiersFollowTheLifetimeTotalOfTheLedger() {
         val s = Sim()
         s.challenge(false, 99, 1_000, s.ctx(day))
-        assertTrue(XpBadge.PUSHUPS_100.key !in s.keys())
+        assertTrue(tierKey("pompes", 1) !in s.keys())
         s.challenge(false, 1, 2_000, s.ctx(day))
-        assertTrue(XpBadge.PUSHUPS_100.key in s.keys())
+        assertTrue(tierKey("pompes", 1) in s.keys())
         s.challenge(false, 400, 3_000, s.ctx(day))
-        assertTrue(XpBadge.PUSHUPS_500.key in s.keys() && XpBadge.PUSHUPS_1000.key !in s.keys())
+        assertTrue(tierKey("pompes", 2) in s.keys() && tierKey("pompes", 3) !in s.keys())
         s.challenge(false, 500, 4_000, s.ctx(day))
-        assertTrue(XpBadge.PUSHUPS_1000.key in s.keys())
-        assertEquals(25 + 75 + 150, s.xp(XpSource.BADGE))
+        assertTrue(tierKey("pompes", 3) in s.keys())
+        assertEquals(25 + 75 + 150, s.entries.filter { it.key.startsWith("badge:pompes") }.sumOf { it.amount })
     }
 
-    @Test fun squatsDoNotCountForPushUpBadges() {
+    @Test fun squatsDoNotCountForPushUpTiers() {
         val s = Sim()
         s.challenge(true, 150, 1_000, s.ctx(day), Exercise.SQUAT)
-        assertTrue(XpBadge.PUSHUPS_100.key !in s.keys())
+        assertTrue(tierKey("pompes", 1) !in s.keys())
     }
 
-    @Test fun badgeXpIsOneEntryPerBadgeAndNeverRepeated() {
+    @Test fun tierXpIsOneEntryPerTierAndNeverRepeated() {
         val s = Sim()
         repeat(5) { s.challenge(false, 250, 1_000L + it, s.ctx(day)) }
-        val badgeKeys = s.entries.filter { it.source == XpSource.BADGE }.map { it.key }
-        assertEquals(badgeKeys.size, badgeKeys.toSet().size)
+        val keys = s.entries.filter { it.source == XpSource.BADGE }.map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+        // rejouer l'évaluation ne recrédite rien
+        val before = s.entries.size
+        s.evaluate(s.ctx(day))
+        assertEquals(before, s.entries.size)
     }
 
-    @Test fun streakBadgesCountOnlyDaysFromTheMigrationDay() {
+    @Test fun streakTiersCountOnlyDaysFromTheMigrationDay() {
         val stats = valid(100L..109L)
         // départ propre : 105..110 = 6 jours (aujourd'hui compte s'il est « bon ») : pas de Série de 7 jours
         val clean = Sim(startDay = 105)
         clean.evaluate(clean.ctx(110, stats))
-        assertTrue(XpBadge.STREAK_7.key !in clean.keys())
+        assertTrue(tierKey("serie", 1) !in clean.keys())
         // départ au 103 : 103..110 = 8 jours
         val earlier = Sim(startDay = 103)
         earlier.evaluate(earlier.ctx(110, stats))
-        assertTrue(XpBadge.STREAK_7.key in earlier.keys())
-        assertEquals(50, earlier.entries.first { it.key == XpBadge.STREAK_7.key }.amount)
+        assertTrue(tierKey("serie", 1) in earlier.keys())
+        assertEquals(50, earlier.entries.first { it.key == tierKey("serie", 1) }.amount)
     }
 
-    @Test fun weekWithoutJokerBadgeNeedsSevenDaysAndIgnoresDaysBeforeTheMigration() {
-        val days = (100L..109L).associateWith { frozenDay(emergencies = if (it == 104L) 1 else 0) }
-        val stats = StatsData(days)
-        val after = Sim(startDay = 105)
-        after.evaluate(after.ctx(110, stats)) // 105..110 : 6 jours sans joker
-        assertTrue(XpBadge.WEEK_NO_JOKER.key !in after.keys())
-        val long = Sim(startDay = 105)
-        long.evaluate(long.ctx(111, stats)) // 105..111 : 7 jours
-        assertTrue(XpBadge.WEEK_NO_JOKER.key in long.keys())
-        val withJoker = Sim(startDay = 100)
-        withJoker.evaluate(withJoker.ctx(110, stats)) // joker le 104 : 105..110 = 6 jours
-        assertTrue(XpBadge.WEEK_NO_JOKER.key !in withJoker.keys())
+    private val wk = java.time.LocalDate.of(2026, 10, 5).toEpochDay() // un lundi
+
+    @Test fun aClosedWeekWithoutJokerGetsAMarkerWithoutXp() {
+        val s = Sim(startDay = wk)
+        val stats = valid(wk..wk + 6)
+        s.evaluate(s.ctx(wk + 7, stats))
+        val marker = s.entries.single { it.key == XpEngine.weekNoJokerKey(wk) }
+        assertEquals(XpSource.WEEK_NO_JOKER, marker.source)
+        assertEquals(0, marker.amount)
+        // palier I de « Sans joker » : 1 semaine, 75 XP ; la même semaine ne se compte qu'une fois
+        assertEquals(75, s.entries.single { it.key == tierKey("sans_joker", 1) }.amount)
+        s.evaluate(s.ctx(wk + 8, stats))
+        assertEquals(1, s.entries.count { it.source == XpSource.WEEK_NO_JOKER })
+    }
+
+    @Test fun anOpenWeekOrAJokerOrTooFewDaysGiveNoWeekWithoutJokerMarker() {
+        val open = Sim(startDay = wk)
+        open.evaluate(open.ctx(wk + 6, valid(wk..wk + 5)))
+        assertEquals(0, open.entries.count { it.source == XpSource.WEEK_NO_JOKER }) // la semaine n'est pas close
+        val withJoker = Sim(startDay = wk)
+        withJoker.evaluate(withJoker.ctx(wk + 7, StatsData((wk..wk + 6).associateWith { frozenDay(emergencies = if (it == wk + 3) 1 else 0) })))
+        assertEquals(0, withJoker.entries.count { it.source == XpSource.WEEK_NO_JOKER })
+        val fewDays = Sim(startDay = wk)
+        fewDays.evaluate(fewDays.ctx(wk + 7, valid(wk..wk + 3)))
+        assertEquals(0, fewDays.entries.count { it.source == XpSource.WEEK_NO_JOKER })
+        val ineligibleApps = Sim(startDay = wk)
+        ineligibleApps.evaluate(ineligibleApps.ctx(wk + 7, valid(wk..wk + 6, eligible = emptySet())))
+        assertEquals(0, ineligibleApps.entries.count { it.source == XpSource.WEEK_NO_JOKER })
+    }
+
+    @Test fun weeksBeforeTheMigrationDayGiveNoMarker() {
+        val s = Sim(startDay = wk + 3)
+        s.evaluate(s.ctx(wk + 14, valid(wk..wk + 13)))
+        assertEquals(listOf(wk + 7), s.entries.filter { it.source == XpSource.WEEK_NO_JOKER }.map { it.day - 6 })
+    }
+
+    @Test fun weeksReachedAndCompleteDaysTiersCountTheirLedgerEntries() {
+        val s = Sim(startDay = wk)
+        s.apply(listOf(XpEntry("week_under_limits:2026-10-05", wk + 6, 1, XpSource.WEEK_UNDER_LIMITS, 75)))
+        s.evaluate(s.ctx(wk + 20))
+        assertTrue(tierKey("semaines", 1) in s.keys())
+        assertTrue(tierKey("semaines", 2) !in s.keys())
+        s.apply((0 until 7).map { XpEntry("day_complete:2026-11-0${it + 1}", wk + it, 2L + it, XpSource.DAY_COMPLETE, 20) })
+        s.evaluate(s.ctx(wk + 20))
+        assertTrue(tierKey("journees", 1) in s.keys())
+    }
+
+    @Test fun oldBadgeKeysAreIgnoredButStillCountInTheTotal() {
+        val t = 1_730_000_000_000L
+        val st = XpState.from(listOf(XpEntry("badge:first_free", 120, t, XpSource.BADGE, 25), XpEntry("badge:pompes:2", 120, t + 1, XpSource.BADGE, 75)))
+        assertEquals(100, st.totalXp)
+        assertEquals(setOf(TierId("pompes", 2)), st.tierDays.keys)
+        assertEquals(1, st.tiersObtained)
     }
 
     @Test fun lostStreakNeverRemovesXp() {
@@ -440,7 +495,7 @@ class XpEngineTest {
         val total = s.total
         s.evaluate(s.ctx(109, stats, blocked = true)) // une appli bloquée aujourd'hui remet la série à 0, jamais l'XP
         assertTrue(s.total >= total)
-        assertTrue(XpBadge.STREAK_7.key in s.keys())
+        assertTrue(tierKey("serie", 1) in s.keys())
     }
 
     // --- état dérivé ---
@@ -450,14 +505,14 @@ class XpEngineTest {
         val entries = listOf(
             XpEntry("pushups:$t", 120, t, XpSource.PUSHUPS_BLOCK, 20, "POMPE", 10),
             XpEntry("pushups:${t + 1}", 120, t + 1, XpSource.PUSHUPS_FREE, 100, "POMPE", 50),
-            XpEntry(XpBadge.FIRST_FREE.key, 120, t + 2, XpSource.BADGE, 25),
+            XpEntry(tierKey("defis_libres", 1), 120, t + 2, XpSource.BADGE, 25),
         )
         val s = XpState.from(entries)
         assertEquals(145, s.totalXp)
         assertEquals(60, s.pushUps)
         assertEquals(3, s.level)
-        assertEquals(setOf(XpBadge.FIRST_FREE), s.badgeDays.keys)
-        assertEquals(120L, s.badgeDays[XpBadge.FIRST_FREE])
+        assertEquals(setOf(TierId("defis_libres", 1)), s.tierDays.keys)
+        assertEquals(120L, s.tierDays[TierId("defis_libres", 1)])
         assertEquals(setOf(2, 3), s.levelDays.keys)
     }
 
@@ -496,9 +551,15 @@ class XpEngineTest {
         assertTrue(LevelRewards.toGrant(4, emptySet(), rewards).isEmpty())
     }
 
-    @Test fun badgeKeysRoundTrip() {
-        XpBadge.entries.forEach { assertEquals(it, XpBadge.fromKey(it.key)) }
-        assertNull(XpBadge.fromKey("badge:unknown"))
+    @Test fun tierKeysRoundTripAndThereAre23Tiers() {
+        BadgeFamilies.all.forEach { f -> f.tiers.indices.forEach { assertEquals(TierId(f.id, it + 1), BadgeFamilies.parse(f.key(it + 1))) } }
+        assertNull(BadgeFamilies.parse("badge:unknown"))
+        assertNull(BadgeFamilies.parse("badge:pompes:9"))
+        assertNull(BadgeFamilies.parse("badge:first_free"))
+        assertEquals(23, BadgeFamilies.totalTiers)
+        assertEquals(listOf(5, 4, 4, 3, 3, 4), BadgeFamilies.all.map { it.tiers.size })
+        assertEquals(BadgeFamilies.all.map { it.tiers.map { t -> t.threshold } }.size, 6)
+        assertEquals("Pompes II", BadgeFamilies.label(TierId("pompes", 2)))
     }
 
     @Test fun rewardRatesMatchThePlan() {

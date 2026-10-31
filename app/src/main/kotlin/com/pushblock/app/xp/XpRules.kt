@@ -49,6 +49,9 @@ object XpSource {
     const val WEEK_UNDER_LIMITS = "week_under_limits"
     const val BADGE = "badge"
 
+    /** Marqueur sans XP : semaine Lun–Dim close sans aucun joker (compteur de la famille « Sans joker »). */
+    const val WEEK_NO_JOKER = "week_no_joker"
+
     /** Entrées qui portent des répétitions (défis de blocage et défis libres). */
     fun isReps(source: String) = source == PUSHUPS_BLOCK || source == PUSHUPS_FREE
 }

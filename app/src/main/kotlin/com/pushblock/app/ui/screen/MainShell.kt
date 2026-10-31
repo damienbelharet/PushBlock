@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.pushblock.app.block.FreeOption
 import com.pushblock.app.home.GoalKind
+import com.pushblock.app.xp.BadgeFamilies
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.usage.UsageTracker
@@ -94,6 +95,7 @@ fun MainShell(
     onBlockedChallenge: (String) -> Unit,
     onEditHome: () -> Unit,
     onOpenGoal: (GoalKind) -> Unit,
+    onOpenBadges: () -> Unit = {},
     onOpenProgressDetail: (String, Span) -> Unit = { _, _ -> },
 ) {
     // XP (jours clos, objectif du jour, badges) : recalculée à l'ouverture et quand les données changent.
@@ -114,7 +116,7 @@ fun MainShell(
     LaunchedEffect(pendingBadges.firstOrNull()) {
         val badge = pendingBadges.firstOrNull() ?: return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            snackbar.showAndAwait(PbMessages.badgeUnlocked(badge.title, badge.xp))
+            snackbar.showAndAwait(PbMessages.badgeUnlocked(BadgeFamilies.label(badge), BadgeFamilies.tier(badge).xp))
             XpRepository.dismissBadgeNotice(context)
         }
     }
@@ -132,7 +134,7 @@ fun MainShell(
                     when (t) {
                         Tab.HOME -> HomeScreen(onPermissions = onPermissions, onDevTools = onDevTools, onFreeChallenge = onFreeChallenge, onBlockedChallenge = onBlockedChallenge, onOpenProgressDetail = onOpenProgressDetail, onOpenJourney = { onTab(Tab.JOURNEY) }, onEditHome = onEditHome, onOpenGoal = onOpenGoal)
                         Tab.PROGRESS -> ProgressHubScreen(onOpen = onOpenProgressDetail, onDevTools = onDevTools)
-                        Tab.JOURNEY -> JourneyScreen()
+                        Tab.JOURNEY -> JourneyScreen(onOpenBadges = onOpenBadges)
                         Tab.SETTINGS -> SettingsScreen(settingsVm, onBack = { selectTab(Tab.HOME) })
                     }
                 }

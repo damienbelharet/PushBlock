@@ -48,7 +48,7 @@ fun rememberPbSnackbarState(): PbSnackbarState {
 /** Textes des snackbars de l'Accueil (partagés avec les boutons d'essai des Outils développeur). */
 object PbMessages {
     /** « Badge Série de 7 jours · +50 XP ». */
-    fun badgeUnlocked(title: String, xp: Int) = "Badge $title · +$xp XP"
+    fun badgeUnlocked(title: String, xp: Int) = "Badge $title · +${com.pushblock.app.xp.FrNumber.format(xp)} XP"
 
     const val NO_BLOCKED_APP = "Aucune appli bloquée. Garde tes jokers pour plus tard."
     const val NO_JOKER_LEFT = "Plus de joker aujourd'hui"

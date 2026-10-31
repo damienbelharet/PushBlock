@@ -169,7 +169,7 @@ class FrozenEligibilityTest {
 
 class BadgeSnackbarTextTest {
     @Test fun messageNamesTheBadgeAndItsXp() {
-        assertEquals("Badge Série de 7 jours · +50 XP", PbMessages.badgeUnlocked(XpBadge.STREAK_7.title, XpBadge.STREAK_7.xp))
-        assertEquals("Badge Premier défi libre · +25 XP", PbMessages.badgeUnlocked(XpBadge.FIRST_FREE.title, XpBadge.FIRST_FREE.xp))
+        assertEquals("Badge Série I · +50 XP", PbMessages.badgeUnlocked(BadgeFamilies.label(TierId("serie", 1)), BadgeFamilies.tier(TierId("serie", 1)).xp))
+        assertEquals("Badge Pompes II · +75 XP", PbMessages.badgeUnlocked(BadgeFamilies.label(TierId("pompes", 2)), BadgeFamilies.tier(TierId("pompes", 2)).xp))
     }
 }

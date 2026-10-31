@@ -21,7 +21,7 @@ import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.xp.AppEligibility
-import com.pushblock.app.xp.XpBadge
+import com.pushblock.app.xp.BadgeFamilies
 import com.pushblock.app.xp.XpCurve
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.xp.XpRules
@@ -133,7 +133,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Button(onClick = { UsageTracker.reloadEmergencies() }) { Text("Recharger les jokers") }
         Button(onClick = { choosingBlock = true }, enabled = state.usage.isNotEmpty()) { Text("Forcer le blocage…") }
         Text("Parcours et défi libre (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        Text("XP : ${xp.totalXp} · niveau ${xp.level} (${xp.progress.xpInto} / ${xp.progress.xpSpan}) · pompes ${xp.pushUps} · badges ${xp.badgeDays.size}/${XpBadge.entries.size}")
+        Text("XP : ${xp.totalXp} · niveau ${xp.level} (${xp.progress.xpInto} / ${xp.progress.xpSpan}) · pompes ${xp.pushUps} · paliers ${xp.tiersObtained}/${BadgeFamilies.totalTiers}")
         Text("Défi libre : ${state.freeCreditMs / 60_000L} / ${FreeChallenge.DAILY_CAP_MS / 60_000L} min gagnées aujourd'hui")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { XpRepository.debugAddXp(context, 50, StatsRepository.todayEpoch()) }) { Text("+50 XP") }
@@ -147,8 +147,8 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
             onClick = { XpRepository.debugAddXp(context, XpCurve.xpForLevel(XpRules.LAST_PATH_LEVEL) - xp.totalXp, StatsRepository.todayEpoch()) },
             enabled = xp.level < XpRules.LAST_PATH_LEVEL,
         ) { Text("Aller au niveau 50") }
-        Button(onClick = { XpRepository.debugUnlockNextBadge(context, StatsRepository.todayEpoch()) }, enabled = xp.badgeDays.size < XpBadge.entries.size) {
-            Text("Débloquer le prochain badge")
+        Button(onClick = { XpRepository.debugUnlockNextBadge(context, StatsRepository.todayEpoch()) }, enabled = xp.tiersObtained < BadgeFamilies.totalTiers) {
+            Text("Débloquer le prochain palier")
         }
         OutlinedButton(onClick = { XpRepository.debugReset(context, StatsRepository.todayEpoch()) }) { Text("Réinitialiser l'XP (journal vidé, départ aujourd'hui)") }
         Button(onClick = { UsageTracker.resetFreeCredit() }) { Text("Remettre à 0 le temps gagné aujourd'hui (plafond)") }

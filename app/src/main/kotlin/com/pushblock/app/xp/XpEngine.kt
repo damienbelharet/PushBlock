@@ -58,6 +58,12 @@ class XpLedgerView(val entries: List<XpEntry>) {
 
     val hasFreeChallenge: Boolean get() = entries.any { it.source == XpSource.PUSHUPS_FREE }
 
+    /** Défis libres réussis (une entrée de pompes libres par défi). */
+    val freeChallenges: Int get() = entries.count { it.source == XpSource.PUSHUPS_FREE }
+
+    /** Nombre d'entrées dont la clé commence par [prefix] (marqueurs et bonus : semaines, journées complètes…). */
+    fun count(prefix: String): Int = keys.count { it.startsWith(prefix) }
+
     operator fun plus(more: List<XpEntry>): XpLedgerView = if (more.isEmpty()) this else XpLedgerView(entries + more)
 }
 
@@ -74,6 +80,7 @@ object XpEngine {
     fun dayValidKey(day: Long) = "day_valid:${iso(day)}"
     fun dayCompleteKey(day: Long) = "day_complete:${iso(day)}"
     fun weekKey(monday: Long) = "week_under_limits:${iso(monday)}"
+    fun weekNoJokerKey(monday: Long) = "week_no_joker:${iso(monday)}"
 
     /**
      * XP nette de la journée pour [raw] XP brute, en quarts d'XP entiers : brute 0–100 à 100 % (4 par XP), 100–200 à 50 % (2),
@@ -149,6 +156,10 @@ object XpEngine {
         if (monday < ctx.startDay) monday += 7
         while (monday + 6 < ctx.today) {
             val key = weekKey(monday)
+            val noJokerKey = weekNoJokerKey(monday)
+            if (!v.has(noJokerKey) && isWeekWithoutJoker(ctx.stats, monday)) {
+                add(XpEntry(noJokerKey, monday + 6, atMs, XpSource.WEEK_NO_JOKER, 0))
+            }
             if (!v.has(key)) {
                 val o = WeekObjectives.build(ctx.stats, monday, ctx.today, ctx.thresholdsMs, false)
                 val eligibleValid = o.days.count { it.state == ObjectiveDayState.VALID && ctx.stats.days[it.day]?.frozen?.hasEligibleApp == true }
@@ -161,40 +172,34 @@ object XpEngine {
         return out
     }
 
-    /** Jours d'affilée sans joker jusqu'à [today], sans remonter avant la première statistique. */
-    fun daysWithoutJoker(stats: StatsData, today: Long): Int {
-        val first = stats.days.keys.minOrNull() ?: today
-        var n = 0
-        var day = today
-        while (day >= first && (stats.days[day]?.emergencies ?: 0) == 0) {
-            n++
-            day--
-        }
-        return n
+    /**
+     * Semaine Lun–Dim [monday] entière sans joker : aucun joker sur les 7 jours, et au moins [XpRules.MIN_WEEK_DATA_DAYS] jours de données
+     * figées dont une appli surveillée était éligible (un jour sans ligne ne compte pas comme « sans joker » à lui seul).
+     */
+    fun isWeekWithoutJoker(stats: StatsData, monday: Long): Boolean {
+        val days = (monday..monday + 6)
+        if (days.any { (stats.days[it]?.emergencies ?: 0) > 0 }) return false
+        return days.count { stats.days[it]?.frozen?.hasEligibleApp == true } >= XpRules.MIN_WEEK_DATA_DAYS
+    }
+
+    /** Série en cours pour les badges : jours >= départ, appli éligible requise ([XpContext.eligibleNow]). */
+    fun streakOf(ctx: XpContext): Int {
+        if (!ctx.eligibleNow) return 0
+        val fresh = ctx.stats.copy(days = ctx.stats.days.filterKeys { it >= ctx.startDay })
+        return HomeLogic.streak(fresh, ctx.today, ctx.thresholdsMs, ctx.blockedNow)
     }
 
     /**
-     * Badges mérités et pas encore crédités, chacun une seule fois (clé `badge:<id>`). Les badges de série et de « semaine sans joker »
-     * (liés aux limites) exigent une appli surveillée éligible aujourd'hui ([XpContext.eligibleNow]).
+     * Paliers de badges mérités et pas encore crédités, chacun une seule fois (clé `badge:<famille>:<n>`). Les familles liées aux limites
+     * exigent une appli surveillée éligible aujourd'hui ([XpContext.eligibleNow]).
      */
     fun badges(view: XpLedgerView, ctx: XpContext, atMs: Long): List<XpEntry> {
-        val fresh = ctx.stats.copy(days = ctx.stats.days.filterKeys { it >= ctx.startDay })
-        val streak = if (ctx.eligibleNow) HomeLogic.streak(fresh, ctx.today, ctx.thresholdsMs, ctx.blockedNow) else 0
-        val noJoker = if (ctx.eligibleNow) daysWithoutJoker(fresh, ctx.today) else 0
-        val pushUps = view.pushUps
-        return XpBadge.entries.filter { !view.has(it.key) && earned(it, view.hasFreeChallenge, pushUps, streak, noJoker) }
-            .map { XpEntry(it.key, ctx.today, atMs, XpSource.BADGE, it.xp) }
-    }
-
-    fun earned(b: XpBadge, hasFree: Boolean, pushUps: Int, streak: Int, daysWithoutJoker: Int): Boolean = when (b) {
-        XpBadge.FIRST_FREE -> hasFree
-        XpBadge.PUSHUPS_100 -> pushUps >= 100
-        XpBadge.PUSHUPS_500 -> pushUps >= 500
-        XpBadge.PUSHUPS_1000 -> pushUps >= 1_000
-        XpBadge.STREAK_7 -> streak >= 7
-        XpBadge.STREAK_30 -> streak >= 30
-        XpBadge.STREAK_100 -> streak >= 100
-        XpBadge.WEEK_NO_JOKER -> daysWithoutJoker >= 7
+        val inputs = BadgeInputs(view, streakOf(ctx))
+        return BadgeFamilies.all.flatMap { f ->
+            val value = if (f.limitLinked && !ctx.eligibleNow) 0 else f.counter(inputs)
+            f.tiers.withIndex().filter { (i, t) -> value >= t.threshold && !view.has(f.key(i + 1)) }
+                .map { (i, t) -> XpEntry(f.key(i + 1), ctx.today, atMs, XpSource.BADGE, t.xp) }
+        }
     }
 
     /** Rattrapage, objectif du jour et badges, dans cet ordre, chacun voyant ce que les précédents viennent d'ajouter. */

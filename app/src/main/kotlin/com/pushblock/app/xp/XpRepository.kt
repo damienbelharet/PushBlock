@@ -17,7 +17,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.CopyOnWriteArrayList
 
 internal val Context.journeyDataStore by preferencesDataStore(name = "journey")
 
@@ -63,8 +68,8 @@ object XpRepository {
      * Badges crédités dont la snackbar « Badge … · +N XP » n'a pas encore été montrée (dans l'ordre) : mémorisés, donc montrés à la
      * prochaine ouverture si l'appli n'était pas au premier plan. [dismissBadgeNotice] retire le premier une fois affiché.
      */
-    private val _pendingBadges = MutableStateFlow<List<XpBadge>>(emptyList())
-    val pendingBadges: StateFlow<List<XpBadge>> = _pendingBadges.asStateFlow()
+    private val _pendingBadges = MutableStateFlow<List<TierId>>(emptyList())
+    val pendingBadges: StateFlow<List<TierId>> = _pendingBadges.asStateFlow()
 
     /** Horloge (ms) : remplaçable par les tests. */
     internal var clock: () -> Long = { System.currentTimeMillis() }
@@ -78,10 +83,34 @@ object XpRepository {
     private var goalDay = Long.MIN_VALUE
     private var goalStart = 0
     private var granted: Set<String> = emptySet()
+    private var lastStreak = 0
     private var database: XpDatabase? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /**
+     * Écritures en arrière-plan **dans l'ordre d'appel** : `limitedParallelism(1)` ne suffit pas (une coroutine suspendue dans DataStore libère
+     * la place), deux écritures de la même clé pouvaient donc se doubler et laisser la plus ancienne valeur ; le verrou, pris dans l'ordre de
+     * lancement, les sérialise. Les tâches en cours sont suivies pour [flush].
+     */
+    private val writeLock = Mutex()
+    private val writes = CopyOnWriteArrayList<Job>()
+
+    private fun io(block: suspend () -> Unit) {
+        val job = ioScope.launch { writeLock.withLock { block() } }
+        writes += job
+        job.invokeOnCompletion { writes -= job }
+    }
+
+    /** Tests : attend la fin de toutes les écritures lancées (déterministe, sans délai ni sondage). */
+    internal suspend fun flush() {
+        while (true) {
+            val pending = writes.toList()
+            if (pending.isEmpty()) return
+            pending.joinAll()
+        }
+    }
 
     /**
      * Charge le journal (idempotent). Premier lancement avec le journal d'XP : départ propre — les anciennes données du Parcours sont
@@ -109,7 +138,7 @@ object XpRepository {
             goalStart = prefs[GOAL_START] ?: 0
             granted = prefs[REWARDS_GRANTED].orEmpty()
             highWater = prefs[HIGH_WATER] ?: 0L
-            _pendingBadges.value = prefs[BADGES_PENDING].orEmpty().split(',').mapNotNull { id -> XpBadge.entries.firstOrNull { it.id == id } }
+            _pendingBadges.value = prefs[BADGES_PENDING].orEmpty().split(',').mapNotNull { k -> BadgeFamilies.parse("badge:$k") }
             view = XpLedgerView(entries)
             _state.value = XpState.from(entries)
             loaded = true
@@ -130,6 +159,7 @@ object XpRepository {
             goalStart = 0
             startDay = Long.MIN_VALUE
             _state.value = XpState()
+            lastStreak = 0
             _lastGain.value = null
         }
     }
@@ -159,6 +189,9 @@ object XpRepository {
         change(context) { v -> XpEngine.evaluate(v, contextFor(context, inputs), System.currentTimeMillis()) }
     }
 
+    /** Entrées du journal d'un jour (détail de l'XP du jour). */
+    fun entriesOfDay(day: Long): List<XpEntry> = synchronized(lock) { view.entries.filter { it.day == day } }
+
     /** Remet l'XP à zéro : journal vidé, nouveau jour de départ = [today] (outil développeur). */
     fun debugReset(context: Context, today: Long) {
         if (!loaded) return
@@ -168,7 +201,7 @@ object XpRepository {
             startDay = today
             _state.value = XpState.from(emptyList())
         }
-        ioScope.launch {
+        io {
             store?.clear()
             ctx.journeyDataStore.edit { it[START_DAY] = today }
         }
@@ -181,11 +214,12 @@ object XpRepository {
         change(context) { listOf(XpEntry("debug:$now", today, now, "debug", amount)) }
     }
 
-    /** Crédite le prochain badge pas encore obtenu, avec son XP (outil développeur). */
+    /** Crédite le prochain palier pas encore obtenu (famille par famille), avec son XP (outil développeur). */
     fun debugUnlockNextBadge(context: Context, today: Long) {
         if (!loaded) return
-        val next = XpBadge.entries.firstOrNull { it !in _state.value.badgeDays } ?: return
-        change(context) { listOf(XpEntry(next.key, today, System.currentTimeMillis(), XpSource.BADGE, next.xp)) }
+        val have = _state.value.tierDays
+        val next = BadgeFamilies.all.flatMap { f -> f.tiers.indices.map { TierId(f.id, it + 1) } }.firstOrNull { it !in have } ?: return
+        change(context) { listOf(XpEntry(next.key, today, System.currentTimeMillis(), XpSource.BADGE, BadgeFamilies.tier(next).xp)) }
     }
 
     /** Applique la décision [decide] sur le journal courant, met l'état à jour, puis persiste ce qui est nouveau. */
@@ -193,7 +227,7 @@ object XpRepository {
         val ctx = context.applicationContext
         val added: List<XpEntry>
         val newGrants: Set<String>
-        val badgesNow: List<XpBadge>
+        val badgesNow: List<TierId>
         synchronized(lock) {
             // Garde d'horloge : si l'horloge a reculé au-delà de la tolérance, aucune XP n'est créditée (ni défi, ni jour, ni badge).
             val check = XpClock.check(clock(), highWater)
@@ -201,23 +235,23 @@ object XpRepository {
             if (check.highWaterMs != highWater) {
                 highWater = check.highWaterMs
                 val hw = highWater
-                ioScope.launch { ctx.journeyDataStore.edit { it[HIGH_WATER] = hw } }
+                io { ctx.journeyDataStore.edit { it[HIGH_WATER] = hw } }
             }
             val proposed = decide(view)
             added = proposed.filter { !view.has(it.key) }.distinctBy { it.key }
             if (added.isEmpty()) return
             view += added
-            val st = XpState.from(view.entries)
+            val st = XpState.from(view.entries).withStreak(lastStreak)
             _state.value = st
             newGrants = LevelRewards.toGrant(st.level, granted).map { it.id }.toSet()
             granted = granted + newGrants
         }
-        badgesNow = added.mapNotNull { e -> if (e.source == XpSource.BADGE) XpBadge.fromKey(e.key) else null }
+        badgesNow = added.mapNotNull { e -> if (e.source == XpSource.BADGE) BadgeFamilies.parse(e.key) else null }
         if (badgesNow.isNotEmpty()) {
             _pendingBadges.value = _pendingBadges.value + badgesNow
             persistPendingBadges(ctx)
         }
-        ioScope.launch {
+        io {
             store?.credit(added)
             if (newGrants.isNotEmpty()) ctx.journeyDataStore.edit { it[REWARDS_GRANTED] = granted }
         }
@@ -231,8 +265,8 @@ object XpRepository {
     }
 
     private fun persistPendingBadges(ctx: Context) {
-        val text = _pendingBadges.value.joinToString(",") { it.id }
-        ioScope.launch { ctx.journeyDataStore.edit { it[BADGES_PENDING] = text } }
+        val text = _pendingBadges.value.joinToString(",") { "${it.family}:${it.n}" }
+        io { ctx.journeyDataStore.edit { it[BADGES_PENDING] = text } }
     }
 
     private fun contextFor(context: Context, i: XpInputs): XpContext {
@@ -242,8 +276,14 @@ object XpRepository {
             goalStart = i.dailyGoal
             val day = goalDay
             val goal = goalStart
-            ioScope.launch { ctx.journeyDataStore.edit { it[GOAL_DAY] = day; it[GOAL_START] = goal } }
+            io { ctx.journeyDataStore.edit { it[GOAL_DAY] = day; it[GOAL_START] = goal } }
         }
-        return XpContext(i.stats, i.today, i.thresholdsMs, i.blockedNow, i.dailyGoal, goalStart, startDay, i.eligibleNow)
+        val xc = XpContext(i.stats, i.today, i.thresholdsMs, i.blockedNow, i.dailyGoal, goalStart, startDay, i.eligibleNow)
+        val streak = XpEngine.streakOf(xc)
+        if (streak != lastStreak) {
+            lastStreak = streak
+            _state.value = _state.value.withStreak(streak)
+        }
+        return xc
     }
 }
