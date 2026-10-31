@@ -52,7 +52,7 @@ fun ArenaContent(
     val size = (if (passed) ParcoursDims.ArenaShapePassed else ParcoursDims.ArenaShape) * s * shape
     val color = rankColor(rank)
     Column(
-        modifier.fillMaxWidth().padding(top = ParcoursDims.ArenaPadTop * s, bottom = ParcoursDims.ArenaPadBottom * s, start = 52.dp * s, end = 52.dp * s),
+        modifier.fillMaxWidth().padding(top = ParcoursDims.ArenaPadTop * s, bottom = ParcoursDims.ArenaPadBottom * s, start = ParcoursDims.CardLeft * s, end = ParcoursDims.SideMargin * s), // axe = colonne des cartes (le rail la décale)
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ArenaShape(
@@ -65,16 +65,25 @@ fun ArenaContent(
             rank.title, Modifier.fillMaxWidth().testTag("parcours_title:rank:${rank.name.lowercase()}"), fontFamily = HealthListValue, fontSize = 30.sp, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
             maxLines = 2,
         )
+        // Deux lignes voulues : le statut, puis les niveaux couverts.
         Text(
-            ParcoursText.arenaLine(rank, state, xp), Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("parcours_line:rank:${rank.name.lowercase()}"), fontFamily = HealthBody, fontSize = 14.sp,
+            ParcoursText.arenaStatus(rank, state, xp), Modifier.fillMaxWidth().testTag("parcours_line:rank:${rank.name.lowercase()}"), fontFamily = HealthBody, fontSize = 14.sp,
             color = PbColors.ParcoursTextMuted, textAlign = TextAlign.Center, maxLines = 2,
         )
         Text(
-            ParcoursText.arenaPhrase(rank), Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("parcours_phrase:rank:${rank.name.lowercase()}"), fontFamily = HealthBody, fontSize = 15.sp,
-            color = rankPhraseColor(rank), textAlign = TextAlign.Center, maxLines = 3,
+            ParcoursText.arenaRange(rank), Modifier.fillMaxWidth().testTag("parcours_range:rank:${rank.name.lowercase()}"), fontFamily = HealthBody, fontSize = 14.sp,
+            color = PbColors.ParcoursTextMuted, textAlign = TextAlign.Center, maxLines = 2,
+        )
+        // Phrase : retour à la ligne équilibré (pas de mot seul sur la 2e ligne), largeur = colonne des cartes.
+        Text(
+            ParcoursText.arenaPhrase(rank), Modifier.fillMaxWidth().testTag("parcours_phrase:rank:${rank.name.lowercase()}"), fontFamily = HealthBody, fontSize = 15.sp,
+            color = rankPhraseColor(rank), textAlign = TextAlign.Center, maxLines = 3, style = BalancedLines,
         )
     }
 }
+
+/** Style de retour à la ligne équilibré (titres et phrases courtes). */
+val BalancedLines = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading)
 
 @Composable
 private fun Spacer6(s: Float) = Box(Modifier.size(1.dp, 4.dp * s))

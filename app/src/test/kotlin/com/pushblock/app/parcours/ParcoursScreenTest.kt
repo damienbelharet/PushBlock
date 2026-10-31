@@ -20,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -88,7 +90,7 @@ class ParcoursScreenTest {
             SemanticsMatcher("tag $prefix*") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true }, useUnmergedTree = unmerged,
         ).fetchSemanticsNodes()
 
-    private fun one(tag: String, unmerged: Boolean = false) = nodes(tag, unmerged).single()
+    private fun one(tag: String, unmerged: Boolean = false) = nodes(tag, unmerged).let { all -> all.singleOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag } ?: all.single() }
     private fun tag(n: SemanticsNode) = n.config[SemanticsProperties.TestTag]
 
     /** Cadre réel (`boundsInRoot` est rogné à la zone visible, faux pour une ligne à moitié sortie). */
@@ -121,7 +123,7 @@ class ParcoursScreenTest {
     private fun checkFit(fontScale: Float, xp: XpState, name: String) {
         show(xp, fontScale)
         capture("${name}_x${scaleName(fontScale)}")
-        val texts = nodes("parcours_title:") + nodes("parcours_line:") + nodes("parcours_phrase:") + nodes("parcours_pill:") + nodes("parcours_header_name") + nodes("parcours_header_xp") + nodes("parcours_header_level")
+        val texts = nodes("parcours_title:") + nodes("parcours_line:") + nodes("parcours_range:") + nodes("parcours_phrase:") + nodes("parcours_pill:") + nodes("parcours_header_name") + nodes("parcours_header_xp") + nodes("parcours_header_level")
         assertTrue("aucun texte affiché", texts.size >= 6)
         val bad = texts.filter { truncated(layout(it)) }.map { "${tag(it)}[${layout(it).lineCount} lignes]" }
         assertTrue("textes sur plus de 2 lignes ou coupés à ×$fontScale : $bad", bad.isEmpty())
@@ -132,9 +134,13 @@ class ParcoursScreenTest {
             val f = frame(row)
             val key = tag(row).removePrefix("parcours_row:")
             when {
-                key == "finale" -> { // la finale : pleine largeur moins 16 dp de marge
-                    assertEquals("bord gauche de $key", ParcoursDims.SideMargin.value * s * density, f.left, 2f)
-                    assertEquals("bord droit de $key", (ParcoursDims.REF_WIDTH - ParcoursDims.SideMargin.value) * s * density, f.right, 2f)
+                key == "finale" -> { // la finale : pleine largeur moins 16 dp, centrée sur l'ÉCRAN (rien ne l'encadre à gauche)
+                    assertEquals("bord gauche de $key", 16f * s * density, f.left - list.left, 2f)
+                    assertEquals("bord droit de $key", 16f * s * density, list.right - f.right, 2f)
+                }
+                key == "reward:50" -> { // récompense finale : la largeur des autres cartes, centrée sur l'écran
+                    assertEquals("centre de $key", list.center.x, f.center.x, 2f)
+                    assertEquals("largeur de $key", right - left, f.width, 2f)
                 }
                 key.startsWith("rank:") -> { // arène : pleine largeur, sans carte
                     assertEquals("bord gauche de $key", list.left, f.left, 2f)
@@ -250,10 +256,11 @@ class ParcoursScreenTest {
         val arena = frame(one("parcours_row:rank:athlete"))
         val list = frame(one("parcours_list"))
         val shape = frame(one("parcours_shape:rank:athlete", unmerged = true))
-        assertEquals("forme centrée", list.center.x, shape.center.x, 1.5f)
-        for (id in listOf("title", "line", "phrase", "pill")) {
+        assertEquals("forme centrée sur la colonne des cartes", cardAxis(), shape.center.x, 1.5f)
+        val axis = cardAxis()
+        for (id in listOf("title", "line", "range", "phrase", "pill")) {
             val n = frame(one("parcours_$id:rank:athlete", unmerged = true))
-            assertEquals("$id centré", list.center.x, n.center.x, 1.5f)
+            assertEquals("$id centré sur la colonne des cartes", axis, n.center.x, 1.5f)
         }
         // le rail (piste) continue derrière l'arène : pixel de piste entre le haut et le bas de l'arène, à gauche des textes
         val railX = (ParcoursDims.RailLeft.value + ParcoursDims.RailWidth.value / 2) * s * density
@@ -295,7 +302,7 @@ class ParcoursScreenTest {
         val above = pixel(img, railX, finale.center.y)
         assertTrue("pas de rail au-dessus : ${above.toList()}", near(above, 0x13, 0x13, 0x14, 8))
         // sous la récompense finale : anneau puis piste jusqu'à l'arène Légende
-        val belowReward = pixel(img, railX, reward.bottom + 40f * density)
+        val belowReward = pixel(img, railX, reward.bottom + 70f * s * density) // dans la piste sous l'anneau (48 dp de vide, anneau 20 dp)
         assertTrue("piste sous la finale : ${belowReward.toList()}", near(belowReward, 0x26, 0x27, 0x28, 10))
     }
 
@@ -353,6 +360,88 @@ class ParcoursScreenTest {
         assertEquals(1, layout(one("parcours_title:reward:45", unmerged = true)).lineCount)
     }
 
+    /** Axe vertical de la colonne des cartes : milieu entre leur bord gauche (x = 80) et leur bord droit (marge de 16), en px. */
+    private fun cardAxis(): Float = (ParcoursDims.CardLeft.value + (ParcoursDims.REF_WIDTH - ParcoursDims.SideMargin.value)) / 2f * s * density
+
+    @Test fun arenasAndTheFinaleAreCenteredOnTheCardColumnAxisAtEveryScale() {
+        for (scale in listOf(1.0f, 1.3f, 1.5f, 2.0f)) {
+            show(level7, scale)
+            for (rank in listOf("civil", "athlete")) {
+                scrollToTag("parcours_row:rank:$rank")
+                val axis = cardAxis()
+                assertEquals("×$scale forme $rank", axis, frame(one("parcours_shape:rank:$rank", unmerged = true)).center.x, 1.5f)
+                for (id in listOf("pill", "title", "line", "range", "phrase")) {
+                    assertEquals("×$scale $id $rank", axis, frame(one("parcours_$id:rank:$rank", unmerged = true)).center.x, 1.5f)
+                }
+                // le texte ne dépasse pas la colonne des cartes
+                val left = ParcoursDims.CardLeft.value * s * density
+                val right = (ParcoursDims.REF_WIDTH - ParcoursDims.SideMargin.value) * s * density
+                for (id in listOf("title", "line", "range", "phrase")) {
+                    val f = frame(one("parcours_$id:rank:$rank", unmerged = true))
+                    assertTrue("×$scale $id $rank hors colonne : $f", f.left >= left - 1.5f && f.right <= right + 1.5f)
+                }
+            }
+            scrollToTop()
+            // la finale est centrée sur l'axe de l'ÉCRAN (les arènes, sur celui de la colonne des cartes)
+            val screenAxis = frame(one("parcours_list")).center.x
+            for (id in listOf("shape", "pill", "title", "line", "phrase")) {
+                assertEquals("×$scale finale $id", screenAxis, frame(one("parcours_$id:finale", unmerged = true)).center.x, 1.5f)
+            }
+            assertEquals("×$scale carte Récompense finale", screenAxis, frame(one("parcours_row:reward:50")).center.x, 1.5f)
+            assertTrue("l'axe de l'écran n'est pas celui des cartes", kotlin.math.abs(screenAxis - cardAxis()) > 10f * density)
+        }
+    }
+
+    /** Défilement maximal : tout en haut du contenu (la finale), quelle que soit sa hauteur. */
+    private fun scrollToVeryTop() {
+        scrollToTop()
+        repeat(8) { rule.onNodeWithTag("parcours_list").performTouchInput { swipeDown(durationMillis = 80) } }
+        rule.waitForIdle()
+    }
+
+    @Test fun theFinaleStandsApartFrom48dpAboveTheRailEndAndNeverSticksUnderTheHeader() {
+        for (scale in listOf(1.0f, 1.3f, 2.0f)) {
+            show(level7, scale)
+            scrollToVeryTop()
+            val reward = frame(one("parcours_row:reward:50"))
+            val end = frame(one("parcours_finale_end", unmerged = true))
+            assertEquals("×$scale 48 dp entre la carte et la fin du rail", 48f * s * density, end.top - reward.bottom, 2f)
+            // en haut de la liste : au moins 32 dp entre le bas de l'en-tête (haut de la liste) et le haut visible du halo (70 % du rayon)
+            val list = frame(one("parcours_list"))
+            val crown = frame(one("parcours_shape:finale", unmerged = true))
+            val haloTop = crown.center.y - 0.7f * ParcoursDims.FinaleHalo.value * s * density / 2f
+            assertTrue("×$scale halo à ${(haloTop - list.top) / density} dp du haut de la liste", haloTop - list.top >= 32f * density - 2f)
+            // le halo est 20 % plus grand qu'avant (360 dp)
+            assertEquals(432f, ParcoursDims.FinaleHalo.value, 0.01f)
+        }
+    }
+
+    @Test fun balancedPhraseNeverLeavesALoneWordOnTheSecondLine() {
+        show(level7, 1.3f)
+        scrollToTag("parcours_row:rank:athlete")
+        val l = layout(one("parcours_phrase:rank:athlete", unmerged = true))
+        if (l.lineCount == 2) {
+            val first = l.getLineEnd(0, visibleEnd = true)
+            val text = textOf(one("parcours_phrase:rank:athlete", unmerged = true))
+            val second = text.substring(first).trim()
+            assertTrue("mot seul sur la 2e ligne : « $second »", second.split(' ').size >= 2)
+        }
+    }
+
+    @Test fun theTwoChipsSitSideBySideOnOneLineAt1_3AndWrapCleanlyBeyond() {
+        show(level7, 1.3f)
+        val a = frame(one("parcours_chip_reward")); val b = frame(one("parcours_chip_badges"))
+        assertEquals("même ligne", a.top, b.top, 2f)
+        assertTrue("côte à côte", a.right <= b.left)
+        for (scale in listOf(1.5f, 2.0f)) {
+            show(level7, scale)
+            val x = frame(one("parcours_chip_reward")); val y = frame(one("parcours_chip_badges"))
+            assertTrue("×$scale pas de chevauchement", x.right <= y.left + 1f || x.bottom <= y.top + 1f)
+            assertTrue("×$scale dans l'écran", y.right <= rule.onRoot().fetchSemanticsNode().size.width.toFloat() + 1f)
+            assertTrue("×$scale texte de la puce Badges : ${layout(one("parcours_chip_badges_text", unmerged = true)).lineCount} lignes", layout(one("parcours_chip_badges_text", unmerged = true)).lineCount <= 2)
+        }
+    }
+
     private fun scrollToTop() {
         rule.onNodeWithTag("parcours_list").performScrollToIndex(ParcoursRows.build(xpState.value).lastIndex)
         rule.waitForIdle()
@@ -372,9 +461,11 @@ class ParcoursScreenTest {
         assertEquals("Civil", textOf(one("parcours_header_name", true)))
         assertEquals("Niveau 7", textOf(one("parcours_header_level", true)))
         assertEquals("65 / 175 XP", textOf(one("parcours_header_xp", true)))
-        assertEquals("Récompense · niveau 10", textOf(rule.onAllNodes(SemanticsMatcher("texte de la puce") { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text.startsWith("Récompense · niveau") } == true }, useUnmergedTree = true).fetchSemanticsNodes().single()))
+        assertEquals("Niveau 10", textOf(one("parcours_chip_reward_text", true)))
+        assertEquals("Prochaine récompense au niveau 10", one("parcours_chip_reward", false).config[SemanticsProperties.ContentDescription].single())
+        assertEquals("Badges, 0 paliers sur 23".replace("0 paliers", "0 palier"), one("parcours_chip_badges", false).config[SemanticsProperties.ContentDescription].single())
         // la puce « Badges · N / 23 » est de retour (N = paliers obtenus), zone tactile ≥ 48 dp
-        assertEquals("Badges · 0 / 23", textOf(one("parcours_chip_badges_text", true)))
+        assertEquals("Badges 0 / 23", textOf(one("parcours_chip_badges_text", true)))
         assertTrue(frame(one("parcours_chip_badges")).height >= 48f * density - 1f)
     }
 

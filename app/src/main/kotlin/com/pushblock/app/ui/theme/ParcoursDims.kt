@@ -37,8 +37,12 @@ object ParcoursDims {
     val ArenaPadTop = 16.dp
     val ArenaPadBottom = 12.dp
     val CrownShape = 156.dp
-    val FinaleHalo = 360.dp
+    val FinaleHalo = 432.dp // 360 + 20 %
     val FinaleReward = 300.dp
+    /** Espace vide entre la carte « Récompense finale » et la fin du rail : la finale se détache du flux. */
+    val FinaleRailGap = 48.dp
+    /** Distance minimale entre le bas de l'en-tête et le haut (visible) du halo de la finale, en haut de la liste. */
+    val FinaleTopClearance = 32.dp
     val FinaleRewardHeight = 72.dp
     val FinaleTile = 48.dp
     val RingEnd = 20.dp

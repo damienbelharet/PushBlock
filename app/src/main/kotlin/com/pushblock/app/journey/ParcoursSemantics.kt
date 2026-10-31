@@ -50,11 +50,10 @@ object ParcoursText {
         return "${Rank.of(xp.level).title}, niveau ${p.level}, ${p.xpInto} sur ${p.xpSpan} XP"
     }
 
-    /** Puce : « Récompense · niveau 10 » ; null après la dernière récompense. */
-    fun rewardChip(xp: XpState): String? = LevelRewards.nextRewardLevel(xp.level)?.let { "Récompense · niveau $it" }
+    /** Puce (icône cadeau + « Niveau 15 ») ; null après la dernière récompense. */
+    fun rewardChip(xp: XpState): String? = LevelRewards.nextRewardLevel(xp.level)?.let { "Niveau $it" }
 
-    fun rewardChipDescription(xp: XpState): String? =
-        LevelRewards.nextRewardLevel(xp.level)?.let { "Prochaine récompense, niveau $it. Aller à la récompense" }
+    fun rewardChipDescription(xp: XpState): String? = LevelRewards.nextRewardLevel(xp.level)?.let { "Prochaine récompense au niveau $it" }
 
     // --- Carte de progression ---
 
@@ -101,13 +100,13 @@ object ParcoursText {
 
     // --- Arène ---
 
-    /** « Débloqué au niveau 10 · niveaux 10 à 19 », « Atteint le 31 oct. · niveaux 6 à 9 » ; le rang 1 : « Atteint · niveaux 1 à 2 » sans date inconnue. */
-    fun arenaLine(rank: Rank, state: RowState, xp: XpState): String {
-        val range = rank.toLevel?.let { "niveaux ${rank.fromLevel} à $it" } ?: "niveau ${rank.fromLevel}"
-        val head = if (state == RowState.REACHED) "Atteint" + (JourneyDates.short(xp.levelDays[rank.fromLevel])?.let { " le $it" } ?: "")
+    /** Première ligne d'info (deux lignes voulues) : « Débloqué au niveau 20 » ou « Atteint le 31 oct. » (« Atteint » si la date est inconnue). */
+    fun arenaStatus(rank: Rank, state: RowState, xp: XpState): String =
+        if (state == RowState.REACHED) "Atteint" + (JourneyDates.short(xp.levelDays[rank.fromLevel])?.let { " le $it" } ?: "")
         else "Débloqué au niveau ${rank.fromLevel}"
-        return "$head · $range"
-    }
+
+    /** Deuxième ligne d'info : « Niveaux 20 à 29 » (le dernier rang : « Niveau 50 »). */
+    fun arenaRange(rank: Rank): String = rank.toLevel?.let { "Niveaux ${rank.fromLevel} à $it" } ?: "Niveau ${rank.fromLevel}"
 
     fun arenaPhrase(rank: Rank) = "« ${rank.phrase} »"
 

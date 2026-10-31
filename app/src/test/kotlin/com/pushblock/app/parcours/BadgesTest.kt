@@ -338,7 +338,8 @@ class BadgeLogicTest {
     @Test fun textsOfTheScreenAndOfTheChip() {
         assertEquals("7 paliers sur 23", BadgeText.summary(xp))
         assertEquals("+825 XP gagnés avec les badges", BadgeText.xpEarned(xp))
-        assertEquals("Badges · 7 / 23", BadgeText.chip(xp))
+        assertEquals("Badges 7 / 23", BadgeText.chip(xp))
+        assertEquals("Badges, 7 paliers sur 23", BadgeText.chipDescription(xp))
         assertEquals("1 palier sur 23", BadgeText.summary(XpState.from(listOf(XpEntry("badge:pompes:1", 1, 1, XpSource.BADGE, 25)))))
         assertEquals("0 palier sur 23".replace("0 palier", "0 palier"), BadgeText.summary(XpState.from(emptyList())))
     }

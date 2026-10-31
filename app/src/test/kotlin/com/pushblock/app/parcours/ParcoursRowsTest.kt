@@ -190,8 +190,8 @@ class ParcoursTextTest {
 
     @Test fun headerAndChip() {
         assertEquals("Civil, niveau 7, 65 sur 175 XP", ParcoursText.headerSentence(xp))
-        assertEquals("Récompense · niveau 10", ParcoursText.rewardChip(xp))
-        assertEquals("Prochaine récompense, niveau 10. Aller à la récompense", ParcoursText.rewardChipDescription(xp))
+        assertEquals("Niveau 10", ParcoursText.rewardChip(xp)) // l'icône cadeau porte le sens ; TalkBack garde le libellé complet
+        assertEquals("Prochaine récompense au niveau 10", ParcoursText.rewardChipDescription(xp))
         assertNull(ParcoursText.rewardChip(xpAt(50)))
         assertNull(ParcoursText.rewardChipDescription(xpAt(50)))
     }
@@ -209,10 +209,15 @@ class ParcoursTextTest {
         assertEquals("Récompense du niveau 5", ParcoursText.rewardSpokenName(5, RowState.REACHED))
         assertEquals("Récompense finale", ParcoursText.rewardTitle(50, RowState.UPCOMING))
         assertEquals("Niveau 50", ParcoursText.rewardLine(50, RowState.UPCOMING, xp))
-        assertEquals("Débloqué au niveau 10 · niveaux 10 à 19", ParcoursText.arenaLine(Rank.ATHLETE, RowState.UPCOMING, xp))
-        assertEquals("Atteint le ${JourneyDates.short(oct30)} · niveaux 6 à 9", ParcoursText.arenaLine(Rank.CIVIL, RowState.REACHED, xp))
-        assertEquals("Atteint · niveaux 1 à 2", ParcoursText.arenaLine(Rank.DOOMSCROLLER, RowState.REACHED, xp)) // niveau 1 : pas de date
-        assertEquals("Débloqué au niveau 40 · niveaux 40 à 49", ParcoursText.arenaLine(Rank.LEGENDE, RowState.UPCOMING, xp))
+        // info d'arène : deux lignes voulues
+        assertEquals("Débloqué au niveau 20", ParcoursText.arenaStatus(Rank.MACHINE, RowState.UPCOMING, xp))
+        assertEquals("Niveaux 20 à 29", ParcoursText.arenaRange(Rank.MACHINE))
+        assertEquals("Atteint le ${JourneyDates.short(oct30)}", ParcoursText.arenaStatus(Rank.CIVIL, RowState.REACHED, xp))
+        assertEquals("Niveaux 6 à 9", ParcoursText.arenaRange(Rank.CIVIL))
+        assertEquals("Atteint", ParcoursText.arenaStatus(Rank.DOOMSCROLLER, RowState.REACHED, xp)) // niveau 1 : pas de date
+        assertEquals("Niveaux 1 à 2", ParcoursText.arenaRange(Rank.DOOMSCROLLER))
+        assertEquals("Débloqué au niveau 40", ParcoursText.arenaStatus(Rank.LEGENDE, RowState.UPCOMING, xp))
+        assertEquals("Niveaux 40 à 49", ParcoursText.arenaRange(Rank.LEGENDE))
         assertEquals("« Tu bouges plus que tu ne scrolles. »", ParcoursText.arenaPhrase(Rank.ATHLETE))
         assertEquals("Niveau 50 · le sommet du Parcours", ParcoursText.finaleLine(RowState.UPCOMING))
         assertEquals("Niveau max atteint", ParcoursText.finaleLine(RowState.REACHED))

@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -43,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,6 +99,7 @@ import com.pushblock.app.journey.RowState
 import com.pushblock.app.ui.components.ArenaContent
 import com.pushblock.app.ui.components.ArenaAnim
 import com.pushblock.app.ui.components.ArenaShape
+import com.pushblock.app.ui.components.BalancedLines
 import com.pushblock.app.ui.components.PbPillButton
 import com.pushblock.app.ui.components.RankShapes
 import com.pushblock.app.ui.components.RarityPill
@@ -216,10 +220,11 @@ fun ParcoursHeader(xp: XpState, s: Float, shown: Float, onGoToReward: (() -> Uni
                 )
             }
         }
+        // Les deux puces côte à côte sur une ligne (« Niveau 15 », « Badges 7 / 23 ») ; à partir de ×1,5 elles passent à la ligne proprement.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp * s), verticalArrangement = Arrangement.spacedBy(8.dp * s)) {
             ParcoursText.rewardChip(xp)?.let { chip ->
                 Row(
-                    Modifier.heightIn(min = ParcoursDims.Chip * s).clip(RoundedCornerShape(50)).background(PbColors.CardReached)
+                    Modifier.heightIn(min = maxOf(ParcoursDims.Chip * s, 48.dp)).clip(RoundedCornerShape(50)).background(PbColors.CardReached)
                         .clickable(enabled = onGoToReward != null, interactionSource = remember { MutableInteractionSource() }, indication = null) { onGoToReward?.invoke() }
                         .testTag("parcours_chip_reward")
                         .clearAndSetSemantics {
@@ -231,10 +236,10 @@ fun ParcoursHeader(xp: XpState, s: Float, shown: Float, onGoToReward: (() -> Uni
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp * s),
                 ) {
                     Icon(RewardIcon, null, Modifier.size(18.dp * s), tint = PbColors.XpAccent)
-                    Text(chip, fontFamily = HealthBody, fontSize = 15.sp, color = PbColors.TextPrimary, maxLines = 2)
+                    Text(chip, Modifier.testTag("parcours_chip_reward_text"), fontFamily = HealthBody, fontSize = 15.sp, color = PbColors.TextPrimary, maxLines = 2)
                 }
             }
-            // Puce « Badges · N / 23 » : ouvre la collection (zone tactile ≥ 48 dp).
+            // Puce « Badges 7 / 23 » : icône de badge, texte, chevron ; ouvre la collection (zone tactile ≥ 48 dp).
             Row(
                 Modifier.heightIn(min = maxOf(ParcoursDims.Chip * s, 48.dp)).clip(RoundedCornerShape(50)).background(PbColors.CardReached)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpenBadges)
@@ -244,9 +249,10 @@ fun ParcoursHeader(xp: XpState, s: Float, shown: Float, onGoToReward: (() -> Uni
                         role = Role.Button
                         onClick(label = null) { onOpenBadges(); true }
                     }
-                    .padding(horizontal = 16.dp * s),
+                    .padding(start = 16.dp * s, end = 12.dp * s),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp * s),
             ) {
+                Icon(Icons.Filled.MilitaryTech, null, Modifier.size(18.dp * s), tint = PbColors.XpAccent)
                 Text(BadgeText.chip(xp), Modifier.testTag("parcours_chip_badges_text"), fontFamily = HealthBody, fontSize = 15.sp, color = PbColors.TextPrimary, maxLines = 2)
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp * s), tint = PbColors.ParcoursTitleMuted)
             }
@@ -526,15 +532,19 @@ private fun FinaleRow(
     val anim = rememberArenaReveal(unseen) { onRevealed(Rank.GIGACHAD) }
     val rank = Rank.GIGACHAD
     Column(Modifier.fillMaxWidth().tapShake(tap), horizontalAlignment = Alignment.CenterHorizontally) {
+        val size = ParcoursDims.CrownShape * s * shape
+        val haloRadius = ParcoursDims.FinaleHalo * s / 2
+        // En haut de la liste (défilement maximal) : au moins 32 dp entre le bas de l'en-tête et le haut visible du halo (70 % du rayon, le reste est
+        // transparent) ; la liste ajoute déjà [ParcoursDims.TopFade] au-dessus de la finale.
+        val top = (ParcoursDims.FinaleTopClearance - ParcoursDims.TopFade + haloRadius * 0.7f - size / 2).coerceAtLeast(ParcoursDims.ArenaPadTop * s)
         Column(
-            Modifier.fillMaxWidth().padding(top = ParcoursDims.ArenaPadTop * s, start = 16.dp * s, end = 16.dp * s)
-                .rowSemantics(ParcoursRow.Finale, state, xp, onSelect),
+            // La finale est au-dessus de la fin du rail : rien ne l'encadre à gauche, elle est centrée sur l'axe de l'ÉCRAN.
+            Modifier.fillMaxWidth().padding(top = top, start = 16.dp * s, end = 16.dp * s).rowSemantics(ParcoursRow.Finale, state, xp, onSelect),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val size = ParcoursDims.CrownShape * s * shape
             Box(contentAlignment = Alignment.Center) {
                 ArenaShape(
-                    rank, size, s, anim, locked = !reached, haloRadius = ParcoursDims.FinaleHalo * s / 2, haloPeak = 0.20f, modifier = Modifier.testTag("parcours_shape:finale"),
+                    rank, size, s, anim, locked = !reached, haloRadius = haloRadius, haloPeak = 0.24f, modifier = Modifier.testTag("parcours_shape:finale"),
                 )
                 if (reached) {
                     Text(
@@ -553,27 +563,32 @@ private fun FinaleRow(
             )
             Text(
                 ParcoursText.arenaPhrase(rank), Modifier.fillMaxWidth().testTag("parcours_phrase:finale"), fontFamily = HealthBody, fontSize = 15.sp, color = rankPhraseColor(rank),
-                textAlign = TextAlign.Center, maxLines = 3,
+                textAlign = TextAlign.Center, maxLines = 3, style = BalancedLines,
             )
         }
         val reward = ParcoursRow.Reward(XpRules.LAST_PATH_LEVEL)
-        Box(Modifier.fillMaxWidth().padding(top = 18.dp * s, start = ParcoursDims.CardLeft * s, end = ParcoursDims.SideMargin * s).rowSemantics(reward, state, xp, onSelect)) {
+        // Carte « Récompense finale » : la largeur des autres cartes, centrée sur l'écran.
+        Box(
+            Modifier.padding(top = 18.dp * s).width((ParcoursDims.REF_WIDTH - ParcoursDims.CardLeft.value - ParcoursDims.SideMargin.value).dp * s)
+                .rowSemantics(reward, state, xp, onSelect),
+        ) {
             FinaleRewardCard(state, xp, s)
         }
-        // Extrémité du rail : anneau (le repère du joueur le remplace une fois le niveau atteint) ; la piste continue vers le bas.
-        val capHeight = if (isPlayer) ParcoursDims.Marker * s * shape.coerceAtMost(1.3f) + 16.dp * s else ParcoursDims.RailCap * s
-        Box(Modifier.fillMaxWidth().height(capHeight).drawBehind { drawRailEnd(s, fill > 0f) }) {
-            if (isPlayer) PlayerMarker(xp, s, shape, Modifier.align(Alignment.CenterStart))
+        Spacer(Modifier.height(ParcoursDims.FinaleRailGap * s)) // 48 dp de vide : la finale se détache du flux
+        // Extrémité du rail : anneau (le repère du joueur le remplace une fois le niveau atteint), collée en haut ; la piste continue vers le bas.
+        val endSize = if (isPlayer) ParcoursDims.Marker * s * shape.coerceAtMost(1.3f) else ParcoursDims.RingEnd * s
+        Box(Modifier.fillMaxWidth().height(endSize / 2 + 24.dp * s).testTag("parcours_finale_end").drawBehind { drawRailEnd(s, fill > 0f, endSize.toPx()) }) {
+            if (isPlayer) PlayerMarker(xp, s, shape, Modifier.align(Alignment.TopStart))
         }
     }
 }
 
 /** Piste du rail depuis l'anneau (au centre de la hauteur) vers le bas, et l'anneau ; en bleu XP quand le niveau 50 est atteint. */
-private fun DrawScope.drawRailEnd(s: Float, reached: Boolean) {
+private fun DrawScope.drawRailEnd(s: Float, reached: Boolean, endPx: Float) {
     val x = ParcoursDims.RailLeft.toPx() * s
     val w = ParcoursDims.RailWidth.toPx() * s
     val r = w / 2f
-    val cy = size.height / 2f
+    val cy = endPx / 2f // l'extrémité (anneau ou repère) est collée en haut du bloc
     val down = CornerRadius.Zero
     val p = Path().apply { addRoundRect(RoundRect(x, cy, x + w, size.height, down, down, down, down)) }
     drawPath(p, if (reached) PbColors.XpAccent else PbColors.RailTrack)

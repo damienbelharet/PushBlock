@@ -11,10 +11,10 @@ object BadgeText {
 
     fun xpEarned(xp: XpState) = "+${BadgeFamilies.thousands(xp.badgeXp)} XP gagnés avec les badges"
 
-    /** Puce de l'en-tête du Parcours : « Badges · 5 / 23 ». */
-    fun chip(xp: XpState) = "Badges · ${xp.tiersObtained} / ${BadgeFamilies.totalTiers}"
+    /** Puce de l'en-tête du Parcours (icône badge + chevron) : « Badges 5 / 23 ». */
+    fun chip(xp: XpState) = "Badges ${xp.tiersObtained} / ${BadgeFamilies.totalTiers}"
 
-    fun chipDescription(xp: XpState) = "Badges, ${xp.tiersObtained} paliers sur ${BadgeFamilies.totalTiers}. Ouvrir la collection"
+    fun chipDescription(xp: XpState) = "Badges, ${xp.tiersObtained} ${if (xp.tiersObtained > 1) "paliers" else "palier"} sur ${BadgeFamilies.totalTiers}"
 
     /** Progression sous la tuile : « 340 / 500 » ou « Complet ». */
     fun progressLine(p: BadgeProgress): String =
