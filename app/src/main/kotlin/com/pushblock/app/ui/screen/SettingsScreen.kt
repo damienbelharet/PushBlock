@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.pushup.ViewMode
 import com.pushblock.app.settings.AppSettings
 import com.pushblock.app.settings.MonitorableApps
+import com.pushblock.app.xp.AppEligibility
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.settings.SettingsState
 import com.pushblock.app.usage.UsageTracker
@@ -399,6 +400,10 @@ private fun AppPickerScreen(state: SettingsState, checked: Set<String>, onToggle
                         Text(app.label + if (!app.installed) " (non installée)" else "")
                         if (app.pkg in removing) Text("retrait demain (après validation)", color = StatusRed, style = MaterialTheme.typography.bodySmall)
                         else Text(app.pkg, style = MaterialTheme.typography.bodySmall)
+                        // Appli dont la catégorie ne rapporte pas d'XP de jour validé : indication discrète, sans morale (docs/PLAN_parcours.md §1bis-B).
+                        if (app.pkg !in removing && !AppEligibility.isEligible(app.pkg)) {
+                            Text("Ne rapporte pas d'XP de jour validé", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

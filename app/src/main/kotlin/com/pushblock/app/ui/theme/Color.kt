@@ -61,18 +61,20 @@ object PbColors {
     val TodayRing = Color(0xFFE3E3E3)
     val OnTodayRing = Color(0xFF1E1F20)
 
-    // Parcours.
-    val JourneyAccent = Color(0xFF80D5D0)
-    val JourneyContainer = Color(0xFF00504E)
-    val OnJourneyContainer = Color(0xFFB4F1EC)
-    val JourneyDone = Color(0xFF2E7D78)
-    val JourneyDoneEdge = Color(0xFF1D5552)
-    val JourneyLocked = Color(0xFF2A3433)
-    val JourneyLockedEdge = Color(0xFF1A2120)
-    val OnJourneyLocked = Color(0xFFA3A9A8)
-    val JourneyPath = Color(0xFF3A4544)
-    /** Numéro sombre du niveau en cours (sur #80D5D0). */
-    val OnJourneyCurrent = Color(0xFF00201F)
+    // Parcours (docs/PLAN_parcours.md §3.3) : gris = verrouillé / à venir ; couleur de la métrique = obtenu (icône et chiffre sombres).
+    /** Pompes, niveaux, tracé obtenu : teal ; l'arête est l'ombre de relief. */
+    val ParcoursTeal = Color(0xFF43DCD0)
+    val ParcoursTealEdge = Color(0xFF00867D)
+    /** Séries et « semaine sans joker » : orange Série. */
+    val SerieOrange = Color(0xFFFFAD5C)
+    val SerieOrangeEdge = Color(0xFFBE5B00)
+    val ParcoursLocked = Color(0xFF2A3433)
+    val ParcoursLockedEdge = Color(0xFF1A2120)
+    val OnParcoursLocked = Color(0xFFA3A9A8)
+    /** Chiffre ou icône sombre posé sur une forme colorée (obtenu, niveau courant). */
+    val OnParcoursObtained = Color(0xFF00201F)
+    /** Tracé pointillé au-delà du niveau courant. */
+    val ParcoursPathDashed = Color(0xFF333537)
 
     // Accueil : anneau des pompes, indicateur de pages, objectifs.
     // Couleurs échantillonnées sur docs/ref/health_today*.png|jpeg (script docs/ref/tools/measure.py).

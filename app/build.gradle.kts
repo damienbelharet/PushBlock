@@ -67,7 +67,11 @@ android {
 
   // Robolectric (tests JVM du journal d'XP, plus tard captures et sémantique) lit les ressources fusionnées.
   testOptions {
-    unitTests.isIncludeAndroidResources = true
+    unitTests {
+      isIncludeAndroidResources = true
+      // Roborazzi sans son plugin Gradle : les captures sont toujours écrites (app/build/outputs/roborazzi), jamais comparées.
+      all { it.systemProperty("roborazzi.test.record", "true") }
+    }
   }
 
   packaging {
@@ -149,6 +153,10 @@ dependencies {
   testImplementation(libs.robolectric)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
+  // Captures et sémantique Compose en JVM (docs/PLAN_parcours.md §3.7) : Robolectric SDK 35, rendu natif.
+  testImplementation(libs.androidx.compose.ui.test.junit4)
+  testImplementation(libs.roborazzi)
+  testImplementation(libs.roborazzi.compose)
 }
 
 ksp {

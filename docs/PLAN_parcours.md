@@ -8,7 +8,8 @@ Mêmes interdits que `PLAN_progress.md` et `PLAN_objectifs.md` : pas de `font_sc
 - [x] Références ouvertes : `docs/ref/parcours/01-03`, `docs/ref/liftoff/01, 02, 04, 05` (la 03 n'a pas été rouverte ; le plan s'appuie sur la description de ta demande pour « LEVEL UP ! » seul sur fond assombri)
 - [x] Ce plan — **validé** (réponses §8, 31/10/2026)
 - [x] Phase 1 — moteur d'XP + tests — **codée, 470 tests au vert (dont 55 nouveaux), installée sur le téléphone ; en attente de ta validation** (bilan §2bis)
-- [ ] Phase 2a — Parcours : liste, chemin, nœuds, en-tête
+- [x] Phase 2a — Parcours : liste, chemin, nœuds, en-tête — **codée, 564 tests au vert ; captures JVM faites ; captures téléphone en attente (téléphone débranché au moment de la livraison)** (bilan §3.8)
+- [x] Mini-phase 2a′ (faite avec la 2a) — ligne secondaire du détail de la Série et indication « Ne rapporte pas d'XP de jour validé » dans le choix des applis
 - [ ] Phase 2b — Parcours : interactions, animations, TalkBack
 - [ ] Phase 3 — badge de niveau sur l'Accueil
 - [ ] Phase 4 — écran de montée de niveau
@@ -163,7 +164,7 @@ Table `xp/LevelRewards.kt` : `Reward(id, level, implemented)`. Aucune n'est impl
 **Limite retenue d'une journée (6).** Par appli, la plus basse entre la limite en vigueur au début de la journée et la limite actuelle ; une appli retirée en cours de journée garde sa limite de début, une appli ajoutée garde sa limite actuelle. **Une seule fonction de vérité** : `DayLimits.effective` (pure) et `DayLimitsRepository` (limites de début mémorisées avec leur jour, DataStore « day_limits », enregistrées au premier passage du jour **après** le minuit, donc les assouplissements en attente valent pour toute la journée). Elle alimente `UsageTracker.effectiveThresholds`, utilisé par : la série (Accueil), l'objectif 7 jours (Accueil, détail, journal d'XP), les écrans Progrès (hub et détail), l'XP, et la clôture des jours (`frozen.appLimits` et `frozen.validated`). Les limites affichées et le blocage restent les limites actuelles. Tests : relever une limite en journée n'annule plus un échec (série, objectif 7 jours, validité du jour, clôture du jour) ; l'abaisser s'applique tout de suite ; appli retirée / ajoutée.
 
 **Horloge (7).** `xp/XpClock.kt` : le plus récent instant vu est mémorisé (DataStore) ; si l'horloge recule de plus de **10 minutes** (tolérance proposée : assez large pour les corrections réseau, assez courte pour qu'un recul d'une heure ne passe pas), plus aucune XP n'est créditée (défi, objectif, jour, badge) jusqu'à ce que l'horloge rattrape ce repère moins la tolérance. Toute donnée datée dans le futur (au-delà de la tolérance) est ignorée : défi daté après maintenant, jours de stats après aujourd'hui (rattrapage), défis futurs de la reconstruction. Tests : recul franc, petit recul, reprise, survie à un redémarrage, données futures.
-*Limite connue (non traitée)* : une avance d'horloge (jour suivant) clôt le jour en cours plus tôt et lui fait rapporter ses +30 ; elle ne rapporte au plus qu'un jour par saut, et fait monter le repère (le retour en arrière est ensuite bloqué). Piste si besoin : comparer l'horloge murale à `elapsedRealtime` depuis le dernier instant vu et ne figer un jour que si l'écart est inférieur à la tolérance (même principe que le « vrai minuit » du minuteur).
+*Limite connue (non traitée) — à faire avant tout classement entre utilisateurs* : une avance d'horloge (jour suivant) clôt le jour en cours plus tôt et lui fait rapporter ses +30 ; elle ne rapporte au plus qu'un jour par saut, et fait monter le repère (le retour en arrière est ensuite bloqué). Piste si besoin : comparer l'horloge murale à `elapsedRealtime` depuis le dernier instant vu et ne figer un jour que si l'écart est inférieur à la tolérance (même principe que le « vrai minuit » du minuteur).
 
 **Écarts visibles et indications (proposés, non codés).**
 - *Série qui avance sans XP* : la série de l'Accueil et de Progrès ne change pas. Elle peut avancer sans XP si aucune appli surveillée n'est éligible. Proposition : sous la série, dans la feuille de détail de la série (Progrès), une ligne secondaire « Aucune appli surveillée ne rapporte d'XP de jour validé » seulement dans ce cas, jamais sur l'Accueil.
@@ -182,11 +183,11 @@ Textes (à valider ; une ligne à ×1,3 si ≤ 20 caractères, longueur de « Ma
 
 | État | Sous-titre de carte (actuel → proposé) | Phrase du détail (proposée) |
 |---|---|---|
-| En cours | « 3 sur 7 · encore 4 jours » (24) → **« 3 sur 7 · encore 4 j »** (20) | « 3 jours validés. Reste sous tes limites jusqu'à dimanche pour l'atteindre. » |
+| En cours | « 3 sur 7 · encore 4 jours » → **« 3 jours sur 7 »** (validé) | « 3 jours validés. Reste sous tes limites jusqu'à dimanche pour l'atteindre. » |
 | Atteint (semaine en cours, théorique) | « Atteint » (7) → inchangé | « Bravo, aucune limite dépassée cette semaine (6 jours validés). » |
-| Atteint, vu le lundi | « Atteint » → **« Atteint sem. passée »** (19) | « Bravo, aucune limite dépassée la semaine dernière (6 jours validés). » |
+| Atteint, vu le lundi | « Atteint » → **« Semaine réussie »** (validé) | « Bravo, aucune limite dépassée la semaine dernière (6 jours validés). » |
 | Manqué | « Manqué cette semaine » (20) → inchangé | « Objectif manqué : jeudi, Instagram a dépassé sa limite. Nouvel essai lundi. » |
-| Manqué, vu le lundi | « Manqué la semaine dernière » (26, 2 lignes) → **« Manqué sem. passée »** (18) | « Objectif manqué : mardi, un joker a été utilisé. Nouvel essai aujourd'hui. » |
+| Manqué, vu le lundi | « Manqué la semaine dernière » (2 lignes) → **« Semaine manquée »** (validé) | « Objectif manqué : mardi, un joker a été utilisé. Nouvel essai aujourd'hui. » |
 | Pas assez de données | — → **« Pas assez de données »** (20) | « Pas assez de jours avec des données pour valider la semaine : 4 sur 5 au minimum. Nouvel essai aujourd'hui. » |
 
 Ces textes sont dans `WeekObjective.subtitle` / `headline` (un seul endroit) ; le scénario debug « Lundi : semaine finie, pas assez de données » permet de les voir sur le téléphone.
@@ -283,6 +284,30 @@ Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière 
 - Mesures contre Liftoff (`02_carte_levels`) : voir Q10.
 - Rien ne se vérifie « à l'œil » : tout passe par le script.
 - **Autres échelles de police (décision)** : je ne change jamais la police ni la densité du téléphone. Sur le téléphone on valide à ×1,3 seulement. Pour 1,0 / 1,3 / 1,5 / 2,0 : **tests de capture JVM avec Roborazzi** (Robolectric ; `fontScale` injecté par `CompositionLocalProvider(LocalDensity provides Density(density, fontScale))`), sur l'écran réel (liste, en-tête, nœuds) ; ils vérifient aussi, par assertions et pas à l'œil, le nombre de lignes des libellés, l'absence de recouvrement texte / chemin et l'absence de débordement. Pourquoi Roborazzi plutôt que Paparazzi : une seule pile (Robolectric) sert à la fois aux captures, aux tests de sémantique Compose (`createComposeRule`) et au test du DAO Room (il fournit un `Context`) ; Paparazzi (layoutlib) ne ferait que les captures. Limite connue à vérifier dans le test d'essai : le rendu de la police variable (axes ROND / wght) en JVM peut différer du téléphone ; les mesures de mise en page (retours à la ligne) restent indicatives, la référence reste le téléphone à ×1,3. Les `@Preview` `fontScale = 1.0 / 1.3 / 1.5 / 2.0` sont ajoutés en complément pour l'œil de Damien dans Android Studio (non utilisés comme preuve).
+
+### 3.8 Bilan de la phase 2a (31/10/2026)
+
+**Fait** : `journey/ParcoursItems.kt` (68 nœuds : 50 niveaux, 10 mystères, 8 badges, placement validé), `journey/ParcoursPath.kt` (géométrie du tracé : moitié basse et moitié haute par ligne, même point et même tangente à chaque jonction quelles que soient les hauteurs), `journey/ParcoursSemantics.kt` (libellés visibles et textes TalkBack d'une seule source), `ui/components/ParcoursNodes.kt` (nœuds ; les anciens `JourneyNodes.kt` et `JourneyPath.kt` sont supprimés), `ui/components/Motion.kt` (`LocalMotionEnabled`, `MotionSettings`, remplissage animé des barres), `ui/screen/JourneyScreen.kt` (réécrit : `LazyColumn(reverseLayout = true)`, en-tête fixe, fondu de 24 dp, recentrage sur le niveau courant tant que l'utilisateur n'a pas défilé, libellés sur l'espace réellement disponible, 2 lignes au plus), tokens `PbColors.Parcours*` / `SerieOrange*` et `ParcoursDims` (plus de littéral dans l'écran), police Google Sans Flex (`HealthListValue`, `HealthBody`, `HealthDigit`, ROND 100).
+- Badge obtenu au-dessus du niveau courant : affiché obtenu (couleur de la métrique, icône sombre, libellé), sur la partie pointillée du chemin ; testé.
+- Barre d'XP de l'en-tête et anneau du niveau courant : remplissage animé depuis la valeur précédemment affichée (depuis 0 la première fois ou après un changement de niveau), 900 ms emphasized decelerate ; posés directement si « Supprimer les animations » (`ANIMATOR_DURATION_SCALE` = 0, lu à chaque retour au premier plan, fourni par `LocalMotionEnabled`) ; les deux cas testés.
+- Feuille de détail : version simple (nom, état, description) ; condition / progression / date / XP rapportée, haptique, tremblement des nœuds verrouillés et animation d'obtention restent la phase 2b.
+
+**Vérifications** (564 tests, tous au vert) :
+- Captures JVM (Robolectric rendu natif, 448 × 997 dp à 3 px/dp comme le Pixel 8 Pro) à ×1,0 / 1,3 / 1,5 / 2,0, niveaux 1, 3, 12 et 55 : `app/build/outputs/roborazzi/parcours/`. Assertions chiffrées sur chaque échelle : aucun libellé sur plus de 2 lignes ni tronqué ; **aucun point du tracé sous un libellé** (le défaut de `01_niveau_courant`) ; niveau courant centré (± 10 % de la hauteur visible) à ×1,0 / 1,3 / 2,0 ; niveau 1 en bas de la liste au démarrage.
+- Sémantique : chaque ligne est un seul élément (nom + état + rôle bouton + clic), le niveau courant expose sa progression (`progressBarRangeInfo`), l'en-tête aussi ; textes exacts de chaque type de nœud (niveau en cours / atteint avec ou sans date / verrouillé, badge obtenu / verrouillé, récompense mystère verrouillée / débloquée).
+- Carte « 7 jours sous tes limites » de l'Accueil : les 7 états tiennent sur une seule ligne à ×1,3 (captures JVM `app/build/outputs/roborazzi/goal_card/`).
+- Tableau de mesures (`docs/ref/tools/measure_parcours.py`, PushBlock = capture **JVM** à ×1,3 en attendant celles du téléphone) :
+
+| Mesure | Référence | PushBlock | Écart | ±5 % |
+|---|---|---|---|---|
+| Forme de niveau de l'en-tête / largeur d'écran (Liftoff 02) | 0,1480 (136 / 919 px) | 0,1496 (201 / 1344 px) | +1,1 % | OK |
+| Lignes du libellé du niveau courant à ×1,3 (parcours 01) | 3 | 2 | −1 | défaut corrigé |
+| Largeur de la colonne de libellé / largeur d'écran (parcours 01) | 0,335 (150 dp fixes) | 0,489 min, 0,586 max | +46,0 % | espace réellement disponible |
+| Libellés des nœuds validés (parcours 02) | 0 / 2 | 3 / 3 | | défaut corrigé |
+| Fondu sous l'en-tête (parcours 02, 03) | 0 px (coupe franche) | 72 px | | défaut corrigé |
+| Écart en-tête / début de la liste (parcours 02) | 0 px | 36 px | | séparation nette |
+
+**À faire quand le téléphone est branché** : captures à ×1,3 (niveau courant, bas, haut, badge obtenu au-dessus du niveau, démarrage à froid avec `am start`), les mêmes mesures sur ces captures (`python3 -I docs/ref/tools/measure_parcours.py capture.png measures.json`), et contrôle du rendu de la police Flex (les captures JVM n'en sont qu'une approximation).
 
 ## 4. Phase 2b — Parcours : interactions, animations, TalkBack
 

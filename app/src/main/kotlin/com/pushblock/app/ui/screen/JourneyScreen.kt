@@ -1,264 +1,299 @@
 package com.pushblock.app.ui.screen
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pushblock.app.home.LevelProgress
-import com.pushblock.app.home.WeeklyGoals
-import com.pushblock.app.journey.JourneyDates
-import com.pushblock.app.journey.JourneyPath
-import com.pushblock.app.xp.XpRepository
-import com.pushblock.app.xp.XpCurve
-import com.pushblock.app.xp.XpState
-import com.pushblock.app.journey.LevelStatus
-import com.pushblock.app.journey.PathItem
-import com.pushblock.app.stats.StatsRepository
-import com.pushblock.app.ui.components.BadgeNode
-import com.pushblock.app.ui.components.CurrentLevelNode
-import com.pushblock.app.ui.components.DoneLevelNode
-import com.pushblock.app.ui.components.FutureLevelNode
-import com.pushblock.app.ui.components.JourneyCookie
-import com.pushblock.app.ui.components.JourneyCurrentEdge
-import com.pushblock.app.ui.components.ReliefNode
+import com.pushblock.app.journey.NodeState
+import com.pushblock.app.journey.ParcoursItem
+import com.pushblock.app.journey.ParcoursItems
+import com.pushblock.app.journey.ParcoursPath
+import com.pushblock.app.journey.ParcoursText
+import com.pushblock.app.ui.components.ParcoursCookie
+import com.pushblock.app.ui.components.ParcoursNodeView
 import com.pushblock.app.ui.components.PbPillButton
+import com.pushblock.app.ui.components.PbProgressBar
 import com.pushblock.app.ui.components.PbSheet
+import com.pushblock.app.ui.components.ReliefNode
+import com.pushblock.app.ui.components.levelColors
+import com.pushblock.app.ui.components.nodeBoxWidth
+import com.pushblock.app.ui.components.nodeScale
+import com.pushblock.app.ui.components.rememberShownFraction
+import com.pushblock.app.ui.theme.HealthBody
+import com.pushblock.app.ui.theme.HealthDigit
+import com.pushblock.app.ui.theme.HealthListValue
+import com.pushblock.app.ui.theme.ParcoursDims
 import com.pushblock.app.ui.theme.PbColors
-import com.pushblock.app.ui.theme.PbDims
-import com.pushblock.app.ui.theme.PbText
-import com.pushblock.app.usage.UsageTracker
-import kotlin.math.roundToInt
+import com.pushblock.app.xp.XpRepository
+import com.pushblock.app.xp.XpState
 
-private val TOP_PAD = 24.dp
-private val BOTTOM_PAD = 48.dp
-private val NODE_TEXT_WIDTH = 150.dp
-
-/** Onglet Parcours : phrase-résumé puis chemin en S qui monte (défilable), positionné sur le niveau en cours à l'ouverture. */
+/** Onglet Parcours : en-tête d'XP fixe, puis le chemin en S (LazyColumn inversée : niveau 1 en bas), ouvert sur le niveau courant. */
 @Composable
 fun JourneyScreen() {
-    val journey by XpRepository.state.collectAsStateWithLifecycle()
-    val stats by StatsRepository.data.collectAsStateWithLifecycle()
-    val usage by UsageTracker.state.collectAsStateWithLifecycle()
-    val today = StatsRepository.todayEpoch()
-    val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(today) else usage.weekStart
-    // Écran provisoire (phase 1 du plan Parcours) : le niveau courant est le niveau atteint, d'après l'XP.
-    val progress = journey.progress
-    val items = remember(progress.level) { JourneyPath.items(progress.level) }
-    var selected by remember { mutableStateOf<PathItem?>(null) }
-
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text(
-            "Parcours", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp, start = PbDims.ScreenMargin, end = PbDims.ScreenMargin),
-        )
-        Column(Modifier.padding(horizontal = PbDims.ScreenMargin).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(JourneyPath.summary(progress.remaining, progress.level + 1), style = MaterialTheme.typography.headlineMedium, color = PbColors.TextPrimary)
-            Text(JourneyPath.subtitle(WeeklyGoals.weekTotals(stats, weekStart, today).pushUps), style = PbText.Subtitle, color = PbColors.TextSecondary)
-        }
-        JourneyPathView(items, progress, journey, Modifier.weight(1f).fillMaxWidth()) { selected = it }
-    }
-    selected?.let { JourneyDetailSheet(it, progress, journey, onDismiss = { selected = null }) }
+    val xp by XpRepository.state.collectAsStateWithLifecycle()
+    var selected by remember { mutableStateOf<ParcoursItem?>(null) }
+    ParcoursScreenContent(xp, onSelect = { selected = it }, Modifier.statusBarsPadding())
+    selected?.let { ParcoursDetailSheet(it, xp, onDismiss = { selected = null }) }
 }
 
-/** Le chemin : tracé courbe (plein jusqu'au niveau en cours, pointillé ensuite) et balises, dans une colonne défilante. */
+/** Contenu de l'onglet, sans singleton : testable en JVM (captures, sémantique) avec un [XpState] fabriqué. */
 @Composable
-private fun JourneyPathView(items: List<PathItem>, progress: LevelProgress, journey: XpState, modifier: Modifier, onSelect: (PathItem) -> Unit) {
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-    BoxWithConstraints(modifier) {
-        val widthPx = with(density) { maxWidth.toPx() }
-        val viewportPx = with(density) { maxHeight.toPx() }
-        val topPx = with(density) { TOP_PAD.toPx() }
-        // Du haut vers le bas : le dernier élément (le plus haut) est en premier ; le centre de l'élément i (du bas) est :
-        val rowPx = items.map { with(density) { JourneyPath.rowHeightDp(it).dp.toPx() } }
-        val contentPx = topPx + rowPx.sum() + with(density) { BOTTOM_PAD.toPx() }
-        val centers = items.indices.map { i ->
-            val above = (i + 1 until items.size).sumOf { rowPx[it].toDouble() }.toFloat()
-            Offset(JourneyPath.centerX(i) * widthPx, topPx + above + rowPx[i] / 2f)
-        }
-        val current = JourneyPath.currentIndex(items)
-        // Ouverture : le niveau en cours à ~60 % de la hauteur visible.
-        val initial = (centers[current].y - viewportPx * 0.6f).coerceIn(0f, (contentPx - viewportPx).coerceAtLeast(0f)).roundToInt()
-        val scroll = rememberScrollState(initial)
-
-        Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            Box(Modifier.fillMaxWidth().height(with(density) { contentPx.toDp() })) {
-                PathCanvas(centers, current)
-                items.forEachIndexed { i, item ->
-                    val c = centers[i]
-                    val alpha = (item as? PathItem.LevelNode)?.takeIf { it.status == LevelStatus.FUTURE }?.let { JourneyPath.futureAlpha(it.ahead) } ?: 1f
-                    val open = { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); onSelect(item) }
-                    val half = with(density) { nodeBox(item).toPx() } / 2f
-                    Box(
-                        Modifier.offset { IntOffset((c.x - half).roundToInt(), (c.y - half).roundToInt()) }
-                            .size(nodeBox(item))
-                            .alpha(alpha)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = open),
-                        contentAlignment = Alignment.Center,
-                    ) { NodeView(item, progress, journey) }
-                    NodeText(item, c, half, widthPx, progress, journey, density)
-                }
-            }
-        }
+fun ParcoursScreenContent(xp: XpState, onSelect: (ParcoursItem) -> Unit, modifier: Modifier = Modifier) {
+    val shown = rememberShownFraction(xp.progress.fraction, xp.level)
+    Column(modifier) {
+        ParcoursHeader(xp, shown)
+        ParcoursList(xp, shown, onSelect, Modifier.weight(1f).fillMaxWidth())
     }
 }
 
-/** Taille (dp) de la boîte d'une balise, pour la centrer sur son point du chemin. */
-private fun nodeBox(item: PathItem) = when (item) {
-    is PathItem.LevelNode -> if (item.status == LevelStatus.CURRENT) 136.dp else 82.dp
-    is PathItem.BadgeNode -> 62.dp
-}
-
+/** En-tête fixe (inspiré de docs/ref/liftoff/02) : forme de niveau, « X / Y XP », niveau suivant, barre d'XP, prochaine récompense. */
 @Composable
-private fun NodeView(item: PathItem, progress: LevelProgress, journey: XpState) {
-    when (item) {
-        is PathItem.LevelNode -> when (item.status) {
-            LevelStatus.DONE -> DoneLevelNode()
-            LevelStatus.CURRENT -> CurrentLevelNode(item.level, progress.fraction)
-            LevelStatus.FUTURE -> FutureLevelNode(item.level)
-        }
-        is PathItem.BadgeNode -> BadgeNode(item.badge.kind, journey.isUnlocked(item.badge))
-    }
-}
-
-/** Texte à côté d'une balise, du côté où il y a de la place : niveau en cours, prochain niveau, et libellé court des badges. */
-@Composable
-private fun NodeText(item: PathItem, c: Offset, half: Float, widthPx: Float, progress: LevelProgress, journey: XpState, density: androidx.compose.ui.unit.Density) {
-    val (title, line) = when (item) {
-        is PathItem.LevelNode -> when {
-            item.status == LevelStatus.CURRENT -> "Niveau ${item.level}" to "${progress.xpInto} / ${progress.xpSpan} XP"
-            item.status == LevelStatus.FUTURE && item.ahead == 1 -> "Niveau ${item.level}" to "${thousands(XpCurve.xpForLevel(item.level))} XP"
-            else -> return
-        }
-        is PathItem.BadgeNode -> item.badge.title to null
-    }
-    val onRight = c.x < widthPx / 2f // balise à gauche : texte à droite
-    val gap = with(density) { 14.dp.toPx() }
-    val w = with(density) { NODE_TEXT_WIDTH.toPx() }
-    val x = if (onRight) c.x + half + gap else c.x - half - gap - w
-    val isBadge = item is PathItem.BadgeNode
-    val dim = isBadge && !journey.isUnlocked((item as PathItem.BadgeNode).badge)
+fun ParcoursHeader(xp: XpState, shown: Float, modifier: Modifier = Modifier) {
+    val p = xp.progress
+    val scale = nodeScale(LocalDensity.current.fontScale)
+    val colors = levelColors(NodeState.OBTAINED)
+    val description = ParcoursText.headerSentence(xp)
     Column(
-        Modifier.offset { IntOffset(x.roundToInt(), (c.y - with(density) { 22.dp.toPx() }).roundToInt()) }.width(NODE_TEXT_WIDTH),
-        horizontalAlignment = if (onRight) Alignment.Start else Alignment.End,
+        modifier.fillMaxWidth().padding(horizontal = ParcoursDims.HeaderPadding, vertical = 12.dp).testTag("parcours_header")
+            .clearAndSetSemantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo(p.xpInto.toFloat(), 0f..p.xpSpan.toFloat())
+            },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            title, fontSize = if (isBadge) 13.sp else 16.sp, fontWeight = if (isBadge) FontWeight.Normal else FontWeight.SemiBold,
-            color = if (dim) PbColors.OnJourneyLocked else PbColors.TextPrimary, textAlign = if (onRight) TextAlign.Start else TextAlign.End,
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ReliefNode(ParcoursCookie, ParcoursDims.HeaderShape * scale, colors.face, colors.edge) {
+                Text("${p.level}", fontFamily = HealthDigit, fontSize = 26.sp, color = colors.content, modifier = Modifier.testTag("parcours_header_level"))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "${ParcoursText.xp(p.xpInto)} / ${ParcoursText.xp(p.xpSpan)} XP", Modifier.weight(1f).testTag("parcours_header_xp"),
+                        fontFamily = HealthListValue, fontSize = 16.sp, color = PbColors.TextPrimary, maxLines = 2,
+                    )
+                    Text("Niveau ${p.level + 1}", fontFamily = HealthBody, fontSize = 14.sp, color = PbColors.TextSecondary, maxLines = 1)
+                }
+                PbProgressBar(shown, PbColors.ParcoursTeal)
+            }
+        }
+        ParcoursText.nextReward(xp)?.let {
+            Text(it, Modifier.testTag("parcours_header_reward"), fontFamily = HealthBody, fontSize = 14.sp, color = PbColors.TextSecondary, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun ParcoursList(xp: XpState, shown: Float, onSelect: (ParcoursItem) -> Unit, modifier: Modifier) {
+    val items = ParcoursItems.all
+    val pathIndex = ParcoursItems.pathIndex(items, xp)
+    val fontScale = LocalDensity.current.fontScale
+    val scale = nodeScale(fontScale)
+    val state = rememberLazyListState()
+    CenterOnCurrent(state, pathIndex, fontScale)
+    LazyColumn(
+        modifier.fadingTop(ParcoursDims.TopFade).testTag("parcours_list"), state, reverseLayout = true,
+        contentPadding = PaddingValues(top = ParcoursDims.TopFade + 8.dp, bottom = 24.dp),
+    ) {
+        itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
+            ParcoursRow(item, index, items.size, ParcoursItems.state(item, xp), pathIndex, xp, shown, scale, onSelect)
+        }
+    }
+}
+
+/**
+ * Ouvre la liste sur le niveau courant (centré), puis le recentre quand la hauteur visible, l'échelle de police ou le niveau change, tant que
+ * l'utilisateur n'a pas fait défiler lui-même. Les positions viennent des mesures réelles de la liste, pas d'un calcul à priori.
+ */
+@Composable
+private fun CenterOnCurrent(state: LazyListState, target: Int, fontScale: Float) {
+    var userScrolled by remember { mutableStateOf(false) }
+    var programmatic by remember { mutableStateOf(false) }
+    LaunchedEffect(state) { snapshotFlow { state.isScrollInProgress }.collect { if (it && !programmatic) userScrolled = true } }
+    val viewport = state.layoutInfo.viewportSize.height
+    LaunchedEffect(target, fontScale, viewport) {
+        if (userScrolled || viewport == 0) return@LaunchedEffect
+        programmatic = true
+        try {
+            state.scrollToItem(target)
+            val info = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+            if (info != null) {
+                // Distance du centre du nœud au bord de départ (le bas : la liste est inversée) moins la moitié de la hauteur visible.
+                state.scrollBy(info.offset + info.size / 2f - state.layoutInfo.viewportSize.height / 2f)
+            }
+        } finally {
+            withFrameNanos { }
+            withFrameNanos { }
+            programmatic = false
+        }
+    }
+}
+
+/** Fondu du haut de la liste : le chemin disparaît progressivement sous l'en-tête au lieu d'être coupé net. */
+private fun Modifier.fadingTop(height: Dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val h = height.toPx()
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = h),
+            size = Size(size.width, h), blendMode = BlendMode.DstIn,
         )
-        line?.let { Text(it, fontSize = 14.sp, color = PbColors.TextSecondary, textAlign = if (onRight) TextAlign.Start else TextAlign.End) }
+    }
+
+@Composable
+private fun ParcoursRow(
+    item: ParcoursItem, index: Int, count: Int, state: NodeState, pathIndex: Int, xp: XpState, shown: Float, scale: Float,
+    onSelect: (ParcoursItem) -> Unit,
+) {
+    val left = ParcoursPath.isLeft(index)
+    val boxWidth = nodeBoxWidth(item, state, scale)
+    val minHeight = when {
+        item is ParcoursItem.Level && state == NodeState.CURRENT -> ParcoursDims.RowCurrent
+        item is ParcoursItem.Level -> ParcoursDims.RowLevel
+        else -> ParcoursDims.RowSmall
+    } * scale
+    val name = ParcoursText.name(item)
+    val stateText = ParcoursText.stateText(item, state, xp)
+    val rise = ParcoursDims.JunctionRise
+    val progress = xp.progress
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val centerX = maxWidth * ParcoursPath.centerFraction(index)
+        val before = centerX - boxWidth / 2
+        val after = maxWidth - centerX - boxWidth / 2
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = minHeight)
+                .drawBehind { drawParcoursPath(index, count, pathIndex, rise.toPx()) }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(item) }
+                .testTag("parcours_row:${item.key}")
+                .clearAndSetSemantics {
+                    contentDescription = name
+                    stateDescription = stateText
+                    role = Role.Button
+                    onClick(label = null) { onSelect(item); true }
+                    if (state == NodeState.CURRENT) progressBarRangeInfo = ProgressBarRangeInfo(progress.xpInto.toFloat(), 0f..progress.xpSpan.toFloat())
+                }
+                .padding(vertical = ParcoursDims.RowPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (left) {
+                Spacer(Modifier.width(before))
+                ParcoursNodeView(item, state, shown, scale)
+                Spacer(Modifier.width(ParcoursDims.LabelGap))
+                ParcoursLabel(item, state, xp, left = true, Modifier.weight(1f))
+                Spacer(Modifier.width(ParcoursDims.SideMargin))
+            } else {
+                Spacer(Modifier.width(ParcoursDims.SideMargin))
+                ParcoursLabel(item, state, xp, left = false, Modifier.weight(1f))
+                Spacer(Modifier.width(ParcoursDims.LabelGap))
+                ParcoursNodeView(item, state, shown, scale)
+                Spacer(Modifier.width(after))
+            }
+        }
     }
 }
 
-/** Tracé en S : une courbe de Bézier entre deux balises voisines (tangentes verticales) ; plein jusqu'au niveau en cours, pointillé après. */
+/** Libellé d'un nœud (tous les nœuds en ont un) : sur l'espace réellement disponible à côté du nœud, 2 lignes au plus par texte. */
 @Composable
-private fun PathCanvas(centers: List<Offset>, current: Int) {
-    Canvas(Modifier.fillMaxSize()) {
-        val stroke = 6.dp.toPx()
-        fun segment(a: Offset, b: Offset) = Path().apply {
-            val mid = (a.y + b.y) / 2f
-            moveTo(a.x, a.y)
-            cubicTo(a.x, mid, b.x, mid, b.x, b.y)
-        }
-        val solid = Path()
-        val dotted = Path()
-        for (i in 0 until centers.size - 1) {
-            (if (i < current) solid else dotted).addPath(segment(centers[i], centers[i + 1]))
-        }
-        // Le chemin se perd vers le haut : un dernier segment pointillé dépasse la dernière balise.
-        centers.lastOrNull()?.let { top ->
-            dotted.addPath(Path().apply { moveTo(top.x, top.y); cubicTo(top.x, top.y - 40.dp.toPx(), top.x + (if (top.x < size.width / 2) 40.dp.toPx() else -40.dp.toPx()), top.y - 60.dp.toPx(), top.x, 0f) })
-        }
-        drawPath(dotted, PbColors.JourneyPath, style = Stroke(stroke * 0.8f, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 17.dp.toPx()))))
-        drawPath(solid, PbColors.JourneyAccent, style = Stroke(stroke, cap = StrokeCap.Round))
+private fun ParcoursLabel(item: ParcoursItem, state: NodeState, xp: XpState, left: Boolean, modifier: Modifier) {
+    val locked = state == NodeState.LOCKED
+    val align = if (left) TextAlign.Start else TextAlign.End
+    Column(modifier.testTag("parcours_label:${item.key}"), horizontalAlignment = if (left) Alignment.Start else Alignment.End) {
+        Text(
+            ParcoursText.title(item), Modifier.testTag("parcours_title:${item.key}"), fontFamily = HealthListValue, fontSize = 16.sp,
+            color = if (locked) PbColors.OnParcoursLocked else PbColors.TextPrimary, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            ParcoursText.line(item, state, xp), Modifier.testTag("parcours_line:${item.key}"), fontFamily = HealthBody, fontSize = 14.sp,
+            color = PbColors.TextSecondary, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** Feuille de détail d'une balise : seuil, date de réussite ou ce qu'il reste. */
+/**
+ * Le morceau de tracé de la ligne : moitié basse puis moitié haute, plein (teal) jusqu'au niveau courant, pointillé au-delà. Voir [ParcoursPath]
+ * pour la continuité entre lignes.
+ */
+private fun DrawScope.drawParcoursPath(index: Int, count: Int, pathIndex: Int, rise: Float) {
+    val stroke = ParcoursDims.PathStroke.toPx()
+    val solid = Stroke(stroke, cap = StrokeCap.Round)
+    val dotted = Stroke(
+        stroke * ParcoursDims.DottedStrokeShare, cap = StrokeCap.Round,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, ParcoursDims.DotSpacing.toPx())),
+    )
+    fun draw(c: ParcoursPath.Curve, isSolid: Boolean) {
+        val path = Path().apply {
+            moveTo(c.p0.x, c.p0.y)
+            cubicTo(c.c1.x, c.c1.y, c.c2.x, c.c2.y, c.p3.x, c.p3.y)
+        }
+        drawPath(path, if (isSolid) PbColors.ParcoursTeal else PbColors.ParcoursPathDashed, style = if (isSolid) solid else dotted)
+    }
+    val cy = size.height / 2f
+    ParcoursPath.lowerHalf(index, size.width, size.height, cy, rise)?.let { draw(it, ParcoursPath.lowerSolid(index, pathIndex)) }
+    ParcoursPath.upperHalf(index, count, size.width, cy, rise)?.let { draw(it, ParcoursPath.upperSolid(index, pathIndex)) }
+}
+
+/** Feuille de détail d'un nœud (version simple de la phase 2a ; condition, progression et XP rapportée viennent en 2b). */
 @Composable
-private fun JourneyDetailSheet(item: PathItem, progress: LevelProgress, journey: XpState, onDismiss: () -> Unit) {
+private fun ParcoursDetailSheet(item: ParcoursItem, xp: XpState, onDismiss: () -> Unit) {
+    val state = ParcoursItems.state(item, xp)
     PbSheet(onDismiss) {
-        when (item) {
-            is PathItem.LevelNode -> {
-                val threshold = XpCurve.xpForLevel(item.level)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    when (item.status) {
-                        LevelStatus.DONE -> DoneLevelNode(56.dp)
-                        LevelStatus.CURRENT -> ReliefNode(JourneyCookie, 56.dp, PbColors.JourneyAccent, JourneyCurrentEdge) {
-                            Text("${item.level}", fontSize = 24.sp, fontWeight = FontWeight.Medium, color = PbColors.OnJourneyCurrent)
-                        }
-                        LevelStatus.FUTURE -> FutureLevelNode(item.level, 56.dp)
-                    }
-                    Column {
-                        Text("Niveau ${item.level}", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
-                        Text("Seuil : ${thousands(threshold)} XP", style = PbText.Subtitle, color = PbColors.TextSecondary)
-                    }
-                }
-                Text(
-                    when (item.status) {
-                        LevelStatus.DONE, LevelStatus.CURRENT -> JourneyDates.sentence("Atteint", journey.levelDays[item.level] ?: JourneyDates.UNKNOWN_DAY) + "."
-                        else -> "Il te reste ${thousands((threshold - progress.total).coerceAtLeast(0))} XP (${thousands(progress.total)} / ${thousands(threshold)})."
-                    },
-                    style = PbText.Subtitle, color = PbColors.TextPrimary,
-                )
-            }
-            is PathItem.BadgeNode -> {
-                val unlocked = journey.isUnlocked(item.badge)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    BadgeNode(item.badge.kind, unlocked, 64.dp)
-                    Column {
-                        Text(item.badge.title, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
-                        Text(item.badge.description, style = PbText.Subtitle, color = PbColors.TextSecondary)
-                    }
-                }
-                Text(
-                    if (unlocked) JourneyDates.sentence("Débloqué", journey.badgeDays.getValue(item.badge)) + "." else "Pas encore débloqué.",
-                    style = PbText.Subtitle, color = PbColors.TextPrimary,
-                )
-            }
-        }
+        Text(ParcoursText.title(item), fontFamily = HealthListValue, fontSize = 22.sp, color = PbColors.TextPrimary)
+        Text(ParcoursText.sentence(item, state, xp), fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.TextSecondary)
+        (item as? ParcoursItem.Badge)?.let { Text(it.badge.description, fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.TextPrimary) }
         PbPillButton("Fermer", onClick = onDismiss, filled = false, modifier = Modifier.fillMaxWidth())
     }
 }
-
-/** 1 000 -> « 1 000 » (espace insécable fine, comme les libellés du reste de l'appli). */
-private fun thousands(n: Int): String = if (n < 1_000) "$n" else "${n / 1_000} ${"%03d".format(n % 1_000)}"

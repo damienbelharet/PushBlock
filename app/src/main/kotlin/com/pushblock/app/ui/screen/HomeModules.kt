@@ -3,6 +3,7 @@ package com.pushblock.app.ui.screen
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,7 +163,7 @@ fun GoalCard(goal: WeeklyGoal, modifier: Modifier = Modifier, letters: Boolean =
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(goal.title, fontSize = 17.sp, lineHeight = 22.sp, color = PbColors.TextPrimary)
-            goal.subtitle?.let { Text(it, fontSize = 14.sp, color = PbColors.TextSecondary) }
+            goal.subtitle?.let { Text(it, Modifier.testTag("goal_subtitle"), fontSize = 14.sp, color = PbColors.TextSecondary) }
         }
         when {
             goal.reached -> GoalSeal()

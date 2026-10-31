@@ -221,7 +221,7 @@ private fun FreeChallengeResult(gainedMs: Long, pkg: String?, pushUps: Int, onDo
         }
         Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Niveau ${level.level} · ${level.xpInto} / ${level.xpSpan} XP", style = PbText.Label, color = PbColors.TextPrimary)
-            PbProgressBar(level.fraction, PbColors.JourneyAccent)
+            PbProgressBar(level.fraction, PbColors.ParcoursTeal)
         }
         PbPillButton("Terminer", onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = 40.dp))
     }

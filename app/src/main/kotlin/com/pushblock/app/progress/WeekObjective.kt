@@ -84,9 +84,9 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
 
     /** Sous-titre de la carte (Accueil et tête de l'écran détail). */
     val subtitle: String get() = when (status) {
-        ObjectiveStatus.IN_PROGRESS -> "$validatedCount sur ${days.size} · encore $daysLeft j"
-        ObjectiveStatus.MISSED -> if (finishedWeek) "Manqué sem. passée" else "Manqué cette semaine"
-        ObjectiveStatus.REACHED -> if (finishedWeek) "Atteint sem. passée" else "Atteint"
+        ObjectiveStatus.IN_PROGRESS -> "$validatedCount ${if (validatedCount > 1) "jours" else "jour"} sur ${days.size}"
+        ObjectiveStatus.MISSED -> if (finishedWeek) "Semaine manquée" else "Manqué cette semaine"
+        ObjectiveStatus.REACHED -> "Semaine réussie"
         ObjectiveStatus.NOT_ENOUGH_DATA -> "Pas assez de données"
     }
 

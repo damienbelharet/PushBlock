@@ -42,17 +42,17 @@ class WeekObjectiveTest {
         assertEquals(2, o.validatedCount) // lundi et mardi ; mercredi (aujourd'hui) n'est jamais validé avant minuit
         assertEquals(ObjectiveDayState.TODAY, o.days[2].state)
         assertEquals(5, o.daysLeft) // mercredi → dimanche, aujourd'hui compris
-        assertEquals("2 sur 7 · encore 5 j", o.subtitle)
+        assertEquals("2 jours sur 7", o.subtitle)
         assertEquals("2 jours validés. Reste sous tes limites jusqu'à dimanche pour l'atteindre.", o.headline)
         assertTrue(o.reachable)
     }
 
     @Test fun inProgressTextAgreesInNumber() {
         val one = build(stats(mon to ok()), tue)
-        assertEquals("1 sur 7 · encore 6 j", one.subtitle)
+        assertEquals("1 jour sur 7", one.subtitle)
         assertEquals("1 jour validé. Reste sous tes limites jusqu'à dimanche pour l'atteindre.", one.headline)
         val last = build(stats(mon to ok()), sun)
-        assertEquals("1 sur 7 · encore 1 j", last.subtitle) // les jours sans ligne ne comptent pas
+        assertEquals("1 jour sur 7", last.subtitle) // les jours sans ligne ne comptent pas
         // Aucun jour clos validé : phrase dédiée (état construit à la main, il n'existe pas en conditions réelles).
         val zero = WeekObjective(mon, mon, listOf(ObjectiveDay(mon, ObjectiveDayState.TODAY)) + (1..6).map { ObjectiveDay(mon + it, ObjectiveDayState.FUTURE) }, false)
         assertEquals("Aucun jour validé pour l'instant. Reste sous tes limites jusqu'à dimanche pour l'atteindre.", zero.headline)
@@ -138,7 +138,7 @@ class WeekObjectiveTest {
         val o = build(stats(wed to ok()), fri)
         assertEquals(listOf(ObjectiveDayState.NO_DATA, ObjectiveDayState.NO_DATA, ObjectiveDayState.VALID, ObjectiveDayState.NO_DATA, ObjectiveDayState.TODAY, ObjectiveDayState.FUTURE, ObjectiveDayState.FUTURE), states(o))
         assertEquals(ObjectiveStatus.IN_PROGRESS, o.status)
-        assertEquals("1 sur 7 · encore 3 j", o.subtitle)
+        assertEquals("1 jour sur 7", o.subtitle)
         assertEquals("1 jour validé. Reste sous tes limites jusqu'à dimanche pour l'atteindre.", o.headline)
         assertEquals("Pas de données", o.days[0].reason)
         assertFalse(o.days[0].tappable)
@@ -150,10 +150,10 @@ class WeekObjectiveTest {
 
     @Test fun textAgreesWhenNothingIsValidatedYet() {
         val none = build(stats(fri to ok()), fri)
-        assertEquals("0 sur 7 · encore 3 j", none.subtitle)
+        assertEquals("0 jour sur 7", none.subtitle)
         assertEquals("Aucun jour validé pour l'instant. Reste sous tes limites jusqu'à dimanche pour l'atteindre.", none.headline)
         val one = build(stats(thu to ok()), fri)
-        assertEquals("1 sur 7 · encore 3 j", one.subtitle)
+        assertEquals("1 jour sur 7", one.subtitle)
     }
 
     // --- semaine finie : atteinte, pas assez de données, manquée ---
@@ -250,7 +250,7 @@ class WeekObjectiveTest {
         assertTrue(monday.finishedWeek)
         assertEquals(mon, monday.weekStart)
         assertEquals(ObjectiveStatus.REACHED, monday.status)
-        assertEquals("Atteint sem. passée", monday.subtitle)
+        assertEquals("Semaine réussie", monday.subtitle)
         assertEquals("Bravo, aucune limite dépassée la semaine dernière (5 jours validés).", monday.headline)
         assertEquals(0, monday.daysLeft)
 
@@ -270,7 +270,7 @@ class WeekObjectiveTest {
     @Test fun finishedWeekMissedOnMondayKeepsItsResultAndInvitesANewTry() {
         val o = build(stats(mon to ok(), tue to used(5 * min, emergencies = 1)), nextMon, weekStart = nextMon)
         assertEquals(ObjectiveStatus.MISSED, o.status)
-        assertEquals("Manqué sem. passée", o.subtitle)
+        assertEquals("Semaine manquée", o.subtitle)
         assertEquals("Objectif manqué : mardi, un joker a été utilisé. Nouvel essai aujourd'hui.", o.headline)
     }
 

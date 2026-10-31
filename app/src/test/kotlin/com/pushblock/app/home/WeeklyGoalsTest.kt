@@ -53,7 +53,7 @@ class WeeklyGoalsTest {
         val g = goals.single { it.kind == GoalKind.DAYS_UNDER_LIMITS }
         assertEquals(7, g.done)
         assertTrue(g.reached)
-        assertEquals("Atteint sem. passée", g.subtitle)
+        assertEquals("Semaine réussie", g.subtitle)
     }
 
     @Test fun fiveValidDaysAndTwoWithoutDataStillReachTheGoalOnceTheWeekIsOver() {
@@ -67,7 +67,7 @@ class WeeklyGoalsTest {
         val s = stats(monday to ok(), monday + 1 to ok(), monday + 2 to ok())
         val g = WeeklyGoals.compute(s, monday, monday + 3, limits, false).single { it.kind == GoalKind.DAYS_UNDER_LIMITS }
         assertEquals(3, g.done) // aujourd'hui n'est jamais compté avant minuit
-        assertEquals("3 sur 7 · encore 4 j", g.subtitle)
+        assertEquals("3 jours sur 7", g.subtitle)
         assertEquals("7 jours sous tes limites", g.title)
     }
 

@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +73,7 @@ import com.pushblock.app.progress.ProgressRoute
 import com.pushblock.app.progress.ProgressMetrics
 import com.pushblock.app.ui.components.MetricIcons
 import com.pushblock.app.usage.UsageTracker
+import com.pushblock.app.xp.AppEligibility
 import com.pushblock.app.progress.ConditionModel
 import com.pushblock.app.progress.ConditionState
 import com.pushblock.app.progress.DetailModel
@@ -129,8 +131,12 @@ fun ProgressDetailScreen(
         { tint -> Icon(MetricIcons.of(metric.palette), null, Modifier.size(GaugeDims.Icon), tint = tint) }
     }
     val model = remember(source, span, offset, today) { ProgressModel.build(source, span, offset, today) }
+    // Série visible mais sans XP : aucune appli surveillée n'est éligible (docs/PLAN_parcours.md §1bis-B). Discret, jamais moralisateur.
+    val note = if (metricKey == ProgressMetricKey.STREAK && AppEligibility.eligibleAmong(usage.usage.keys).isEmpty()) {
+        "Aucune appli surveillée ne rapporte d'XP de jour validé."
+    } else null
     ProgressDetailContent(
-        title, model, colors, icon, span,
+        title, model, colors, icon, span, note = note,
         onSpan = { if (it != span) { span = it; offset = 0 } },
         onPrev = { if (model.canPrev) offset += 1 }, onNext = { if (model.canNext) offset -= 1 }, onReset = { offset = 0 },
         onBack = onBack,
@@ -150,6 +156,8 @@ fun ProgressDetailContent(
     title: String, model: DetailModel, colors: MetricColors, icon: @Composable (Color) -> Unit, span: Span,
     onSpan: (Span) -> Unit, onPrev: () -> Unit, onNext: () -> Unit, onReset: () -> Unit, onBack: () -> Unit,
     onOpenCondition: (String) -> Unit = {},
+    /** Ligne secondaire sous la phrase d'accompagnement (null = rien). */
+    note: String? = null,
 ) {
     Column(Modifier.fillMaxSize().background(PbColors.Background).statusBarsPadding()) {
         // En-tête : flèche (glyphe à x = 20 dp) + titre à 56,5 dp ; ligne de base du titre à 40 dp du haut de la barre de 64 dp.
@@ -175,6 +183,11 @@ fun ProgressDetailContent(
                         modifier = Modifier.padding(start = 24.dp, end = if (model.gauge != null) 24.dp + GaugeDims.Diameter + 18.dp else 24.dp)
                             .paddingFromBaseline(top = 24.6.dp, bottom = 13.3.dp),
                     )
+                    note?.let {
+                        Text(
+                            it, style = body(13.5f).copy(lineHeight = 19.sp), modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).testTag("progress_note"),
+                        )
+                    }
                 }
                 model.gauge?.let { g ->
                     ProgressGauge(g, colors, Modifier.align(Alignment.TopEnd).padding(top = 41.dp, end = 18.3.dp), icon)
