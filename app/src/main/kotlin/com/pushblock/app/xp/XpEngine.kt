@@ -3,12 +3,17 @@ package com.pushblock.app.xp
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.home.WeeklyGoals
 import com.pushblock.app.journey.Exercise
+import com.pushblock.app.progress.ObjectiveDayState
+import com.pushblock.app.progress.ObjectiveStatus
+import com.pushblock.app.progress.WeekObjectives
 import com.pushblock.app.stats.StatsData
 import java.time.LocalDate
 
 /**
  * Ce dont le moteur a besoin pour décider des crédits. [startDay] : jour de la migration (départ propre : les séries et
  * la « semaine sans joker » ne comptent que les jours >= [startDay], aucun jour d'avant ne rapporte d'XP).
+ * [thresholdsMs] : limites **retenues** du jour courant ([com.pushblock.app.usage.DayLimits]) ; [eligibleNow] : au moins une appli
+ * surveillée éligible maintenant (voir [AppEligibility]).
  */
 data class XpContext(
     val stats: StatsData,
@@ -19,12 +24,13 @@ data class XpContext(
     /** Objectif de pompes en début de journée (null = inconnu) ; le seuil retenu est le plus haut des deux. */
     val goalAtDayStart: Int?,
     val startDay: Long,
+    val eligibleNow: Boolean = true,
 )
 
-/** Pourquoi l'XP d'un défi libre est inférieure à 2 XP la pompe. */
+/** Pourquoi l'XP d'un défi est inférieure à la valeur brute (dégressif ou plafond du jour). */
 enum class XpReduction { TIER, CAP }
 
-/** XP d'un défi et raison d'une éventuelle réduction (écran de fin). */
+/** XP du défi et raison d'une éventuelle réduction (écran de fin). */
 data class XpGain(val xp: Int, val reduced: XpReduction? = null)
 
 /** Entrées à écrire et XP du défi (null pour une simple évaluation). */
@@ -36,12 +42,19 @@ class XpLedgerView(val entries: List<XpEntry>) {
 
     fun has(key: String): Boolean = key in keys
 
-    fun xpOfDay(day: Long, source: String): Int = entries.sumOf { if (it.day == day && it.source == source) it.amount else 0 }
+    /** XP brute du jour : répétitions de tous les exercices et de tous les défis × XP de l'exercice. */
+    fun rawXpOfDay(day: Long): Int =
+        entries.sumOf { if (it.day == day && XpSource.isReps(it.source)) it.reps * XpRules.repXp(it.exercise) else 0 }
 
-    fun repsOfDay(day: Long, source: String): Int = entries.sumOf { if (it.day == day && it.source == source) it.reps else 0 }
+    /** XP nette déjà créditée ce jour pour des répétitions (blocage et libres). */
+    fun repXpCreditedOfDay(day: Long): Int = entries.sumOf { if (it.day == day && XpSource.isReps(it.source)) it.amount else 0 }
+
+    /** Pompes du jour (blocage et libres) : ce que compare l'objectif de pompes. */
+    fun pushUpsOfDay(day: Long): Int =
+        entries.sumOf { if (it.day == day && XpSource.isReps(it.source) && it.exercise == Exercise.POMPE.name) it.reps else 0 }
 
     /** Pompes à vie (blocage + libres) depuis le départ du journal. */
-    val pushUps: Int get() = entries.sumOf { if (it.source == XpSource.PUSHUPS_BLOCK || it.source == XpSource.PUSHUPS_FREE) it.reps else 0 }
+    val pushUps: Int get() = entries.sumOf { if (XpSource.isReps(it.source) && it.exercise == Exercise.POMPE.name) it.reps else 0 }
 
     val hasFreeChallenge: Boolean get() = entries.any { it.source == XpSource.PUSHUPS_FREE }
 
@@ -59,64 +72,76 @@ object XpEngine {
     fun pushUpsKey(atMs: Long) = "pushups:$atMs"
     fun dayGoalKey(day: Long) = "day_goal:${iso(day)}"
     fun dayValidKey(day: Long) = "day_valid:${iso(day)}"
+    fun dayCompleteKey(day: Long) = "day_complete:${iso(day)}"
     fun weekKey(monday: Long) = "week_under_limits:${iso(monday)}"
 
-    /** Demi-XP cumulés des [n] premières pompes libres d'une journée : 4 par pompe de 1 à 50, 2 de 51 à 100, 1 au-delà. */
-    fun freeHalfXp(n: Int): Int {
-        val a = minOf(n, XpRules.FREE_TIER1_REPS)
-        val b = (minOf(n, XpRules.FREE_TIER2_REPS) - XpRules.FREE_TIER1_REPS).coerceAtLeast(0)
-        val c = (n - XpRules.FREE_TIER2_REPS).coerceAtLeast(0)
+    /**
+     * XP nette de la journée pour [raw] XP brute, en quarts d'XP entiers : brute 0–100 à 100 % (4 par XP), 100–200 à 50 % (2),
+     * au-delà à 25 % (1). Pour les pompes (2 XP brut) : 2 XP jusqu'à 50 pompes, 1 XP jusqu'à 100, 0,5 XP au-delà.
+     */
+    fun netQuarterXp(raw: Int): Int {
+        val a = minOf(raw, XpRules.TIER1_RAW)
+        val b = (minOf(raw, XpRules.TIER2_RAW) - XpRules.TIER1_RAW).coerceAtLeast(0)
+        val c = (raw - XpRules.TIER2_RAW).coerceAtLeast(0)
         return a * 4 + b * 2 + c
     }
 
-    /** XP cumulée du jour pour [n] pompes libres : arrondi inférieur sur le cumul, plafonné. */
-    fun freeCumulativeXp(n: Int): Int = minOf(freeHalfXp(n) / 2, XpRules.FREE_DAILY_CAP_XP)
+    /** XP nette cumulée du jour pour [raw] XP brute : arrondi inférieur sur le cumul, plafonné à [XpRules.DAILY_CAP_XP]. */
+    fun netCumulativeXp(raw: Int): Int = minOf(netQuarterXp(raw) / 4, XpRules.DAILY_CAP_XP)
 
     /**
-     * Pompes d'un défi réussi à l'instant [atMs] : [reps] pompes, 2 XP chacune (blocage) ou dégressif et plafonné sur la journée (libre).
-     * Renvoie l'entrée et le gain ; null si ce défi est déjà dans le journal (rejeu).
+     * Répétitions d'un défi réussi à l'instant [atMs] (blocage ou libre, [exercise]) : XP brute × dégressif et plafond sur TOUTE la journée
+     * (toutes répétitions confondues). Renvoie l'entrée et le gain ; null si ce défi est déjà dans le journal (rejeu).
      */
-    fun pushUps(view: XpLedgerView, free: Boolean, reps: Int, atMs: Long, day: Long): Pair<XpEntry, XpGain>? {
+    fun repetitions(
+        view: XpLedgerView, free: Boolean, reps: Int, atMs: Long, day: Long, exercise: Exercise = Exercise.POMPE,
+    ): Pair<XpEntry, XpGain>? {
         val key = pushUpsKey(atMs)
         if (reps <= 0 || view.has(key)) return null
         val source = if (free) XpSource.PUSHUPS_FREE else XpSource.PUSHUPS_BLOCK
-        if (!free) {
-            val xp = reps * XpRules.PUSHUP_XP
-            return XpEntry(key, day, atMs, source, xp, Exercise.POMPE.name, reps) to XpGain(xp)
-        }
-        val before = view.repsOfDay(day, XpSource.PUSHUPS_FREE)
-        val credited = view.xpOfDay(day, XpSource.PUSHUPS_FREE)
-        val amount = (freeCumulativeXp(before + reps) - credited).coerceAtLeast(0)
+        val raw = reps * XpRules.repXp(exercise.name)
+        val before = view.rawXpOfDay(day)
+        val amount = (netCumulativeXp(before + raw) - view.repXpCreditedOfDay(day)).coerceAtLeast(0)
         val reduced = when {
-            amount >= reps * XpRules.PUSHUP_XP -> null
-            freeHalfXp(before + reps) / 2 >= XpRules.FREE_DAILY_CAP_XP -> XpReduction.CAP
+            amount >= raw -> null
+            netQuarterXp(before + raw) / 4 >= XpRules.DAILY_CAP_XP -> XpReduction.CAP
             else -> XpReduction.TIER
         }
-        return XpEntry(key, day, atMs, source, amount, Exercise.POMPE.name, reps) to XpGain(amount, reduced)
+        return XpEntry(key, day, atMs, source, amount, exercise.name, reps) to XpGain(amount, reduced)
     }
 
-    /** +20 une fois par jour dès que les pompes du jour (blocage et libres) atteignent le plus haut de l'objectif de début de journée et de l'objectif actuel. */
+    /**
+     * +20 une fois par jour dès que les pompes du jour (blocage et libres) atteignent le plus haut de l'objectif de début de journée et de
+     * l'objectif actuel, **à condition que ce seuil vaille au moins [XpRules.MIN_GOAL_FOR_BONUS] pompes**.
+     */
     fun dayGoal(view: XpLedgerView, ctx: XpContext, atMs: Long): XpEntry? {
         val key = dayGoalKey(ctx.today)
         if (view.has(key)) return null
-        val pushUps = view.repsOfDay(ctx.today, XpSource.PUSHUPS_BLOCK) + view.repsOfDay(ctx.today, XpSource.PUSHUPS_FREE)
         val threshold = maxOf(ctx.goalAtDayStart ?: ctx.dailyGoal, ctx.dailyGoal)
-        if (!HomeLogic.goalReached(pushUps, threshold)) return null
+        if (threshold < XpRules.MIN_GOAL_FOR_BONUS) return null
+        if (!HomeLogic.goalReached(view.pushUpsOfDay(ctx.today), threshold)) return null
         return XpEntry(key, ctx.today, atMs, XpSource.DAY_GOAL, XpRules.DAY_GOAL_XP)
     }
 
     /**
-     * Rattrapage : jours clos validés (+15) et semaines closes à 7 jours validés (+75), y compris pour des jours passés
-     * pendant que l'appli ne tournait pas. Seuls comptent les jours >= [XpContext.startDay], avec une ligne de statistiques
-     * figée (un jour sans ligne ne rapporte rien). Le jour courant n'est jamais crédité avant minuit.
+     * Rattrapage des jours clos (y compris pour des jours passés pendant que l'appli ne tournait pas) :
+     * - jour validé (+30) : ligne de stats figée et validée, avec au moins une appli surveillée éligible ce jour-là ;
+     * - journée complète (+20) : ce même jour validé ET l'objectif de pompes du jour atteint (`day_goal` crédité ce jour-là) ;
+     * - objectif « 7 jours sous tes limites » (+75) : [WeekObjectives] (fonction unique, aussi celle de l'Accueil) atteint, avec au moins
+     *   [XpRules.MIN_WEEK_DATA_DAYS] jours validés éligibles.
+     * Seuls comptent les jours >= [XpContext.startDay] ; un jour sans ligne ne rapporte rien ; le jour courant n'est jamais crédité avant minuit.
      */
     fun catchUp(view: XpLedgerView, ctx: XpContext, atMs: Long): List<XpEntry> {
         val out = mutableListOf<XpEntry>()
+        var v = view
+        fun add(e: XpEntry) { out += e; v += listOf(e) }
         ctx.stats.days.keys.sorted().forEach { day ->
             if (day < ctx.startDay || day >= ctx.today) return@forEach
-            val key = dayValidKey(day)
-            if (ctx.stats.days.getValue(day).frozen?.validated == true && !view.has(key)) {
-                out += XpEntry(key, day, atMs, XpSource.DAY_VALID, XpRules.DAY_VALID_XP)
+            val f = ctx.stats.days.getValue(day).frozen ?: return@forEach
+            if (!f.validated || !f.hasEligibleApp) return@forEach
+            if (!v.has(dayValidKey(day))) add(XpEntry(dayValidKey(day), day, atMs, XpSource.DAY_VALID, XpRules.DAY_VALID_XP))
+            if (v.has(dayGoalKey(day)) && !v.has(dayCompleteKey(day))) {
+                add(XpEntry(dayCompleteKey(day), day, atMs, XpSource.DAY_COMPLETE, XpRules.DAY_COMPLETE_XP))
             }
         }
         val firstDay = ctx.stats.days.keys.minOrNull() ?: return out
@@ -124,9 +149,12 @@ object XpEngine {
         if (monday < ctx.startDay) monday += 7
         while (monday + 6 < ctx.today) {
             val key = weekKey(monday)
-            // Sept jours validés, chacun avec sa ligne de statistiques figée (comme le +15 du jour validé : un jour sans ligne ne compte pas).
-            if (!view.has(key) && (monday..monday + 6).all { ctx.stats.days[it]?.frozen?.validated == true }) {
-                out += XpEntry(key, monday + 6, atMs, XpSource.WEEK_UNDER_LIMITS, XpRules.WEEK_UNDER_LIMITS_XP)
+            if (!v.has(key)) {
+                val o = WeekObjectives.build(ctx.stats, monday, ctx.today, ctx.thresholdsMs, false)
+                val eligibleValid = o.days.count { it.state == ObjectiveDayState.VALID && ctx.stats.days[it.day]?.frozen?.hasEligibleApp == true }
+                if (o.status == ObjectiveStatus.REACHED && eligibleValid >= XpRules.MIN_WEEK_DATA_DAYS) {
+                    add(XpEntry(key, monday + 6, atMs, XpSource.WEEK_UNDER_LIMITS, XpRules.WEEK_UNDER_LIMITS_XP))
+                }
             }
             monday += 7
         }
@@ -145,11 +173,14 @@ object XpEngine {
         return n
     }
 
-    /** Badges mérités et pas encore crédités, chacun une seule fois (clé `badge:<id>`). */
+    /**
+     * Badges mérités et pas encore crédités, chacun une seule fois (clé `badge:<id>`). Les badges de série et de « semaine sans joker »
+     * (liés aux limites) exigent une appli surveillée éligible aujourd'hui ([XpContext.eligibleNow]).
+     */
     fun badges(view: XpLedgerView, ctx: XpContext, atMs: Long): List<XpEntry> {
         val fresh = ctx.stats.copy(days = ctx.stats.days.filterKeys { it >= ctx.startDay })
-        val streak = HomeLogic.streak(fresh, ctx.today, ctx.thresholdsMs, ctx.blockedNow)
-        val noJoker = daysWithoutJoker(fresh, ctx.today)
+        val streak = if (ctx.eligibleNow) HomeLogic.streak(fresh, ctx.today, ctx.thresholdsMs, ctx.blockedNow) else 0
+        val noJoker = if (ctx.eligibleNow) daysWithoutJoker(fresh, ctx.today) else 0
         val pushUps = view.pushUps
         return XpBadge.entries.filter { !view.has(it.key) && earned(it, view.hasFreeChallenge, pushUps, streak, noJoker) }
             .map { XpEntry(it.key, ctx.today, atMs, XpSource.BADGE, it.xp) }
@@ -177,9 +208,9 @@ object XpEngine {
         return out
     }
 
-    /** Un défi de pompes réussi : ses pompes, puis tout ce que cela déclenche (objectif du jour, badges). */
-    fun afterChallenge(view: XpLedgerView, free: Boolean, reps: Int, atMs: Long, ctx: XpContext): XpResult {
-        val first = pushUps(view, free, reps, atMs, ctx.today)
+    /** Un défi de répétitions réussi : ses répétitions, puis tout ce que cela déclenche (objectif du jour, badges). */
+    fun afterChallenge(view: XpLedgerView, free: Boolean, reps: Int, atMs: Long, ctx: XpContext, exercise: Exercise = Exercise.POMPE): XpResult {
+        val first = repetitions(view, free, reps, atMs, ctx.today, exercise)
         val entries = listOfNotNull(first?.first)
         return XpResult(entries + evaluate(view + entries, ctx, atMs), first?.second)
     }

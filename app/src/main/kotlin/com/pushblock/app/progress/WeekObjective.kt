@@ -15,18 +15,19 @@ enum class ObjectiveDayState {
     /** Aujourd'hui, pas encore raté : en cours, jamais validé avant minuit. */
     TODAY,
     FUTURE,
-    /** Jour d'avant le premier jour de statistiques : ni validé ni raté. */
+    /** Jour sans ligne de statistiques (avant le premier jour de données, ou aucun usage enregistré) : ni validé ni raté, et sans bonus de jour. */
     NO_DATA,
 }
 
 enum class ObjectiveStatus {
-    /** Aucun jour raté ; 7/7 encore possible. */
+    /** Aucun jour raté, semaine pas finie. */
     IN_PROGRESS,
-    /** Au moins un jour sans données (installation en cours de semaine) et aucun jour raté : 7/7 impossible cette semaine-là. */
-    FIRST_WEEK,
-    /** Au moins un jour raté (aujourd'hui compris) : prime sur [FIRST_WEEK]. */
+    /** Au moins un jour raté (aujourd'hui compris). */
     MISSED,
+    /** Semaine finie, aucune défaillance et au moins [WeekObjectives.MIN_DATA_DAYS] jours validés. */
     REACHED,
+    /** Semaine finie sans défaillance mais avec moins de [WeekObjectives.MIN_DATA_DAYS] jours avec données. */
+    NOT_ENOUGH_DATA,
 }
 
 /** Un jour de la liste : [failures] = causes (même liste que [HomeLogic.dayValid]) ; [warn] : aujourd'hui, une appli dépasse 80 % de sa limite. */
@@ -56,17 +57,24 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
     val validatedCount: Int get() = days.count { it.state == ObjectiveDayState.VALID }
 
     private val hasFailure get() = days.any { it.state == ObjectiveDayState.FAILED }
-    private val hasNoData get() = days.any { it.state == ObjectiveDayState.NO_DATA }
 
+    /** Tous les jours sont clos (ni aujourd'hui ni à venir). */
+    val closed: Boolean get() = days.none { it.state == ObjectiveDayState.TODAY || it.state == ObjectiveDayState.FUTURE }
+
+    /**
+     * Une seule fonction de vérité (Accueil, détail, journal d'XP). Un jour sans ligne de statistiques ne fait pas échouer la semaine mais
+     * ne compte pas : ATTEINT exige une semaine close, aucune défaillance et au moins [WeekObjectives.MIN_DATA_DAYS] jours validés.
+     */
     val status: ObjectiveStatus get() = when {
         hasFailure -> ObjectiveStatus.MISSED
-        validatedCount == days.size -> ObjectiveStatus.REACHED
-        hasNoData -> ObjectiveStatus.FIRST_WEEK
-        else -> ObjectiveStatus.IN_PROGRESS
+        !closed -> ObjectiveStatus.IN_PROGRESS
+        validatedCount >= WeekObjectives.MIN_DATA_DAYS -> ObjectiveStatus.REACHED
+        else -> ObjectiveStatus.NOT_ENOUGH_DATA
     }
 
-    /** 7/7 encore possible : aucun jour raté et aucun jour sans données (un jour sans données ne se rattrape pas). */
-    val reachable: Boolean get() = status == ObjectiveStatus.IN_PROGRESS || status == ObjectiveStatus.REACHED
+    /** Encore atteignable : aucun jour raté et assez de jours restants (aujourd'hui compris) pour arriver à [WeekObjectives.MIN_DATA_DAYS] validés. */
+    val reachable: Boolean get() = status == ObjectiveStatus.REACHED ||
+        (status == ObjectiveStatus.IN_PROGRESS && validatedCount + daysLeft >= WeekObjectives.MIN_DATA_DAYS)
 
     /** M : jours restants, aujourd'hui compris (0 pour une semaine finie). */
     val daysLeft: Int get() = if (finishedWeek) 0 else (weekStart + 6 - today + 1).toInt().coerceIn(0, 7)
@@ -76,10 +84,10 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
 
     /** Sous-titre de la carte (Accueil et tête de l'écran détail). */
     val subtitle: String get() = when (status) {
-        ObjectiveStatus.IN_PROGRESS -> "$validatedCount sur ${days.size} · encore $daysLeft ${if (daysLeft > 1) "jours" else "jour"}"
-        ObjectiveStatus.FIRST_WEEK -> "Première semaine · $validatedCount ${if (validatedCount > 1) "validés" else "validé"}"
-        ObjectiveStatus.MISSED -> if (finishedWeek) "Manqué la semaine dernière" else "Manqué cette semaine"
-        ObjectiveStatus.REACHED -> "Atteint"
+        ObjectiveStatus.IN_PROGRESS -> "$validatedCount sur ${days.size} · encore $daysLeft j"
+        ObjectiveStatus.MISSED -> if (finishedWeek) "Manqué sem. passée" else "Manqué cette semaine"
+        ObjectiveStatus.REACHED -> if (finishedWeek) "Atteint sem. passée" else "Atteint"
+        ObjectiveStatus.NOT_ENOUGH_DATA -> "Pas assez de données"
     }
 
     /** Phrase principale de l'écran détail. */
@@ -88,16 +96,15 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
         val validated = when (n) { 0 -> "Aucun jour validé"; 1 -> "1 jour validé"; else -> "$n jours validés" }
         return when (status) {
             ObjectiveStatus.IN_PROGRESS -> "$validated${if (n == 0) " pour l'instant" else ""}. Reste sous tes limites jusqu'à dimanche pour l'atteindre."
-            ObjectiveStatus.FIRST_WEEK ->
-                if (finishedWeek) "Ta première semaine complète commence aujourd'hui. $validated pour l'instant."
-                else "Ta première semaine complète commence lundi. $validated pour l'instant."
+            ObjectiveStatus.NOT_ENOUGH_DATA ->
+                "Pas assez de jours avec des données pour valider la semaine : $n sur ${WeekObjectives.MIN_DATA_DAYS} au minimum. ${if (finishedWeek) "Nouvel essai aujourd'hui." else "Nouvel essai lundi."}"
             ObjectiveStatus.MISSED -> {
                 val d = firstFailed!!
                 val whenText = if (d.day == today) "aujourd'hui" else WEEKDAYS[Math.floorMod(d.day + 3, 7L).toInt()]
                 "Objectif manqué : $whenText, ${joinAnd(d.failures.map { sentence(it) }.ifEmpty { listOf("une limite a été atteinte") })}. " +
                     if (finishedWeek) "Nouvel essai aujourd'hui." else "Nouvel essai lundi."
             }
-            ObjectiveStatus.REACHED -> "Bravo, ${days.size} jours sur ${days.size} sous tes limites ${if (finishedWeek) "la semaine dernière" else "cette semaine"}."
+            ObjectiveStatus.REACHED -> "Bravo, aucune limite dépassée ${if (finishedWeek) "la semaine dernière" else "cette semaine"} ($n jours validés)."
         }
     }
 
@@ -145,6 +152,9 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
 object WeekObjectives {
     const val DAYS = 7
 
+    /** Jours validés (avec données) à partir desquels une semaine sans défaillance est atteinte. */
+    const val MIN_DATA_DAYS = 5
+
     /**
      * Construit l'objectif. [currentWeekStart] : lundi de la semaine en cours ; si [today] est ce lundi, la semaine affichée est la précédente
      * (résultat final), sinon la semaine en cours.
@@ -154,7 +164,7 @@ object WeekObjectives {
      * - [today] : jamais validé ; raté dès qu'il a une cause d'échec ([HomeLogic.failures] avec les limites actuelles, ou [blockedNow]) ;
      * - jour clos avec ligne : valeur figée (`frozen.validated`) et causes calculées avec les limites figées de ce jour ; sans figeage
      *   (pas encore clos par le minuteur) : limites actuelles, comme la série ;
-     * - jour clos sans ligne après le premier jour de statistiques : aucun usage, validé (comme la série).
+     * - jour clos sans ligne : sans données (ni validé ni raté : il ne fait pas échouer la semaine, ne compte pas et ne rapporte pas de bonus).
      */
     fun build(stats: StatsData, currentWeekStart: Long, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean): WeekObjective {
         val finished = today == currentWeekStart
@@ -181,7 +191,7 @@ object WeekObjectives {
     }
 
     private fun closedDay(d: DayStats?, day: Long, thresholdsMs: Map<String, Long>): ObjectiveDay {
-        if (d == null) return ObjectiveDay(day, ObjectiveDayState.VALID)
+        if (d == null) return ObjectiveDay(day, ObjectiveDayState.NO_DATA)
         val limits = d.frozen?.appLimits ?: thresholdsMs
         val ok = d.frozen?.validated ?: HomeLogic.dayValid(d, thresholdsMs)
         return if (ok) ObjectiveDay(day, ObjectiveDayState.VALID) else ObjectiveDay(day, ObjectiveDayState.FAILED, HomeLogic.failures(d, limits))

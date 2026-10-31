@@ -105,7 +105,7 @@ class HomeViewModel : ViewModel() {
         usage: UsageState, stats: StatsData, config: BlockConfig, xp: XpState, screenLimitMin: Int, layout: HomeLayout, storedRecord: Int, nowMs: Long,
     ): HomeUiState {
         val todayEpoch = StatsRepository.todayEpoch()
-        val thresholds = usage.usage.mapValues { it.value.thresholdMs }
+        val thresholds = UsageTracker.effectiveThresholds(usage, todayEpoch)
         val apps = usage.usage.map { (pkg, u) ->
             val blocked = usage.isBlocked(pkg)
             AppRow(

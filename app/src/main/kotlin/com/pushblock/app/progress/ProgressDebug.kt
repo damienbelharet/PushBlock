@@ -60,6 +60,6 @@ object ProgressDebug {
             )
         }
         // Clôture : même code que les vrais jours (limites actuelles figées, jour validé de la série).
-        return StatsData(days).freezeBefore(today, limits.screenLimitMs, limits.appLimitsMs, limits.dailyGoal, HomeLogic::dayValid)
+        return StatsData(days).freezeBefore(today, limits.screenLimitMs, limits.appLimitsMs, limits.dailyGoal, validate = HomeLogic::dayValid)
     }
 }

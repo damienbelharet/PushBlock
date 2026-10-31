@@ -65,7 +65,7 @@ fun ProgressHubScreen(onOpen: (String, Span) -> Unit, onDevTools: () -> Unit) {
     val fake by ProgressDebug.enabled.collectAsStateWithLifecycle()
     val storedRecord by StreakRecordRepository.record.collectAsStateWithLifecycle()
     val today = StatsRepository.todayEpoch()
-    val thresholds = usage.usage.mapValues { it.value.thresholdMs }
+    val thresholds = UsageTracker.effectiveThresholds(usage)
     val inputs = remember(stats, fake, today, settings.active.screenLimitMin, settings.active.dailyGoal, thresholds, usage.anyBlocked, storedRecord) {
         MetricInputs(
             ProgressDebug.effective(stats, today, fake, FakeLimits(settings.active.screenLimitMin * 60_000L, thresholds, settings.active.dailyGoal)), today, settings.active.screenLimitMin * 60_000L, settings.active.dailyGoal,

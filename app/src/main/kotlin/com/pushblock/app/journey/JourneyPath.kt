@@ -29,14 +29,14 @@ object JourneyPath {
      * (à valider avant la phase 2a).
      */
     private val BADGES_AFTER_LEVEL: Map<Int, List<XpBadge>> = mapOf(
-        1 to listOf(XpBadge.FIRST_FREE),
+        2 to listOf(XpBadge.FIRST_FREE),
         5 to listOf(XpBadge.PUSHUPS_100),
-        7 to listOf(XpBadge.WEEK_NO_JOKER),
+        8 to listOf(XpBadge.WEEK_NO_JOKER),
         10 to listOf(XpBadge.STREAK_7),
-        11 to listOf(XpBadge.PUSHUPS_500),
-        15 to listOf(XpBadge.PUSHUPS_1000),
-        20 to listOf(XpBadge.STREAK_30),
-        36 to listOf(XpBadge.STREAK_100),
+        13 to listOf(XpBadge.PUSHUPS_500),
+        18 to listOf(XpBadge.PUSHUPS_1000),
+        22 to listOf(XpBadge.STREAK_30),
+        40 to listOf(XpBadge.STREAK_100),
     )
 
     /** Du niveau 1 jusqu'à [FUTURE_LEVELS] niveaux au-dessus du niveau en cours [current], badges intercalés. */

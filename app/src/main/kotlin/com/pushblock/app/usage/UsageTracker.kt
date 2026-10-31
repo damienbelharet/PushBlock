@@ -11,6 +11,7 @@ import com.pushblock.app.settings.MonitorableApps
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.xp.AppEligibility
 import com.pushblock.app.xp.XpInputs
 import com.pushblock.app.xp.XpRepository
 import java.util.concurrent.ConcurrentHashMap
@@ -94,6 +95,7 @@ object UsageTracker {
         val snapshot = UsageStore.load(ctx)
         BlockSettings.ensureLoaded(ctx)
         StatsRepository.ensureLoaded(ctx)
+        DayLimitsRepository.ensureLoaded(ctx)
         SettingsRepository.readDisk(ctx)
         synchronized(lock) {
             if (loaded) return
@@ -117,6 +119,7 @@ object UsageTracker {
             lastSaveMs = now
             publish()
             freezePastDays()
+            DayLimitsRepository.ensureDay(StatsRepository.todayEpoch(), _state.value.usage.mapValues { it.value.thresholdMs })
         }
         // XP : journal chargé (premier lancement : départ propre), puis rattrapage des jours clos pendant que l'appli ne tournait pas.
         XpRepository.ensureLoaded(ctx, StatsRepository.todayEpoch())
@@ -132,8 +135,10 @@ object UsageTracker {
         if (today == lastFrozenDay) return
         lastFrozenDay = today
         val active = SettingsRepository.state.value.active
+        // Limites des jours clos = les plus basses entre celles du début de journée et celles en vigueur à la clôture (voir DayLimits).
+        val limits = DayLimitsRepository.effectiveForPastDays(_state.value.usage.mapValues { it.value.thresholdMs })
         StatsRepository.freezeBefore(
-            today, active.screenLimitMin * 60_000L, _state.value.usage.mapValues { it.value.thresholdMs }, active.dailyGoal,
+            today, active.screenLimitMin * 60_000L, limits, active.dailyGoal, AppEligibility.eligibleAmong(_state.value.usage.keys),
         )
         // Les jours qui viennent d'être clos rapportent leur XP (aussi si l'appli n'a pas tourné pendant plusieurs jours).
         evaluateXp()
@@ -142,11 +147,19 @@ object UsageTracker {
     /** Ce dont l'XP a besoin : statistiques, limites actuelles, blocage en cours et objectif de pompes du jour. */
     private fun xpInputs(): XpInputs {
         val s = _state.value
+        val today = StatsRepository.todayEpoch()
         return XpInputs(
-            StatsRepository.data.value, StatsRepository.todayEpoch(), s.usage.mapValues { it.value.thresholdMs }, s.anyBlocked,
-            SettingsRepository.state.value.active.dailyGoal,
+            StatsRepository.data.value, today, effectiveThresholds(s, today), s.anyBlocked,
+            SettingsRepository.state.value.active.dailyGoal, eligibleNow = AppEligibility.eligibleAmong(s.usage.keys).isNotEmpty(),
         )
     }
+
+    /**
+     * Limites avec lesquelles on juge le jour courant (série, objectif 7 jours, XP, Accueil, Progrès) : la plus basse de chaque appli entre
+     * le début de journée et maintenant. Fonction unique : ne jamais relire `thresholdMs` pour juger un jour.
+     */
+    fun effectiveThresholds(usage: UsageState, today: Long = StatsRepository.todayEpoch()): Map<String, Long> =
+        DayLimitsRepository.effective(today, usage.usage.mapValues { it.value.thresholdMs })
 
     /** Recalcule l'XP à créditer : jours et semaines clos, objectif du jour, badges (ouverture de l'appli, minuit, données qui changent). */
     fun evaluateXp() {
@@ -163,6 +176,10 @@ object UsageTracker {
         val pm = ctx.packageManager
         AppLabels.resolver = { pkg ->
             cache[pkg] ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()?.also { cache[pkg] = it }
+        }
+        // Catégorie Android de l'appli (éligibilité aux récompenses liées aux limites) ; inconnue ou introuvable = -1.
+        AppEligibility.categoryOf = { pkg ->
+            runCatching { pm.getApplicationInfo(pkg, 0).category }.getOrDefault(AppEligibility.CATEGORY_UNDEFINED)
         }
     }
 
@@ -294,6 +311,8 @@ object UsageTracker {
             op(now)
             publish()
             val s = _state.value
+            // Limites de début de journée : mémorisées au premier passage du jour, après le minuit (assouplissements alors actifs).
+            if (loaded) DayLimitsRepository.ensureDay(StatsRepository.todayEpoch(), s.usage.mapValues { it.value.thresholdMs })
             screenTime.sync(s.foregroundPackage, s.screenOn, s.keyguardLocked, now)
             val stopped = wasCounting && !s.counting
             val periodic = s.counting && now - lastSaveMs >= SAVE_EVERY_MS

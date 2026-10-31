@@ -14,25 +14,24 @@ import com.pushblock.app.stats.StatsData
  * normalement avec le contexte actuel).
  */
 object XpRebuild {
-    fun fromHistory(stats: StatsData, fromDay: Long, ctx: XpContext, atMs: (Long) -> Long = { it }): List<XpEntry> {
+    fun fromHistory(stats: StatsData, fromDay: Long, ctx: XpContext, nowMs: Long = Long.MAX_VALUE / 2, atMs: (Long) -> Long = { it }): List<XpEntry> {
         var view = XpLedgerView(emptyList())
         val out = mutableListOf<XpEntry>()
         fun add(es: List<XpEntry>) { out += es; view += es }
-        stats.days.keys.filter { it >= fromDay }.sorted().forEach { day ->
+        // Les données datées dans le futur sont ignorées (jour après aujourd'hui, défi daté au-delà de la tolérance d'horloge).
+        stats.days.keys.filter { it in fromDay..ctx.today }.sorted().forEach { day ->
             val d = stats.days.getValue(day)
             val free = classify(d)
             d.challengeLog.sortedBy { it.atMs }.forEachIndexed { i, c ->
-                XpEngine.pushUps(view, free[i], c.reps, c.atMs, day)?.first?.let { add(listOf(it)) }
+                if (XpClock.isFuture(c.atMs, nowMs)) return@forEachIndexed
+                XpEngine.repetitions(view, free[i], c.reps, c.atMs, day)?.first?.let { add(listOf(it)) }
             }
             val goal = d.frozen?.pushGoal
-            if (goal != null && day < ctx.today && HomeLogic.goalReached(
-                    view.repsOfDay(day, XpSource.PUSHUPS_BLOCK) + view.repsOfDay(day, XpSource.PUSHUPS_FREE), goal,
-                )
-            ) {
+            if (goal != null && day < ctx.today && goal >= XpRules.MIN_GOAL_FOR_BONUS && HomeLogic.goalReached(view.pushUpsOfDay(day), goal)) {
                 add(listOf(XpEntry(XpEngine.dayGoalKey(day), day, atMs(day), XpSource.DAY_GOAL, XpRules.DAY_GOAL_XP)))
             }
         }
-        add(XpEngine.catchUp(view, ctx.copy(startDay = fromDay), ctx.today.let { atMs(it) }))
+        add(XpEngine.catchUp(view, ctx.copy(startDay = fromDay), atMs(ctx.today)))
         return out
     }
 

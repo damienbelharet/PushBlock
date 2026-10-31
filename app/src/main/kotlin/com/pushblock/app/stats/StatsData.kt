@@ -12,7 +12,14 @@ data class ChallengeEntry(val atMs: Long, val reps: Int)
  * Limites et objectif en vigueur à la clôture d'un jour, figés pour que sceaux et série du passé ne changent plus quand on modifie les réglages.
  * [validated] = jour « sous les limites » pour la série (règle de [com.pushblock.app.home.HomeLogic.dayValid] avec [appLimits]).
  */
-data class FrozenDay(val screenLimitMs: Long, val appLimits: Map<String, Long>, val pushGoal: Int, val validated: Boolean)
+data class FrozenDay(
+    val screenLimitMs: Long, val appLimits: Map<String, Long>, val pushGoal: Int, val validated: Boolean,
+    /** Applis surveillées ÉLIGIBLES (catégorie, voir xp/AppEligibility) ce jour-là ; null = inconnu (jour figé avant ce champ) : non éligible. */
+    val eligibleApps: Set<String>? = null,
+) {
+    /** Au moins une appli surveillée éligible ce jour-là : condition des récompenses d'XP liées aux limites. */
+    val hasEligibleApp: Boolean get() = !eligibleApps.isNullOrEmpty()
+}
 
 /** Statistiques d'une journée. */
 data class DayStats(
@@ -114,11 +121,12 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
      * de pompes en vigueur, et [validate] (règle de série) calculée avec ces limites. Le jour en cours n'est jamais figé.
      */
     fun freezeBefore(
-        today: Long, screenLimitMs: Long, appLimits: Map<String, Long>, pushGoal: Int, validate: (DayStats, Map<String, Long>) -> Boolean,
+        today: Long, screenLimitMs: Long, appLimits: Map<String, Long>, pushGoal: Int, eligibleApps: Set<String>? = null,
+        validate: (DayStats, Map<String, Long>) -> Boolean,
     ): StatsData {
         if (days.none { (d, s) -> d < today && s.frozen == null }) return this
         return StatsData(days.mapValues { (d, s) ->
-            if (d < today && s.frozen == null) s.copy(frozen = FrozenDay(screenLimitMs, appLimits, pushGoal, validate(s, appLimits))) else s
+            if (d < today && s.frozen == null) s.copy(frozen = FrozenDay(screenLimitMs, appLimits, pushGoal, validate(s, appLimits), eligibleApps)) else s
         })
     }
 
@@ -149,7 +157,10 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
             s.screenHours.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" },
             s.appHours.entries.sortedBy { it.key }.joinToString(",") { (pkg, h) -> h.entries.sortedBy { it.key }.joinToString(",") { "$pkg@${it.key}=${it.value}" } },
             s.challengeLog.joinToString(",") { "${it.atMs}:${it.reps}" },
-            s.frozen?.let { f -> "${f.screenLimitMs}|${f.pushGoal}|${if (f.validated) 1 else 0}|${encodeApps(f.appLimits)}" }.orEmpty(),
+            s.frozen?.let { f ->
+                "${f.screenLimitMs}|${f.pushGoal}|${if (f.validated) 1 else 0}|${encodeApps(f.appLimits)}" +
+                    (f.eligibleApps?.let { "|" + it.sorted().joinToString(",") } ?: "")
+            }.orEmpty(),
         ).dropLastWhile { it.isEmpty() }
         (listOf("$d", "${s.usageMs}", "${s.challenges}", "${s.pushUps}", "${s.emergencies}") + fields).joinToString(";")
     }
@@ -179,11 +190,12 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
         }
 
         private fun decodeFrozen(text: String): FrozenDay? {
-            val f = text.split('|', limit = 4)
+            val f = text.split('|', limit = 5)
             if (f.size < 3) return null
             return FrozenDay(
-                f[0].toLongOrNull() ?: return null, if (f.size == 4) decodeApps(f[3]) else emptyMap(),
+                f[0].toLongOrNull() ?: return null, if (f.size >= 4) decodeApps(f[3]) else emptyMap(),
                 f[1].toIntOrNull() ?: return null, f[2] == "1",
+                if (f.size == 5) f[4].split(',').filter { it.isNotEmpty() }.toSet() else null,
             )
         }
 

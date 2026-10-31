@@ -56,6 +56,8 @@ Clés, lisibles et reconstructibles depuis l'historique :
 
 ### 1.2 Barème (constantes dans `xp/XpRules.kt`, une seule source)
 
+> **Remplacé en partie par §1bis (31/10/2026)** : jour validé +30 (et non +15), bonus « journée complète » +20, objectif du jour seulement si le seuil vaut au moins 10 pompes, dégressif et plafond GLOBAUX (250 XP nettes/jour, atteint à 300 pompes) à la place du plafond « défi libre 200 XP ». Les valeurs du tableau ci-dessous sont celles d'avant ; §1bis fait foi.
+
 | Règle | Valeur |
 |---|---|
 | 1 pompe (blocage ou libre) | 2 XP |
@@ -136,6 +138,62 @@ Table `xp/LevelRewards.kt` : `Reward(id, level, implemented)`. Aucune n'est impl
 - Premier lancement de la nouvelle version : les clés `lifetime`, `free_challenges`, `level_dates`, `badge_dates`, `pending`, `badges_seeded` du DataStore `journey` sont supprimées ; `xpStartDay = aujourd'hui` est enregistré ; le journal est vide → niveau 1, 0 XP.
 - Reconstruction future : `XpRebuild.fromHistory(stats, fromDay)` (pur, écrit dans la phase 1 et testé) produit, depuis `DayStats` (`challengeLog` pour les pompes, `frozen` pour jours validés et objectifs), **les mêmes clés** que le direct. Le rejouer sur un journal vivant est donc idempotent. Limite connue : `StatsData.KEEP_DAYS = 400` (`StatsData.kt:158`), la reconstruction ne remonte pas plus loin.
 - Code supprimé ou remplacé : `JourneyRepository`, `JourneyState`, `Journey.*`, `JourneyLevels`, `Celebration`, `JourneyPath` actuel, `Exercise.unlockLevel` / `unlockLine`.
+
+## 1bis. Barème mis à jour et Anti-triche (31/10/2026)
+
+### A. Barème (fait foi)
+
+| Règle | Valeur |
+|---|---|
+| Pompe / squat / pompe sur les genoux (XP brute) | 2 / 1 / 1 |
+| Dégressif **global** de la journée (blocage ET libres, tous exercices), sur l'XP brute | 0–100 à 100 %, 100–200 à 50 %, au-delà 25 % ; cumul en quarts d'XP, arrondi inférieur |
+| Plafond | **250 XP nettes par jour** (pompes seules : 2 XP jusqu'à 50, 1 XP jusqu'à 100, 0,5 XP au-delà ; plafond à 300 pompes) |
+| Objectif de pompes du jour | +20, seulement si le seuil retenu (max(début de journée, actuel)) vaut **au moins 10 pompes** |
+| Jour validé (jour clos) | **+30** (`day_valid:<date>`) |
+| Journée complète | **+20** (`day_complete:<date>`) : même jour clos validé ET objectif de pompes du jour atteint (`day_goal` crédité ce jour-là) |
+| Objectif « 7 jours sous tes limites » | +75 (`week_under_limits:<lundi>`), voir C |
+| Badges | inchangés (§1.6) |
+
+Écran de fin : « XP réduite après 50 pompes » (palier) et « Plafond du jour atteint » valent pour tous les défis (blocage compris), et s'affichent dès que l'XP du défi est inférieure à la valeur brute.
+
+### B. Anti-triche
+
+**Applis éligibles (5).** `ApplicationInfo.category` ∈ SOCIAL, VIDEO, GAME, NEWS, IMAGE ; catégorie inconnue ou autre = non éligible ; aucun plafond sur la valeur des limites (`xp/AppEligibility.kt`, pur ; la catégorie vient du PackageManager). La liste des applis surveillées éligibles est **figée avec le jour** (`FrozenDay.eligibleApps`, nouveau champ de la ligne de stats, anciennes lignes = inconnu = non éligible). Récompenses liées aux limites : jour validé, journée complète, objectif 7 jours, badges de série et « semaine sans joker » ; elles exigent au moins une appli éligible ce jour-là (badges : aujourd'hui). Les pompes, l'objectif de pompes, les badges de pompes et « Premier défi libre » ne dépendent pas des limites. Instagram est bien « catégorie 4 (éligible) » sur le téléphone (panneau debug : chaque appli affiche sa catégorie).
+
+**Limite retenue d'une journée (6).** Par appli, la plus basse entre la limite en vigueur au début de la journée et la limite actuelle ; une appli retirée en cours de journée garde sa limite de début, une appli ajoutée garde sa limite actuelle. **Une seule fonction de vérité** : `DayLimits.effective` (pure) et `DayLimitsRepository` (limites de début mémorisées avec leur jour, DataStore « day_limits », enregistrées au premier passage du jour **après** le minuit, donc les assouplissements en attente valent pour toute la journée). Elle alimente `UsageTracker.effectiveThresholds`, utilisé par : la série (Accueil), l'objectif 7 jours (Accueil, détail, journal d'XP), les écrans Progrès (hub et détail), l'XP, et la clôture des jours (`frozen.appLimits` et `frozen.validated`). Les limites affichées et le blocage restent les limites actuelles. Tests : relever une limite en journée n'annule plus un échec (série, objectif 7 jours, validité du jour, clôture du jour) ; l'abaisser s'applique tout de suite ; appli retirée / ajoutée.
+
+**Horloge (7).** `xp/XpClock.kt` : le plus récent instant vu est mémorisé (DataStore) ; si l'horloge recule de plus de **10 minutes** (tolérance proposée : assez large pour les corrections réseau, assez courte pour qu'un recul d'une heure ne passe pas), plus aucune XP n'est créditée (défi, objectif, jour, badge) jusqu'à ce que l'horloge rattrape ce repère moins la tolérance. Toute donnée datée dans le futur (au-delà de la tolérance) est ignorée : défi daté après maintenant, jours de stats après aujourd'hui (rattrapage), défis futurs de la reconstruction. Tests : recul franc, petit recul, reprise, survie à un redémarrage, données futures.
+*Limite connue (non traitée)* : une avance d'horloge (jour suivant) clôt le jour en cours plus tôt et lui fait rapporter ses +30 ; elle ne rapporte au plus qu'un jour par saut, et fait monter le repère (le retour en arrière est ensuite bloqué). Piste si besoin : comparer l'horloge murale à `elapsedRealtime` depuis le dernier instant vu et ne figer un jour que si l'écart est inférieur à la tolérance (même principe que le « vrai minuit » du minuteur).
+
+**Écarts visibles et indications (proposés, non codés).**
+- *Série qui avance sans XP* : la série de l'Accueil et de Progrès ne change pas. Elle peut avancer sans XP si aucune appli surveillée n'est éligible. Proposition : sous la série, dans la feuille de détail de la série (Progrès), une ligne secondaire « Aucune appli surveillée ne rapporte d'XP de jour validé » seulement dans ce cas, jamais sur l'Accueil.
+- *Choix des applis à surveiller* : pas de message moralisateur. Indication discrète proposée sous le nom d'une appli non éligible, en texte secondaire : « Ne rapporte pas d'XP de jour validé ».
+
+### C. Objectif « 7 jours sous tes limites »
+
+Une seule fonction de vérité, `WeekObjectives.build` / `WeekObjective.status` : utilisée par l'Accueil, le détail et le journal d'XP (`XpEngine.catchUp`).
+- Un jour sans ligne de stats est `NO_DATA` : il ne fait pas échouer la semaine et ne compte pas (ni bonus de jour).
+- **ATTEINT** : semaine close, aucune défaillance, au moins 5 jours validés. Les +75 sont crédités dans ce cas seulement (et si au moins 5 de ces jours avaient une appli éligible).
+- **PAS ASSEZ DE DONNÉES** (nouveau) : semaine close, aucune défaillance, moins de 5 jours validés.
+- MANQUÉ : au moins un jour raté. EN COURS : sinon. L'ancien état « première semaine » disparaît.
+- `reachable` : encore atteignable = ATTEINT, ou en cours avec jours validés + jours restants ≥ 5.
+
+Textes (à valider ; une ligne à ×1,3 si ≤ 20 caractères, longueur de « Manqué cette semaine » qui tient aujourd'hui sur une ligne) :
+
+| État | Sous-titre de carte (actuel → proposé) | Phrase du détail (proposée) |
+|---|---|---|
+| En cours | « 3 sur 7 · encore 4 jours » (24) → **« 3 sur 7 · encore 4 j »** (20) | « 3 jours validés. Reste sous tes limites jusqu'à dimanche pour l'atteindre. » |
+| Atteint (semaine en cours, théorique) | « Atteint » (7) → inchangé | « Bravo, aucune limite dépassée cette semaine (6 jours validés). » |
+| Atteint, vu le lundi | « Atteint » → **« Atteint sem. passée »** (19) | « Bravo, aucune limite dépassée la semaine dernière (6 jours validés). » |
+| Manqué | « Manqué cette semaine » (20) → inchangé | « Objectif manqué : jeudi, Instagram a dépassé sa limite. Nouvel essai lundi. » |
+| Manqué, vu le lundi | « Manqué la semaine dernière » (26, 2 lignes) → **« Manqué sem. passée »** (18) | « Objectif manqué : mardi, un joker a été utilisé. Nouvel essai aujourd'hui. » |
+| Pas assez de données | — → **« Pas assez de données »** (20) | « Pas assez de jours avec des données pour valider la semaine : 4 sur 5 au minimum. Nouvel essai aujourd'hui. » |
+
+Ces textes sont dans `WeekObjective.subtitle` / `headline` (un seul endroit) ; le scénario debug « Lundi : semaine finie, pas assez de données » permet de les voir sur le téléphone.
+
+### D. Retour visible des badges
+
+`XpRepository.pendingBadges` (file persistée) ; `MainShell` montre, une par une, la `PbSnackbar` « Badge … · +N XP » (`PbSnackbarState.showAndAwait`, sans retirer la précédente) quand l'écran est au premier plan (cycle de vie RESUMED) ; un badge crédité hors de l'appli (écran de blocage, minuit) s'affiche à la prochaine ouverture ; la file survit au redémarrage du processus. Vérifié sur le téléphone : « Badge 100 pompes · +25 XP » sur une ligne à ×1,3.
 
 ## 2bis. Bilan de la phase 1 (31/10/2026)
 

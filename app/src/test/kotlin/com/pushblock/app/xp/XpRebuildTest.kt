@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class XpRebuildTest {
-    private val frozen = FrozenDay(0, emptyMap(), 50, true)
+    private val frozen = FrozenDay(0, emptyMap(), 50, true, setOf("ig"))
 
     private fun ctx(stats: StatsData, today: Long) = XpContext(stats, today, emptyMap(), false, 50, 50, startDay = 0)
 
@@ -75,7 +75,7 @@ class XpRebuildTest {
         )
         val rebuilt = XpRebuild.fromHistory(stats, 100, ctx(stats, 102))
         val live = XpLedgerView(rebuilt)
-        assertTrue(XpEngine.pushUps(live, true, 30, t1, 100) == null) // le défi est déjà là
+        assertTrue(XpEngine.repetitions(live, true, 30, t1, 100) == null) // le défi est déjà là
         assertTrue(XpEngine.catchUp(live, ctx(stats, 102), 0).isEmpty())
     }
 

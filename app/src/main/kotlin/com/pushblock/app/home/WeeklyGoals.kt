@@ -12,7 +12,8 @@ enum class GoalKind { FREE_CHALLENGES, DAYS_UNDER_LIMITS, DAYS_WITHOUT_JOKER }
  * seule source de son sous-titre, de ses barres et de sa phrase.
  */
 data class WeeklyGoal(val kind: GoalKind, val done: Int, val target: Int, val objective: WeekObjective? = null) {
-    val reached: Boolean get() = done >= target
+    val reached: Boolean get() =
+        if (kind == GoalKind.DAYS_UNDER_LIMITS && objective != null) objective.status == com.pushblock.app.progress.ObjectiveStatus.REACHED else done >= target
     val remaining: Int get() = (target - done).coerceAtLeast(0)
 
     val title: String get() = when (kind) {

@@ -24,7 +24,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.pushblock.app.block.FreeOption
 import com.pushblock.app.home.GoalKind
 import com.pushblock.app.xp.XpRepository
@@ -62,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
 import com.pushblock.app.ui.components.LocalPbSnackbar
+import com.pushblock.app.ui.components.PbMessages
 import com.pushblock.app.ui.components.PbSnackbarHost
 import com.pushblock.app.ui.components.TintedBackground
 import com.pushblock.app.ui.components.rememberPbSnackbarState
@@ -102,6 +107,17 @@ fun MainShell(
     // Retour depuis un autre onglet : retour à l'Accueil (Réglages gère lui-même son brouillon puis appelle onBack).
     BackHandler(enabled = tab != Tab.HOME) { selectTab(Tab.HOME) }
     val snackbar = rememberPbSnackbarState()
+    // Badges crédités : une snackbar chacun, l'une après l'autre, quand l'appli est au premier plan (sinon à la prochaine ouverture).
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val pendingBadges by XpRepository.pendingBadges.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingBadges.firstOrNull()) {
+        val badge = pendingBadges.firstOrNull() ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snackbar.showAndAwait(PbMessages.badgeUnlocked(badge.title, badge.xp))
+            XpRepository.dismissBadgeNotice(context)
+        }
+    }
     Column(Modifier.fillMaxSize().background(PbColors.Background)) {
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
             CompositionLocalProvider(LocalPbSnackbar provides snackbar) { AnimatedContent(

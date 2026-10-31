@@ -20,6 +20,7 @@ import com.pushblock.app.block.BlockConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.xp.AppEligibility
 import com.pushblock.app.xp.XpBadge
 import com.pushblock.app.xp.XpRepository
 import kotlinx.coroutines.delay
@@ -99,6 +100,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
             val graceLeft = state.graceOf(pkg) - nowMs
             Text(
                 "${AppLabels.of(pkg)} : cumul ${mmss(u.usedMs)} / seuil ${mmss(u.thresholdMs)}" +
+                    " · catégorie ${AppEligibility.categoryOf(pkg)} (${if (AppEligibility.isEligible(pkg)) "éligible" else "non éligible"})" +
                     (if (state.isBlocked(pkg)) " · BLOQUÉE" else "") +
                     (if (graceLeft > 0) " · grâce ${mmss(graceLeft)}" else ""),
             )

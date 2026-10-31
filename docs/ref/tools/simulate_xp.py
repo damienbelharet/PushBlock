@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
-"""Simulation du barème d'XP (docs/PLAN_parcours.md §1) sur trois profils types, pour placer les badges sur le chemin.
+"""Simulation du barème d'XP (docs/PLAN_parcours.md §1 et « Anti-triche ») sur des profils types, pour placer les badges et régler le rythme.
 
 Aucune dépendance. Usage : python3 -I docs/ref/tools/simulate_xp.py [jours]  (défaut 400)
 
-Modèle (déterministe, pas d'aléa) :
-- le départ est un lundi (jour 0) ; une semaine = lundi..dimanche ;
-- un jour « validé » = aucun défi de blocage et aucun joker (règle de la série) ; il rapporte +15 à minuit ;
-- objectif du jour (50 pompes, réglage par défaut) : +20 dès qu'il est atteint (pompes de blocage ET libres) ;
-- pompes : 2 XP ; défi libre : cumul en demi-XP sur la journée (1–50 : 2 XP, 51–100 : 1 XP, au-delà 0,5 XP),
-  plafond 200 XP/jour, arrondi inférieur sur le cumul ;
-- semaine close avec 7 jours validés : +75 ; badges : voir BADGES ;
-- la série compte le jour courant s'il est validé (comme HomeLogic.streak) ; « semaine sans joker » = 7 jours d'affilée sans joker.
+Règles simulées (voir XpRules / XpEngine) :
+- XP brute d'un jour = 2 par pompe (blocage + libre, toutes confondues) ; XP nette = dégressif global : brute 0–100 à 100 %, 100–200 à 50 %,
+  au-delà 25 % ; plafond 250 XP nettes par jour (atteint à 300 pompes) ; cumul en quarts d'XP, arrondi inférieur ;
+- objectif de pompes du jour (50) : +20 dès qu'il est atteint (seuil >= 10) ;
+- jour validé (aucun défi de blocage, aucun joker) ET au moins une appli éligible : +30 à minuit ; si en plus l'objectif du jour est atteint : +20 (journée complète) ;
+- semaine close sans défaillance avec au moins 5 jours validés éligibles : +75 ;
+- badges : voir BADGES ; les badges de série et de « semaine sans joker » exigent une appli éligible.
+Départ propre un lundi (jour 0). La série compte le jour courant s'il est « bon » (comme HomeLogic.streak).
 """
 import sys
+from collections import defaultdict
 from dataclasses import dataclass
 
 DAILY_GOAL = 50
-FREE_CAP = 200
-DAY_VALID = 15
-DAY_GOAL = 20
-WEEK_OBJ = 75
-PUSHUP_XP = 2
+CAP = 250
+DAY_VALID, DAY_COMPLETE, DAY_GOAL, WEEK_OBJ = 30, 20, 20, 75
+MIN_WEEK_DAYS = 5
 
 
 def xp_for_level(n):
@@ -34,26 +33,24 @@ def level_of(xp):
     return n
 
 
-def free_half_xp(n):
-    """Demi-XP cumulés des n premières pompes libres du jour."""
-    a = min(n, 50) * 4
-    b = max(0, min(n, 100) - 50) * 2
-    c = max(0, n - 100) * 1
-    return a + b + c
+def net_cumulative(raw):
+    a = min(raw, 100)
+    b = max(0, min(raw, 200) - 100)
+    c = max(0, raw - 200)
+    return min((a * 4 + b * 2 + c) // 4, CAP)
 
 
 @dataclass
 class Day:
-    free: int = 0      # pompes en défi libre
-    block: int = 0     # pompes en défis de blocage
+    free: int = 0
+    block: int = 0
     joker: int = 0
-    # valide si aucun défi de blocage ni joker
+
     @property
     def valid(self):
         return self.block == 0 and self.joker == 0
 
 
-# Profils : fonction (indice de jour, indice de semaine, jour de semaine 0=lundi) -> Day
 def light(d, w, wd):
     if wd == 6 and w % 3 == 0:
         return Day(block=20, joker=1)
@@ -70,58 +67,60 @@ def keen(d, w, wd):
     return Day(free=60)
 
 
-PROFILES = {
-    "léger": (light, "10 pompes libres 4 j/sem, 1 jour de blocage (20 pompes) par semaine, joker 1 semaine sur 3"),
-    "moyen": (medium, "30–50 pompes libres 6 j/sem, un jour de blocage (20 pompes) par semaine, joker 1 semaine sur 2"),
-    "assidu": (keen, "60 pompes libres tous les jours, jamais de blocage ni de joker"),
-}
+# (nom, fonction, appli éligible, description)
+PROFILES = [
+    ("léger", light, True, "10 pompes libres 4 j/sem, un jour de blocage (20 pompes) par semaine, joker 1 semaine sur 3"),
+    ("moyen", medium, True, "30–50 pompes libres 6 j/sem, un jour de blocage (20 pompes) par semaine, joker 1 semaine sur 2"),
+    ("assidu", keen, True, "60 pompes libres tous les jours, jamais de blocage ni de joker"),
+    ("moyen*", medium, False, "comme « moyen », mais aucune appli surveillée éligible"),
+    ("assidu*", keen, False, "comme « assidu », mais aucune appli surveillée éligible"),
+]
 
-BADGES = [  # id, titre, XP
-    ("first_free", "Premier défi libre", 25),
-    ("pushups_100", "100 pompes", 25),
-    ("week_no_joker", "Semaine sans joker", 75),
-    ("streak_7", "Série de 7 jours", 50),
-    ("pushups_500", "500 pompes", 75),
-    ("pushups_1000", "1 000 pompes", 150),
-    ("streak_30", "Série de 30 jours", 200),
-    ("streak_100", "Série de 100 jours", 500),
+BADGES = [  # id, titre, XP, lié aux limites (exige une appli éligible)
+    ("first_free", "Premier défi libre", 25, False),
+    ("pushups_100", "100 pompes", 25, False),
+    ("week_no_joker", "Semaine sans joker", 75, True),
+    ("streak_7", "Série de 7 jours", 50, True),
+    ("pushups_500", "500 pompes", 75, False),
+    ("pushups_1000", "1 000 pompes", 150, False),
+    ("streak_30", "Série de 30 jours", 200, True),
+    ("streak_100", "Série de 100 jours", 500, True),
 ]
 
 
-def simulate(profile, days):
+def simulate(profile, eligible, days):
     xp = 0
     reps = 0
     streak = 0
     no_joker = 0
-    valid_in_week = 0
+    eligible_valid_in_week = 0
+    failed_in_week = False
     got = {}
     level_day = {}
-    snapshots = {}
+    by_source = defaultdict(int)
+    snap = {}
 
-    def credit(n):
+    def credit(source, n, day):
         nonlocal xp
         xp += n
-        lv = level_of(xp)
-        for L in range(1, lv + 1):
-            level_day.setdefault(L, cur_day)
+        by_source[source] += n
+        for L in range(1, level_of(xp) + 1):
+            level_day.setdefault(L, day)
 
     for d in range(days):
-        cur_day = d
-        wd = d % 7
-        w = d // 7
+        wd, w = d % 7, d // 7
         day = profile(d, w, wd)
-        # XP du jour (défi de blocage puis libre, ordre sans importance pour le total)
-        free_xp = min(free_half_xp(day.free) // 2, FREE_CAP)
-        credit(day.block * PUSHUP_XP + free_xp)
-        reps += day.block + day.free
-        if day.block + day.free >= DAILY_GOAL:
-            credit(DAY_GOAL)
-        # série / sans joker, comptés avec le jour courant
+        n = day.free + day.block
+        # pompes : XP nette cumulée du jour, toutes répétitions confondues
+        credit("pompes", net_cumulative(n * 2), d)
+        reps += n
+        goal = n >= DAILY_GOAL
+        if goal:
+            credit("objectif du jour", DAY_GOAL, d)
         streak = streak + 1 if day.valid else 0
         no_joker = no_joker + 1 if day.joker == 0 else 0
-        # badges (évalués après les pompes du jour, avant le crédit du jour validé : ordre sans effet sur les niveaux de placement)
         cond = {
-            "first_free": day.free > 0 or ("first_free" in got),
+            "first_free": day.free > 0 or "first_free" in got,
             "pushups_100": reps >= 100,
             "pushups_500": reps >= 500,
             "pushups_1000": reps >= 1000,
@@ -130,68 +129,86 @@ def simulate(profile, days):
             "streak_100": streak >= 100,
             "week_no_joker": no_joker >= 7,
         }
-        for bid, title, bxp in BADGES:
-            if bid not in got and cond[bid]:
-                got[bid] = (d + 1, level_of(xp), xp)
-                credit(bxp)
-        # clôture du jour
-        if day.valid:
-            credit(DAY_VALID)
-            valid_in_week += 1
+        for bid, title, bxp, limits in BADGES:
+            if bid in got or not cond[bid] or (limits and not eligible):
+                continue
+            got[bid] = (d + 1, level_of(xp))
+            credit("badges", bxp, d)
+        if day.valid and eligible:
+            credit("jour validé", DAY_VALID, d)
+            if goal:
+                credit("journée complète", DAY_COMPLETE, d)
+            eligible_valid_in_week += 1
+        if not day.valid:
+            failed_in_week = True
         if wd == 6:
-            if valid_in_week >= 7:
-                credit(WEEK_OBJ)
-            valid_in_week = 0
+            if not failed_in_week and eligible_valid_in_week >= MIN_WEEK_DAYS:
+                credit("objectif 7 jours", WEEK_OBJ, d)
+            eligible_valid_in_week = 0
+            failed_in_week = False
         for mark in (30, 100, 365):
             if d + 1 == mark:
-                snapshots[mark] = (xp, level_of(xp))
-    return got, level_day, snapshots, xp
+                snap[mark] = (xp, level_of(xp))
+    return got, level_day, snap, xp, by_source
 
 
 def main():
     days = int(sys.argv[1]) if len(sys.argv) > 1 else 400
-    print("# Simulation d'XP (%d jours, objectif du jour %d pompes, plafond libre %d XP)\n" % (days, DAILY_GOAL, FREE_CAP))
-    results = {}
-    for name, (fn, desc) in PROFILES.items():
-        results[name] = simulate(fn, days)
+    print("# Simulation d'XP (%d jours, objectif du jour %d pompes, plafond %d XP/jour)\n" % (days, DAILY_GOAL, CAP))
+    res = {}
+    for name, fn, elig, desc in PROFILES:
+        res[name] = simulate(fn, elig, days)
         print("- **%s** : %s" % (name, desc))
-    print("\n## Niveau auquel chaque badge tombe (jour d'obtention, niveau juste avant l'XP du badge)\n")
-    names = list(PROFILES)
-    print("| Badge | XP | " + " | ".join(names) + " | Placement proposé |")
-    print("|---|---|" + "---|" * (len(names) + 1))
-    placements = {}
-    for bid, title, bxp in BADGES:
-        cells = []
-        lv = []
-        for n in names:
-            g = results[n][0].get(bid)
-            if g:
-                cells.append("j%d · niv. %d" % (g[0], g[1]))
-                lv.append(g[1])
-            else:
-                cells.append("jamais")
-        placements[bid] = (min(lv), max(lv)) if lv else None
-        print("| %s | +%d | %s | %s |" % (title, bxp, " | ".join(cells), "_voir ci-dessous_"))
-    print("\n## Jour où chaque niveau est atteint\n")
-    marks = [2, 5, 10, 15, 20, 30, 40, 50]
+    names = [p[0] for p in PROFILES]
+
+    print("\n## Jours pour atteindre les niveaux 10, 20, 30 et 50\n")
     print("| Niveau | XP total | " + " | ".join(names) + " |")
     print("|---|---|" + "---|" * len(names))
-    for L in marks:
+    for L in (10, 20, 30, 50):
         row = []
         for n in names:
-            d = results[n][1].get(L)
-            row.append("j%d" % (d + 1) if d is not None else "jamais (≤ %d j)" % days)
+            d = res[n][1].get(L)
+            row.append("j%d" % (d + 1) if d is not None else "> %d j" % days)
         print("| %d | %d | %s |" % (L, xp_for_level(L), " | ".join(row)))
+    moyen50 = res["moyen"][1].get(50)
+    print("\nNiveau 50 du profil « moyen » : %s (objectif : sous 365 jours)" % (
+        ("jour %d — %s" % (moyen50 + 1, "OK" if moyen50 + 1 < 365 else "TROP LONG")) if moyen50 is not None else "non atteint"))
+
+    print("\n## XP moyenne par jour et par source (sur les 365 premiers jours)\n")
+    sources = ["pompes", "objectif du jour", "jour validé", "journée complète", "objectif 7 jours", "badges"]
+    print("| Source | " + " | ".join(names) + " |")
+    print("|---|" + "---|" * len(names))
+    # recalcule sur 365 jours exactement pour les moyennes
+    avg = {n: simulate(fn, el, 365)[4] for n, fn, el, _ in PROFILES}
+    for s in sources:
+        print("| %s | %s |" % (s, " | ".join("%.1f" % (avg[n].get(s, 0) / 365) for n in names)))
+    print("| **total** | %s |" % " | ".join("**%.1f**" % (sum(avg[n].values()) / 365) for n in names))
+
+    print("\n## Badges : jour d'obtention · niveau juste avant l'XP du badge\n")
+    print("| Badge | XP | " + " | ".join(names) + " |")
+    print("|---|---|" + "---|" * len(names))
+    place = {}
+    for bid, title, bxp, limits in BADGES:
+        cells, lv = [], []
+        for n in names:
+            g = res[n][0].get(bid)
+            cells.append("j%d · niv. %d" % g if g else "jamais")
+            if g and n in ("léger", "moyen", "assidu"):
+                lv.append(g[1])
+        place[bid] = (min(lv), max(lv)) if lv else None
+        print("| %s%s | +%d | %s |" % (title, " (limites)" if limits else "", bxp, " | ".join(cells)))
+
+    print("\n## Placement : niveau où le badge tombe (profils éligibles léger / moyen / assidu, min – max)\n")
+    for bid, title, bxp, limits in BADGES:
+        p = place[bid]
+        print("- %s : %s" % (title, ("niveau %d – %d" % p) if p else "aucun de ces profils ne l'obtient"))
+
     print("\n## XP et niveau à 30 / 100 / 365 jours\n")
     print("| Profil | j30 | j100 | j365 |")
     print("|---|---|---|---|")
     for n in names:
-        s = results[n][2]
-        print("| %s | %s | %s | %s |" % (n, *(("%d XP · niv. %d" % s[m]) if m in s else "-" for m in (30, 100, 365))))
-    print("\n## Placement : niveau où le badge tombe, par profil (min – max)\n")
-    for bid, title, bxp in BADGES:
-        p = placements[bid]
-        print("- %s : %s" % (title, ("niveau %d – %d" % p) if p else "aucun profil ne l'obtient"))
+        s = res[n][2]
+        print("| %s | %s |" % (n, " | ".join(("%d XP · niv. %d" % s[m]) if m in s else "-" for m in (30, 100, 365))))
 
 
 if __name__ == "__main__":

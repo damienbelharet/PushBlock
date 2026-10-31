@@ -63,10 +63,10 @@ object StatsRepository {
     }
 
     /** Clôture les jours passés non encore figés avec les limites en vigueur (voir [StatsData.freezeBefore]). */
-    fun freezeBefore(today: Long, screenLimitMs: Long, appLimits: Map<String, Long>, pushGoal: Int) {
+    fun freezeBefore(today: Long, screenLimitMs: Long, appLimits: Map<String, Long>, pushGoal: Int, eligibleApps: Set<String>? = null) {
         var changed = false
         _data.update {
-            val next = it.freezeBefore(today, screenLimitMs, appLimits, pushGoal, HomeLogic::dayValid)
+            val next = it.freezeBefore(today, screenLimitMs, appLimits, pushGoal, eligibleApps, HomeLogic::dayValid)
             changed = next !== it
             next
         }

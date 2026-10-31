@@ -32,6 +32,11 @@ class PbSnackbarState(val host: SnackbarHostState, private val scope: CoroutineS
         host.currentSnackbarData?.dismiss()
         scope.launch { host.showSnackbar(message, duration = SnackbarDuration.Short) }
     }
+
+    /** Affiche [message] sans retirer la snackbar en cours (file d'attente) et attend qu'elle disparaisse ; annulée avec sa coroutine. */
+    suspend fun showAndAwait(message: String) {
+        host.showSnackbar(message, duration = SnackbarDuration.Short)
+    }
 }
 
 @Composable
@@ -42,6 +47,9 @@ fun rememberPbSnackbarState(): PbSnackbarState {
 
 /** Textes des snackbars de l'Accueil (partagés avec les boutons d'essai des Outils développeur). */
 object PbMessages {
+    /** « Badge Série de 7 jours · +50 XP ». */
+    fun badgeUnlocked(title: String, xp: Int) = "Badge $title · +$xp XP"
+
     const val NO_BLOCKED_APP = "Aucune appli bloquée. Garde tes jokers pour plus tard."
     const val NO_JOKER_LEFT = "Plus de joker aujourd'hui"
     const val NO_MONITORED_APP = "Aucune appli surveillée"

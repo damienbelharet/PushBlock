@@ -114,7 +114,7 @@ fun ProgressDetailScreen(
     val limitMs = settings.active.screenLimitMin * 60_000L
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val storedRecord by StreakRecordRepository.record.collectAsStateWithLifecycle()
-    val thresholds = usage.usage.mapValues { it.value.thresholdMs }
+    val thresholds = UsageTracker.effectiveThresholds(usage)
     val goal = settings.active.dailyGoal
     val data = remember(stats, today, fake, limitMs, thresholds, goal) { ProgressDebug.effective(stats, today, fake, FakeLimits(limitMs, thresholds, goal)) }
     val metric = remember(data, today, limitMs, metricKey, thresholds, usage.anyBlocked, storedRecord, goal) {
