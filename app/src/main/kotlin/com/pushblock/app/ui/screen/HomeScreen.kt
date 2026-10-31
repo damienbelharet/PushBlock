@@ -75,7 +75,6 @@ import com.pushblock.app.BuildConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.EmergencyDialog
 import com.pushblock.app.block.FreeOption
-import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.home.AppRow
 import com.pushblock.app.home.ChallengeAction
 import com.pushblock.app.home.GoalKind
@@ -84,7 +83,6 @@ import com.pushblock.app.home.HomeRing
 import com.pushblock.app.home.HomeTileId
 import com.pushblock.app.progress.ProgressMetricKey
 import com.pushblock.app.progress.Span
-import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.home.UsageLevel
 import com.pushblock.app.home.WeeklyGoals

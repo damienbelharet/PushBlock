@@ -31,7 +31,6 @@ import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.home.HomeLayoutRepository
 import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.settings.SettingsRepository
-import com.pushblock.app.ui.screen.CelebrationHost
 import com.pushblock.app.ui.screen.ChallengeFlowScreen
 import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
@@ -141,7 +140,6 @@ class MainActivity : ComponentActivity() {
                                         screen = Screen.CHALLENGE
                                     },
                                 )
-                                CelebrationHost()
                             }
                             Screen.CHALLENGE -> {
                                 // Après une mort du processus, le défi n'existe plus : retour à l'Accueil.

@@ -45,8 +45,8 @@ import com.pushblock.app.block.ChallengeViewModel
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.block.FreeOption
 import com.pushblock.app.home.HomeLogic
-import com.pushblock.app.home.JourneyLevels
-import com.pushblock.app.journey.JourneyRepository
+import com.pushblock.app.xp.XpReduction
+import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.ui.components.PbPillButton
@@ -197,9 +197,9 @@ private fun SeriesRest(done: Int, sets: Int, onReady: () -> Unit) {
 /** Écran de fin sobre : « +12 min sur Instagram » et les pompes ajoutées au niveau. */
 @Composable
 private fun FreeChallengeResult(gainedMs: Long, pkg: String?, pushUps: Int, onDone: () -> Unit) {
-    val journey by JourneyRepository.state.collectAsStateWithLifecycle()
-    val total = if (journey.ready) journey.pushUps else StatsRepository.data.value.days.values.sumOf { it.pushUps }
-    val level = JourneyLevels.progress(total)
+    val xp by XpRepository.state.collectAsStateWithLifecycle()
+    val gain by XpRepository.lastGain.collectAsStateWithLifecycle()
+    val level = xp.progress
     val headline = when {
         gainedMs > 0L && pkg != null -> "+${gainedMs / 60_000L} min sur ${AppLabels.of(pkg)}"
         gainedMs <= 0L && FreeChallenge.remainingMs(UsageTracker.state.value.freeCreditMs) <= 0L -> "0 min (plafond atteint)"
@@ -211,11 +211,16 @@ private fun FreeChallengeResult(gainedMs: Long, pkg: String?, pushUps: Int, onDo
     ) {
         Text(headline, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, textAlign = TextAlign.Center)
         Text(
-            "$pushUps pompes ajoutées à ton niveau", style = PbText.Subtitle, color = PbColors.TextSecondary, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 12.dp),
+            gain?.let { "$pushUps pompes · +${it.xp} XP" } ?: "$pushUps pompes", style = PbText.Subtitle, color = PbColors.TextSecondary,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp),
         )
+        when (gain?.reduced) {
+            XpReduction.TIER -> Text("XP réduite après 50 pompes", style = PbText.Label, color = PbColors.TextSecondary, textAlign = TextAlign.Center)
+            XpReduction.CAP -> Text("Plafond du jour atteint", style = PbText.Label, color = PbColors.TextSecondary, textAlign = TextAlign.Center)
+            null -> Unit
+        }
         Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Niveau ${level.level} · ${level.total} / ${level.to} pompes", style = PbText.Label, color = PbColors.TextPrimary)
+            Text("Niveau ${level.level} · ${level.xpInto} / ${level.xpSpan} XP", style = PbText.Label, color = PbColors.TextPrimary)
             PbProgressBar(level.fraction, PbColors.JourneyAccent)
         }
         PbPillButton("Terminer", onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = 40.dp))

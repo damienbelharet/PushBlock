@@ -1,20 +1,12 @@
 package com.pushblock.app.journey
 
 /**
- * Exercices du Parcours. Seule la pompe est implémentée ; le squat et le gainage sont prévus (pas de détecteur, pas de
- * défi). [unlockLevel] : niveau du Parcours qui le débloque (null = pas encore planifié) ; la pompe est disponible d'emblée.
+ * Exercices du Parcours. Seule la pompe est implémentée ; la pompe sur les genoux, le squat et le gainage sont prévus (pas de
+ * détecteur, pas de défi). Aucun n'est verrouillé par un niveau : tous seront disponibles dès le départ. Barème d'XP : `xp/XpRules.kt`.
  */
-enum class Exercise(val label: String, val unlockLevel: Int?, val implemented: Boolean) {
-    POMPE("pompe", null, true),
-    SQUAT("squat", 4, false),
-    GAINAGE("gainage", null, false);
-
-    companion object {
-        /** Exercices que débloque l'atteinte du niveau [level]. */
-        fun unlockedBy(level: Int): List<Exercise> = entries.filter { it.unlockLevel == level }
-
-        /** « Débloque le squat » si le niveau [level] débloque un exercice, sinon null (affiché même si l'exercice n'existe pas encore). */
-        fun unlockLine(level: Int): String? =
-            unlockedBy(level).takeIf { it.isNotEmpty() }?.joinToString(" et ") { "le ${it.label}" }?.let { "Débloque $it" }
-    }
+enum class Exercise(val label: String, val implemented: Boolean) {
+    POMPE("pompe", true),
+    KNEE_PUSHUP("pompe sur les genoux", false),
+    SQUAT("squat", false),
+    GAINAGE("gainage", false),
 }

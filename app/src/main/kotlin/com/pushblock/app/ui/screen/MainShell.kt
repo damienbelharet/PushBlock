@@ -27,7 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pushblock.app.block.FreeOption
 import com.pushblock.app.home.GoalKind
-import com.pushblock.app.journey.JourneyRepository
+import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.usage.UsageTracker
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -91,12 +91,12 @@ fun MainShell(
     onOpenGoal: (GoalKind) -> Unit,
     onOpenProgressDetail: (String, Span) -> Unit = { _, _ -> },
 ) {
-    // Badges : recalculés à l'ouverture et quand les données changent (série, jours sans joker, total de pompes).
+    // XP (jours clos, objectif du jour, badges) : recalculée à l'ouverture et quand les données changent.
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val stats by StatsRepository.data.collectAsStateWithLifecycle()
-    val journey by JourneyRepository.state.collectAsStateWithLifecycle()
-    LaunchedEffect(stats, usage.anyBlocked, usage.usage.mapValues { it.value.thresholdMs }, journey.ready, journey.pushUps) {
-        UsageTracker.evaluateJourney()
+    val xp by XpRepository.state.collectAsStateWithLifecycle()
+    LaunchedEffect(stats, usage.anyBlocked, usage.usage.mapValues { it.value.thresholdMs }, xp.ready, xp.totalXp) {
+        UsageTracker.evaluateXp()
     }
     val selectTab: (Tab) -> Unit = onTab
     // Retour depuis un autre onglet : retour à l'Accueil (Réglages gère lui-même son brouillon puis appelle onBack).

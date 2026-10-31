@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pushblock.app.journey.BadgeKind
+import com.pushblock.app.xp.BadgeKind
 import com.pushblock.app.ui.theme.PbColors
 
 /** Épaisseur du léger relief des balises : la même forme décalée vers le bas, plus sombre. */

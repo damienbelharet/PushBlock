@@ -46,14 +46,20 @@ object StatsRepository {
         dirty.set(true)
     }
 
-    fun addChallenge(pushUps: Int) {
-        _data.update { it.addChallenge(todayEpoch(), pushUps, atMs = System.currentTimeMillis()) }
+    /** Renvoie l'instant enregistré du défi (clé d'XP `pushups:<instant>`). */
+    fun addChallenge(pushUps: Int): Long {
+        val atMs = System.currentTimeMillis()
+        _data.update { it.addChallenge(todayEpoch(), pushUps, atMs = atMs) }
         dirty.set(true)
+        return atMs
     }
 
-    fun addFreeChallenge(pushUps: Int, minutes: Int) {
-        _data.update { it.addFreeChallenge(todayEpoch(), pushUps, minutes, System.currentTimeMillis()) }
+    /** Renvoie l'instant enregistré du défi libre (clé d'XP `pushups:<instant>`). */
+    fun addFreeChallenge(pushUps: Int, minutes: Int): Long {
+        val atMs = System.currentTimeMillis()
+        _data.update { it.addFreeChallenge(todayEpoch(), pushUps, minutes, atMs) }
         dirty.set(true)
+        return atMs
     }
 
     /** Clôture les jours passés non encore figés avec les limites en vigueur (voir [StatsData.freezeBefore]). */

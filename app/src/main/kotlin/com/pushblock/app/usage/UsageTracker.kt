@@ -5,16 +5,14 @@ import android.os.SystemClock
 import android.util.Log
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.home.HomeLogic
-import com.pushblock.app.journey.BadgeInputs
-import com.pushblock.app.journey.Exercise
-import com.pushblock.app.journey.Journey
-import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.settings.AppSettings
 import com.pushblock.app.settings.MonitorableApps
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.xp.XpInputs
+import com.pushblock.app.xp.XpRepository
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -120,8 +118,9 @@ object UsageTracker {
             publish()
             freezePastDays()
         }
-        // Parcours : total à vie initialisé avec les statistiques existantes, badges déjà mérités acquis en silence.
-        JourneyRepository.ensureLoaded(ctx, StatsRepository.data.value, StatsRepository.todayEpoch(), journeyInputs())
+        // XP : journal chargé (premier lancement : départ propre), puis rattrapage des jours clos pendant que l'appli ne tournait pas.
+        XpRepository.ensureLoaded(ctx, StatsRepository.todayEpoch())
+        evaluateXp()
     }
 
     /**
@@ -136,22 +135,27 @@ object UsageTracker {
         StatsRepository.freezeBefore(
             today, active.screenLimitMin * 60_000L, _state.value.usage.mapValues { it.value.thresholdMs }, active.dailyGoal,
         )
+        // Les jours qui viennent d'être clos rapportent leur XP (aussi si l'appli n'a pas tourné pendant plusieurs jours).
+        evaluateXp()
     }
 
-    /** Données des badges : série sous les limites et jours sans joker, d'après les statistiques et l'état courants. */
-    private fun journeyInputs(): BadgeInputs {
+    /** Ce dont l'XP a besoin : statistiques, limites actuelles, blocage en cours et objectif de pompes du jour. */
+    private fun xpInputs(): XpInputs {
         val s = _state.value
-        val today = StatsRepository.todayEpoch()
-        val stats = StatsRepository.data.value
-        val thresholds = s.usage.mapValues { it.value.thresholdMs }
-        return BadgeInputs(HomeLogic.streak(stats, today, thresholds, s.anyBlocked), Journey.daysWithoutJoker(stats, today))
+        return XpInputs(
+            StatsRepository.data.value, StatsRepository.todayEpoch(), s.usage.mapValues { it.value.thresholdMs }, s.anyBlocked,
+            SettingsRepository.state.value.active.dailyGoal,
+        )
     }
 
-    /** Recalcule les badges (appelé à l'ouverture de l'appli et quand les données changent). */
-    fun evaluateJourney() {
+    /** Recalcule l'XP à créditer : jours et semaines clos, objectif du jour, badges (ouverture de l'appli, minuit, données qui changent). */
+    fun evaluateXp() {
         val ctx = appContext ?: return
-        JourneyRepository.evaluate(ctx, StatsRepository.todayEpoch(), journeyInputs())
+        XpRepository.evaluate(ctx, xpInputs())
     }
+
+    /** Debug : mêmes entrées que le jeu, pour les outils développeur. */
+    fun xpInputsForDebug(): XpInputs = xpInputs()
 
     /** Noms des applis tels qu'installés sur le téléphone (mis en cache) pour tous les écrans et la notification. */
     private fun installLabelResolver(ctx: Context) {
@@ -193,25 +197,30 @@ object UsageTracker {
     fun resetAll() = mutate(save = true) { timer.resetAll(it) }
 
     /** Défi réussi pour [pkg] : son cumul à 0, son blocage levé, et sa grâce jusqu'à maintenant + [graceMs] (une seule mutation). */
-    fun completeChallenge(pkg: String, graceMs: Long, pushUps: Int = 0) = mutate(save = true) {
-        StatsRepository.addChallenge(pushUps)
-        timer.completeChallenge(pkg, it)
-        timer.setGraceUntil(pkg, it + graceMs, it)
-    }.also { recordJourney(pushUps, free = false) }
+    fun completeChallenge(pkg: String, graceMs: Long, pushUps: Int = 0) {
+        var atMs = 0L
+        mutate(save = true) {
+            atMs = StatsRepository.addChallenge(pushUps)
+            timer.completeChallenge(pkg, it)
+            timer.setGraceUntil(pkg, it + graceMs, it)
+        }
+        recordXp(pushUps, free = false, atMs = atMs)
+    }
 
     /**
-     * Défi libre réussi : les pompes comptent (stats, niveaux, badges) et le gain de temps, plafonné à 30 min par jour, est
+     * Défi libre réussi : les pompes comptent (stats, XP, badges) et le gain de temps, plafonné à 30 min par jour, est
      * réservé tout de suite. Renvoie le gain réel en ms (0 si le plafond est atteint ou s'il n'y a aucune appli surveillée) ;
      * le temps est ensuite attribué à une appli par [applyFreeCredit].
      */
     fun completeFreeChallenge(pushUps: Int, rewardMin: Int): Long {
         var gained = 0L
+        var atMs = 0L
         mutate(save = true) {
             val requested = if (timer.state().packages.isEmpty()) 0L else rewardMin * 60_000L
             gained = timer.earnFreeCredit(requested, it)
-            StatsRepository.addFreeChallenge(pushUps, (gained / 60_000L).toInt())
+            atMs = StatsRepository.addFreeChallenge(pushUps, (gained / 60_000L).toInt())
         }
-        recordJourney(pushUps, free = true)
+        recordXp(pushUps, free = true, atMs = atMs)
         return gained
     }
 
@@ -225,9 +234,10 @@ object UsageTracker {
     /** Debug : remet à zéro le temps gagné aujourd'hui par les défis libres. */
     fun resetFreeCredit() = mutate(save = true) { timer.resetFreeCredit(it) }
 
-    private fun recordJourney(pushUps: Int, free: Boolean) {
+    /** Pompes d'un défi réussi à l'instant [atMs] (le même que dans les statistiques : même clé d'XP en direct et en reconstruction). */
+    private fun recordXp(pushUps: Int, free: Boolean, atMs: Long) {
         val ctx = appContext ?: return
-        JourneyRepository.record(ctx, Exercise.POMPE, pushUps, free, StatsRepository.todayEpoch(), journeyInputs())
+        XpRepository.recordChallenge(ctx, free, pushUps, atMs, xpInputs())
     }
 
     /** Appelé chaque minute par la notification : enregistre l'intervalle de temps d'écran en cours (jamais plus d'une minute perdue si le processus est tué). */

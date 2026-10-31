@@ -1,0 +1,315 @@
+# Plan Parcours — système d'XP, refonte de l'onglet, montée de niveau
+
+Branche ui-5c, base db90ac5. Pas de commit. **Aucun code avant ta validation de ce plan.**
+Mêmes interdits que `PLAN_progress.md` et `PLAN_objectifs.md` : pas de `font_scale` / `wm density` / `wm size`, pas d'écriture des réglages d'accessibilité par adb, pas d'appops, pas de `am force-stop` / kill de PushBlock, pas de `uiautomator dump`, jamais BACK ni HOME, pas de commit. Avant chaque tap adb : `dumpsys window | grep mCurrentFocus` doit montrer `com.pushblock.app.debug`, sinon je m'arrête. `am start` autorisé. Captures par `adb exec-out screencap` (1344×2992, 3 px = 1 dp). Si l'accessibilité se coupe : « réactive l'accessibilité ». Aucune estimation à l'œil : mesures par scripts dans `docs/ref/tools/`.
+
+## État
+
+- [x] Références ouvertes : `docs/ref/parcours/01-03`, `docs/ref/liftoff/01, 02, 04, 05` (la 03 n'a pas été rouverte ; le plan s'appuie sur la description de ta demande pour « LEVEL UP ! » seul sur fond assombri)
+- [x] Ce plan — **validé** (réponses §8, 31/10/2026)
+- [x] Phase 1 — moteur d'XP + tests — **codée, 470 tests au vert (dont 55 nouveaux), installée sur le téléphone ; en attente de ta validation** (bilan §2bis)
+- [ ] Phase 2a — Parcours : liste, chemin, nœuds, en-tête
+- [ ] Phase 2b — Parcours : interactions, animations, TalkBack
+- [ ] Phase 3 — badge de niveau sur l'Accueil
+- [ ] Phase 4 — écran de montée de niveau
+
+Je propose de scinder ta phase 2 en 2a et 2b : c'est la plus grosse, et 2a (mise en page) se juge sur captures alors que 2b (animations, tremblement, TalkBack) se juge à l'usage.
+
+## 0. Ce que montrent tes captures (lu, pas supposé)
+
+Référence : `docs/ref/parcours/`, Pixel 8 Pro, ×1,3. État actuel, cause dans le code (voir mon état des lieux) :
+
+| Capture | Constat | Cause |
+|---|---|---|
+| `01_niveau_courant` | « Niveau 3 / 170 / 250 / pompes » sur 3 lignes, « Niveau 4 / Débloque le / squat » sur 3 lignes ; les points du chemin passent sous « squat » | colonne de texte fixe `NODE_TEXT_WIDTH = 150.dp` (`JourneyScreen.kt:73,183`) ; texte posé dans le même couloir que le chemin qui part du nœud |
+| `02_bas_valides` | nœuds validés sans libellé ; le bas du texte du niveau 3 (« pompes ») est collé sous « Tu avances bien cette semaine » | **pas de chevauchement réel** : la liste est coupée net sous le sous-titre (le bord du tracé est visible juste sous lui), mais sans marge ni fondu. Le contenu paraît faire partie de l'en-tête |
+| `03_haut_a_venir` | nœud « 7 » coupé net sous l'en-tête | même coupure franche |
+
+Correction de ce que je t'avais écrit (« non confirmé sans capture ») : la capture 02 le confirme, il n'y a pas de chevauchement, il y a une coupure sans séparation.
+
+## 1. Système d'XP
+
+### 1.1 Modèle : un journal, le reste est dérivé
+
+Une entrée de journal = `XpEntry(key, day, atMs, source, amount, exercise?, reps)` :
+
+| Champ | Rôle |
+|---|---|
+| `key` (TEXT, **clé primaire**) | clé d'idempotence ; une clé n'est créditée qu'une fois, quel que soit le nombre de recalculs |
+| `day` | jour (epoch day) auquel l'XP appartient (« jour validé » du 30/10 crédité le 31/10 à 00:01 → `day` = 30/10) |
+| `atMs` | instant du crédit (sert à dater l'atteinte d'un niveau) |
+| `source` | `PUSHUPS_BLOCK`, `PUSHUPS_FREE`, `DAY_GOAL`, `DAY_VALID`, `WEEK_UNDER_LIMITS`, `BADGE` (et `SQUAT`, `KNEE_PUSHUP` : définis, jamais écrits) |
+| `amount` | XP créditée (≥ 0 : **l'XP ne baisse jamais**, aucune entrée négative) |
+| `exercise`, `reps` | répétitions de l'entrée (0 pour les bonus) : le total à vie de pompes des badges 100 / 500 / 1 000 en est dérivé |
+
+Dérivés (jamais stockés) : XP totale = somme des `amount` ; niveau ; progression dans le niveau ; pompes à vie ; XP libre du jour ; date d'obtention de chaque niveau (premier `atMs` où le cumul franchit le seuil) ; badges obtenus (= entrées `source = BADGE`, donc leur date).
+
+Clés, lisibles et reconstructibles depuis l'historique :
+
+| Clé | Exemple | Quand |
+|---|---|---|
+| pompes (blocage ou libre) | `pushups:1730412345678` | à la réussite du défi ; l'horodatage est celui du `ChallengeEntry` (`StatsData.kt:9`) : même clé en direct et en reconstruction. **Pas de type dans la clé** (changement vs première version du plan) : le journal des défis ne dit pas s'ils étaient libres ou de blocage, la reconstruction ne pourrait donc pas retrouver la même clé ; le type est dans la colonne `source` |
+| objectif pompes du jour | `day_goal:2026-10-31` | dès que les pompes du jour atteignent l'objectif en vigueur |
+| jour validé | `day_valid:2026-10-30` | à la clôture du jour (voir 1.4) |
+| objectif 7 jours | `week_under_limits:2026-10-26` (lundi) | semaine close avec 7 jours validés |
+| badge | `badge:streak_7`, `badge:pushups_500`, `badge:first_free`, `badge:week_no_joker` | une fois |
+
+### 1.2 Barème (constantes dans `xp/XpRules.kt`, une seule source)
+
+| Règle | Valeur |
+|---|---|
+| 1 pompe (blocage ou libre) | 2 XP |
+| 1 squat / 1 pompe sur les genoux | 1 XP chacun : constantes seules, exercices non implémentés (j'ajoute `KNEE_PUSHUP` à `Exercise`, sans détecteur ; je supprime `unlockLevel` et « Débloque le squat ») |
+| objectif pompes du jour atteint | +20 |
+| jour validé | +15 |
+| objectif « 7 jours sous tes limites » | +75 |
+| défi libre, par rang de la pompe dans la journée (pompes libres seulement) | 1–50 : 2 XP ; 51–100 : 1 XP ; au-delà : 0,5 XP ; **plafond 200 XP de défi libre par jour** (décision Q1) |
+| défi de blocage | jamais dégressif ni plafonné |
+
+Défi libre : cumul **en demi-XP entiers sur la journée**. `H(n)` = demi-XP des `n` premières pompes libres du jour (4 par pompe de 1 à 50, 2 de 51 à 100, 1 au-delà). L'XP cumulée du jour après un défi = `min(⌊H(n) / 2⌋, 200)` (arrondi inférieur à l'écriture) ; l'entrée du défi = cette valeur − l'XP libre déjà créditée ce jour (somme des `amount` des entrées `PUSHUPS_FREE` du jour). `n` = somme des `reps` des entrées `PUSHUPS_FREE` du jour + les pompes du défi. Pas de flottant, pas de perte d'arrondi cumulée (l'arrondi porte sur le cumul, jamais sur chaque défi).
+
+**Arithmétique du plafond** : 100 pompes = 150 XP, il reste 50 XP à 0,5 XP la pompe = 100 pompes de plus. Le plafond de 200 XP est donc atteint à **200 pompes libres**, pas 300 (300 correspondrait à un plafond de 250 XP). La constante retenue est celle de la règle : 200 XP (`XpRules.FREE_DAILY_CAP_XP`) ; c'est modifiable en une ligne.
+
+### 1.3 Courbe
+
+`xpForLevel(n) = 12,5 × n × (n − 1)` (entier car n(n−1) est pair) ; passer de n à n+1 coûte `25 × n`. Niveau depuis l'XP : `n = ⌊(1 + √(1 + 0,32 × xp)) / 2⌋`, corrigé par une boucle de garde pour éviter toute erreur d'arrondi flottant à la frontière (testée). Valeurs de contrôle : 1 → 0, 2 → 25, 3 → 75, 4 → 150, 5 → 250, 10 → 1 125, 20 → 4 750, 30 → 10 875, 40 → 19 500, 50 → 30 625. La formule continue au-delà de 50.
+
+### 1.4 Moteur (`xp/XpEngine.kt`, pur, sans Android)
+
+Fonctions pures qui prennent l'état (journal, stats, réglages) et renvoient les entrées à créditer ; le dépôt (`XpRepository`) les insère avec `INSERT OR IGNORE` (clé primaire), donc **rejouer un calcul ne crédite jamais deux fois**.
+
+- `onChallengeSucceeded(source, reps, atMs, day)` : crédite les pompes (dégressif pour le libre), puis réévalue objectif du jour et badges.
+- `onDayGoal(pushUpsToday, dailyGoal, goalAtDayStart, day)` : `day_goal:<jour>`. Seuil = **le plus haut entre l'objectif en début de journée et l'objectif actuel** (baisser l'objectif en cours de journée ne donne pas les +20 ; le relever est pris en compte). Même règle d'atteinte que `HomeLogic.goalReached` (`HomeLogic.kt:194`) : pompes du jour > 0 et ≥ seuil. L'objectif de début de journée est mémorisé (DataStore, clé par jour) à la première évaluation du jour. Les pompes comptées sont celles de blocage ET libres (`DayStats.pushUps`).
+- `catchUp(stats, today)` : **rattrapage** appelé à l'ouverture de l'appli, à chaque clôture de jour (`UsageTracker.freezePastDays`, `UsageTracker.kt:136`) et quand les stats changent (`MainShell.kt:98`). Pour chaque jour de `xpStartDay` à `today − 1` dont la ligne de stats est **figée** (`frozen != null`, `StatsData.kt:15`) et `frozen.validated` : `day_valid:<jour>`. Pour chaque semaine close dont le lundi ≥ `xpStartDay` et où `WeekObjectives.build` compte 7 jours validés : `week_under_limits:<lundi>`. Fonctionne donc si l'appli n'a pas tourné pendant des jours.
+- `evaluateBadges(...)` : voir 1.6.
+- Règle du jour validé = celle de la série, source unique `HomeLogic.underLimits` / `dayValid` (`HomeLogic.kt:126-133`). Conséquence à garder en tête : un jour avec un défi de blocage ou un joker n'est jamais validé (`failures`, `HomeLogic.kt:139`), donc ne rapporte pas les +15.
+- Badge → XP : une entrée `badge:*` ; elle peut faire franchir un niveau, jamais l'inverse. Les conditions des badges ne dépendent pas de l'XP, donc pas d'effet en cascade.
+
+### 1.5 Stockage : DataStore ou Room pour le journal
+
+| | DataStore Preferences (déjà dans le projet) | Room |
+|---|---|---|
+| Taille | une chaîne unique **réécrite en entier** à chaque modification. Volume estimé : ~5 entrées/jour (pompes, objectif, jour validé, défis) ≈ 1 800/an ≈ 18 000 sur 10 ans × ~70 octets ≈ 1,3 Mo réécrits à chaque défi et chargés en mémoire | une ligne par entrée ; insertion O(1) ; 18 000 lignes ≈ 1 Mo sur disque, jamais relu en entier |
+| Idempotence | à faire à la main (ensemble de clés en mémoire + écriture atomique) | **contrainte `PRIMARY KEY` + `INSERT OR IGNORE`** : garantie par la base, y compris si deux chemins (service, UI) créditent la même clé |
+| Requêtes | tout recalculer en mémoire | `SUM(amount)`, `SUM(reps) WHERE exercise = …`, somme du jour, `ORDER BY atMs` : une requête chacune, exposées en `Flow` |
+| Migration vers Room prévue en V1 | **à refaire** (copier le journal d'un moteur à l'autre) | nul : le journal est déjà dans la bonne base |
+| Coût | aucun | ajoute `room-runtime`, `room-ktx`, `room-compiler` (KSP) ; **KSP n'existe pas encore dans ce projet** ; PC de 7 Go de RAM : build plus lourd ; je dois vérifier qu'une version de KSP existe pour Kotlin 2.3.20 (`gradle/libs.versions.toml:13`) |
+| Tests | trivial en JVM | le DAO se teste mal en JVM pur ; `connectedAndroidTest` est exclu (il relance le processus de l'appli, interdit par tes règles). Pistes : Robolectric, ou pilote `sqlite-bundled` ; à valider par un spike au début de la phase 1 |
+
+**Recommandation : Room**, pour le journal seulement (une table `xp_entries`, schéma exporté), derrière une interface `XpLedgerStore`. Le moteur est testé en JVM sur une implémentation en mémoire de cette interface ; le DAO a quelques tests dédiés. **Repli** si le spike échoue (pas de KSP compatible, ou impossible de tester le DAO) : une implémentation DataStore de la même interface, sans toucher au moteur ni à l'UI. Les petites valeurs (dernier niveau vu, animations déjà jouées, récompenses accordées) restent dans le DataStore `journey` existant (nouvelles clés).
+
+### 1.6 Badges (8) et placement sur le chemin
+
+| Badge | Condition | XP | Couleur | `id` |
+|---|---|---|---|---|
+| Premier défi libre | 1 défi libre réussi | +25 | teal | `first_free` |
+| 100 pompes | 100 pompes à vie (dérivé du journal) | +25 | teal | `pushups_100` |
+| 500 pompes | idem | +75 | teal | `pushups_500` |
+| 1 000 pompes | idem | +150 | teal | `pushups_1000` |
+| Série de 7 jours | série (`HomeLogic.streak`) ≥ 7 | +50 | orange | `streak_7` |
+| Série de 30 jours | ≥ 30 | +200 | orange | `streak_30` |
+| Série de 100 jours | ≥ 100 | +500 | orange | `streak_100` |
+| Semaine sans joker | 7 jours d'affilée sans joker (`Journey.daysWithoutJoker`) | +75 | orange | `week_no_joker` |
+
+Disparaissent : Série de 3 jours. Les anciens badges et leurs dates sont abandonnés.
+
+Placement **provisoire** (entre deux niveaux, d'après un profil d'usage type), à confirmer par `docs/ref/tools/simulate_xp.py` (phase 1) qui calcule, pour 3 profils (léger, moyen, assidu), le jour et le niveau où chaque badge tombe, et le temps pour atteindre les niveaux 10 / 20 / 50. Je ne fixe pas ces positions à l'œil : le tableau ci-dessous est l'hypothèse de départ.
+
+| Entre les niveaux | Badge(s) |
+|---|---|
+| 1 → 2 | Premier défi libre |
+| 4 → 5 | 100 pompes (200 XP de pompes seules) |
+| 6 → 7 | Semaine sans joker, Série de 7 jours |
+| 9 → 10 | 500 pompes (1 000 XP de pompes seules) |
+| 13 → 14 | 1 000 pompes (2 000 XP de pompes seules) |
+| 15 → 16 | Série de 30 jours |
+| 26 → 27 | Série de 100 jours |
+
+Les badges d'historique (séries, sans joker) ne comptent que les jours ≥ `xpStartDay` (départ propre, Q3).
+
+### 1.7 Récompenses de niveau
+
+Table `xp/LevelRewards.kt` : `Reward(id, level, implemented)`. Aucune n'est implémentée → tous les nœuds récompense sont des **nœuds mystère** (« ? », aucun texte de récompense). Quand une récompense est codée, son nœud se révèle ; au prochain démarrage, tout niveau déjà dépassé la reçoit **rétroactivement** (ensemble `rewardsGranted` dans le DataStore ; accord idempotent par id). Niveaux porteurs d'une récompense : 5, 10, 15, … 50 (10 nœuds), les niveaux 10 / 20 / 30 / 40 / 50 étant réservés à la Réparation de série (chantier séparé) — **Q2**.
+
+### 1.8 Migration
+
+- Premier lancement de la nouvelle version : les clés `lifetime`, `free_challenges`, `level_dates`, `badge_dates`, `pending`, `badges_seeded` du DataStore `journey` sont supprimées ; `xpStartDay = aujourd'hui` est enregistré ; le journal est vide → niveau 1, 0 XP.
+- Reconstruction future : `XpRebuild.fromHistory(stats, fromDay)` (pur, écrit dans la phase 1 et testé) produit, depuis `DayStats` (`challengeLog` pour les pompes, `frozen` pour jours validés et objectifs), **les mêmes clés** que le direct. Le rejouer sur un journal vivant est donc idempotent. Limite connue : `StatsData.KEEP_DAYS = 400` (`StatsData.kt:158`), la reconstruction ne remonte pas plus loin.
+- Code supprimé ou remplacé : `JourneyRepository`, `JourneyState`, `Journey.*`, `JourneyLevels`, `Celebration`, `JourneyPath` actuel, `Exercise.unlockLevel` / `unlockLine`.
+
+## 2bis. Bilan de la phase 1 (31/10/2026)
+
+**Spike** : KSP 2.3.13 + Room 2.8.5 compilent avec Kotlin 2.3.20 et AGP 9.0.1 (schéma exporté dans `app/schemas/`). Robolectric 4.17 fonctionne pour le DAO (Room en mémoire) et le dépôt (DataStore réel) en JVM, **à condition d'utiliser `@Config(sdk = [35])`** : le SDK 36 de Robolectric exige Java 21, le projet est en Java 17. Roborazzi (captures de la phase 2) partira donc aussi sur le SDK 35. Pas de repli DataStore nécessaire.
+
+**Écarts avec le plan initial** (tous dans le sens de la simplicité ou de la cohérence avec tes décisions) :
+- Journal chargé une fois en mémoire (liste), état dérivé recalculé à chaque crédit ; Room sert à la durabilité et à l'idempotence (clé primaire), pas aux requêtes de l'UI. Les écritures Room sont asynchrones (file d'un seul fil).
+- Clé des pompes sans type (voir §1.1).
+- **Objectif « 7 jours » du journal** : sept jours avec **chacun** une ligne de stats figée et validée (pas `WeekObjectives`, qui compte un jour sans ligne comme validé). Cohérent avec « jour sans ligne : pas de +15 ». Conséquence : l'Accueil peut afficher « Objectif atteint » pour une semaine sans données alors que le journal ne donne pas les +75 ; cas rare (appli jamais ouverte de la semaine).
+- Objectif du jour calculé sur les pompes **du journal** (départ propre : les pompes faites le jour de la migration avant le passage à la nouvelle version ne comptent pas).
+- `XpGain` (XP du défi + raison de réduction « palier » / « plafond ») exposé par `XpRepository.lastGain` pour l'écran de fin.
+- `Exercise.unlockLevel` / `unlockLine`, `Journey*`, `Badge`, `Celebration`, `CelebrationHost`, `JourneyLevels` supprimés ; `LevelProgress` conservé (même forme, niveau = niveau **atteint**).
+- Écran Parcours : adapté a minima (niveau atteint, XP, nouveaux badges) en attendant la phase 2a ; il garde son ancienne mise en page et ses défauts (libellés cassés, coupure sous l'en-tête). Plus de feuille de montée de niveau avant la phase 4.
+
+**Placement des badges** (`simulate_xp.py`, 400 jours, hypothèses des profils dans le script) : voir le tableau du compte rendu ; positions provisoires dans `JourneyPath.kt` (Premier défi libre après le niveau 1, 100 pompes après 5, Semaine sans joker après 7, Série de 7 après 10, 500 pompes après 11, 1 000 pompes après 15, Série de 30 après 20, Série de 100 après 36). **À valider avant la phase 2a.**
+
+## 2. Phase 1 — moteur d'XP + tests (plan initial)
+
+Fichiers (nouveau package `com.pushblock.app.xp`) : `XpRules.kt`, `XpCurve.kt`, `XpEntry.kt`, `XpLedgerStore.kt` (interface + `InMemoryLedger`), `RoomXpLedger.kt` (+ `XpDatabase`, `XpDao`), `XpEngine.kt`, `XpBadges.kt`, `LevelRewards.kt`, `XpRebuild.kt`, `XpRepository.kt` (`StateFlow<XpState>` dérivé), `XpState.kt`. Build : `libs.versions.toml`, `app/build.gradle.kts` (KSP, Room).
+
+Branchements (remplacements 1 pour 1, UI minimale pour que l'appli compile et reste lisible, la vraie UI vient ensuite) :
+- `UsageTracker.kt:124,142-153,200-230` : `recordJourney` → `XpEngine`, `evaluateJourney` → `catchUp`.
+- `HomeViewModel.kt:127-136` et tuile Niveau de l'Accueil (« X / Y XP »).
+- `FreeChallengeFlow.kt:199-222` (écran de fin : « +N XP » et barre d'XP ; il affiche aussi l'XP réellement obtenue, utile quand elle est dégressive).
+- `CelebrationHost.kt` : désactivé jusqu'à la phase 4.
+- `JourneyScreen.kt` : adapté a minima (niveau, XP) en attendant la phase 2a.
+- `UsageDebugPanel.kt` + outils développeur : « Ajouter N XP », « Réinitialiser l'XP », « Débloquer le prochain badge », « Rejouer les animations du Parcours », « Simuler une montée de niveau ».
+- `JourneyTest.kt` : réécrit.
+
+Vérification :
+1. Tests unitaires (JVM, `./gradlew testDebugUnitTest --max-workers=2`). Cas : valeurs de la courbe et leurs frontières (24/25 XP, etc.) ; inverse niveau ↔ XP ; dégressif (1–50, 51–100, défi à cheval sur un palier, deux défis le même jour, plafond atteint en cours de défi, jour suivant remis à zéro) ; blocage non plafonné ; **idempotence** (même clé ×2, recalcul complet ×3, deux appels concurrents) ; objectif du jour (une fois, objectif modifié) ; rattrapage (jours sautés, appli fermée 5 jours, semaine close, lundi) ; jours sans ligne de stats ; l'XP ne baisse jamais (joker, jour raté) ; badges (une fois, XP créditée une fois, pompes à vie dérivées du journal) ; migration (anciennes clés effacées, départ à 0) ; `XpRebuild` produit les mêmes clés que le direct ; récompense rétroactive ; franchissement de plusieurs niveaux en un crédit.
+2. Spike Room : appli qui compile, tests DAO verts (ou repli DataStore décidé et noté).
+3. `simulate_xp.py` : tableau profils × (badges, niveaux 10 / 20 / 50) joint au compte rendu ; je te le montre avant de figer le placement des badges.
+4. Sur le téléphone : outils développeur (ajout d'XP, défi libre réel de 10 pompes) ; captures : tuile Niveau de l'Accueil, écran de fin du défi libre, Parcours provisoire.
+Arrêt à la fin de la phase, tableau « Référence / PushBlock / écart » non applicable ici (pas de référence visuelle).
+
+## 3. Phase 2a — Parcours : liste, chemin, nœuds, en-tête
+
+Fichiers : `JourneyScreen.kt` (réécrit), `ui/components/JourneyNodes.kt` (réécrit), nouveau `journey/ParcoursItems.kt` (liste d'items, pure), `ParcoursPath.kt` (géométrie du chemin, pure), `ui/theme/Color.kt` (tokens), `ui/theme/Theme.kt`/`PbDims` (dimensions), `Type.kt` (styles Parcours), `MainShell.kt` (aucun changement attendu), `docs/DESIGN.md`.
+
+### 3.1 Liste
+
+- `LazyColumn(reverseLayout = true)` : item 0 = niveau 1 en bas. Items : 50 niveaux, 8 badges, 10 nœuds mystère = **68 lignes**, composées à la demande.
+- Plus de `Box` de hauteur fixe ni de `offset` absolu : chaque ligne a sa hauteur **déduite de son contenu** (`heightIn(min = …)`), donc le libellé (jusqu'à 2 lignes) fait grandir la ligne à ×1,3.
+- Ouverture centrée sur le niveau courant : `LazyListState` + `scrollToItem` puis correction par `scrollBy` à partir des dimensions réelles de l'item (`layoutInfo`), pas d'un calcul à priori. Refait **si la hauteur visible ou l'échelle de police change et que tu n'as pas encore fait défiler** ; jamais après un défilement manuel.
+- Niveau courant = niveau atteint (convention Liftoff : « Niveau 3 », barre vers le 4). **Changement de convention par rapport à aujourd'hui** (où « niveau 3 » = celui qu'on vise) : le niveau 1 est le niveau de départ (0 XP), donc plus de « Niveau 1 réussi » à 0 XP.
+
+### 3.2 Chemin
+
+- Chaque ligne dessine **son morceau** en `drawBehind` : moitié basse (du bord bas de la ligne au centre du nœud) et moitié haute (centre du nœud au bord haut). Abscisses connues par l'indice (alternance gauche / droite, comme aujourd'hui) ; la jonction entre deux lignes est au milieu (x) des deux nœuds avec une **pente de raccord constante**, la même des deux côtés, ce qui assure la continuité même si les deux lignes n'ont pas la même hauteur. Pas de dépendance à la hauteur du voisin.
+- Plein teal `#43DCD0` jusqu'au nœud courant, pointillé `#333537` (déjà `PbColors.Track`) au-delà. Pas de dégradé, pas de branche.
+- Risque noté : la phase des pointillés repart à chaque ligne ; je mesure sur capture que le rythme des points reste régulier à la jonction, sinon je cale la phase sur la position de la ligne.
+- Dernier nœud (niveau 50) : le chemin s'arrête (pas de pointillé vers le vide) — **Q8**.
+
+### 3.3 Nœuds
+
+| Type | Forme | Verrouillé / à venir | Obtenu | Courant |
+|---|---|---|---|---|
+| Niveau | cookie 9 lobes (existant, `JourneyCookie`) | gris `#2A3433`, numéro gris | teal `#43DCD0` / bord `#00867D`, numéro sombre | cookie teal + **anneau de progression d'XP** (piste grise, arc teal, départ en haut, sens horaire) |
+| Badge | trèfle 4 lobes (existant, `JourneyClover`) | gris + icône grise | couleur de la métrique (orange `#FFAD5C` / `#BE5B00` pour séries et sans joker, teal `#43DCD0` / `#00867D` pour pompes et défi libre) + icône sombre | — |
+| Mystère | cercle avec « ? » | gris | « ? » teal (le nœud se révélera quand la récompense existera) | — |
+
+Le sceau 12 pétales n'est pas utilisé. Relief de 6 dp conservé. Ces deux paires de couleurs et `#333537` deviennent des tokens `PbColors` (`ParcoursTeal`, `ParcoursTealEdge`, `SerieOrange`, `SerieOrangeEdge`, `ParcoursLocked`, …) ; les anciens tokens `Journey*` inutilisés sont supprimés. Les couleurs bleu (défi libre) et vert (sans joker) disparaissent. **Aucun littéral de couleur ni de dimension dans l'écran** : constantes dans `PbDims` / `PbColors`.
+
+Tailles : exprimées en dp de base **multipliées par l'échelle de police** (via `sp.toDp()`), plafonnées, pour que le chiffre dans le nœud ne déborde jamais ; rien ne dépend d'une police agrandie. Je les mesure sur captures ×1,3 (celle de ton téléphone) et te demande des captures à d'autres échelles pour les valider, puisque je n'ai pas le droit de changer `font_scale`.
+
+### 3.4 Libellés
+
+- Tous les nœuds en ont un : niveaux réussis (« Niveau 2 »), courant (« Niveau 3 » + « 40 / 75 XP »), à venir (« Niveau 4 »), badges (titre + « +50 XP » discret), mystère (« Récompense » sans détail).
+- Largeur de la colonne de texte = **espace réellement disponible** : `BoxWithConstraints` de la ligne, moins la zone du nœud, moins l'écart, moins la marge ; max 2 lignes (`maxLines = 2`, `softWrap`), sans largeur fixe.
+- Pour éviter que le chemin passe sous le texte (capture 01, « squat ») : la hauteur de ligne ≥ hauteur du bloc de texte + marge, de sorte que le texte tienne dans l'angle entre les deux moitiés de chemin, et que la hauteur grandisse avec l'échelle. Si, malgré cela, le chemin croise un libellé à ×1,3, repli : ordre dans la ligne inversé (texte du côté opposé au chemin sortant). Je le juge sur capture.
+
+### 3.5 Police
+
+Google Sans Flex variable, ROND 100, avec les axes déjà ajustés de l'écran Progrès : `HealthBody` / `HealthBig` / `HealthDigit` (`Type.kt:29-47`) ; je ne crée un style que si aucun ne convient, avec ses axes calculés par `fit_font.py`. Plus aucun `Text(fontSize = …)` sans famille dans le Parcours.
+
+### 3.6 En-tête fixe
+
+Compact, inspiré de `02_carte_levels` : forme de niveau avec son numéro, « Niveau N », « X / Y XP » (ou « X XP » selon la place), barre d'XP, « Prochaine récompense : ? » (le niveau de la prochaine récompense, ex. « ? · niveau 5 », sinon seulement « ? »). Suppression de « Parcours » en titre centré ? **Q9**. Suppression de la phrase « Tu avances bien cette semaine » et de `JourneyPath.subtitle` / `summary`.
+
+Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière le texte) et un **fondu de ~24 dp** (masque en dégradé sur le haut de la liste) remplace la coupure franche des captures 02 et 03. Le fond teinté `TintedBackground` reste visible (pas d'en-tête opaque).
+
+### 3.7 Vérification
+
+- Captures à ×1,3 : bas du chemin, niveau courant, haut du chemin, ouverture à froid (`am start`, sans kill), même scénarios que `01-03` pour comparaison avant / après.
+- Table de mesures (script `docs/ref/tools/measure_parcours.py`, coordonnées lues par code sur le screencap) : zones de coupure sous l'en-tête, marge en-tête / liste, largeur des colonnes de texte, nombre de lignes des libellés, diamètre nœud / largeur d'écran, épaisseur du chemin, continuité aux jonctions.
+- Mesures contre Liftoff (`02_carte_levels`) : voir Q10.
+- Rien ne se vérifie « à l'œil » : tout passe par le script.
+- **Autres échelles de police (décision)** : je ne change jamais la police ni la densité du téléphone. Sur le téléphone on valide à ×1,3 seulement. Pour 1,0 / 1,3 / 1,5 / 2,0 : **tests de capture JVM avec Roborazzi** (Robolectric ; `fontScale` injecté par `CompositionLocalProvider(LocalDensity provides Density(density, fontScale))`), sur l'écran réel (liste, en-tête, nœuds) ; ils vérifient aussi, par assertions et pas à l'œil, le nombre de lignes des libellés, l'absence de recouvrement texte / chemin et l'absence de débordement. Pourquoi Roborazzi plutôt que Paparazzi : une seule pile (Robolectric) sert à la fois aux captures, aux tests de sémantique Compose (`createComposeRule`) et au test du DAO Room (il fournit un `Context`) ; Paparazzi (layoutlib) ne ferait que les captures. Limite connue à vérifier dans le test d'essai : le rendu de la police variable (axes ROND / wght) en JVM peut différer du téléphone ; les mesures de mise en page (retours à la ligne) restent indicatives, la référence reste le téléphone à ×1,3. Les `@Preview` `fontScale = 1.0 / 1.3 / 1.5 / 2.0` sont ajoutés en complément pour l'œil de Damien dans Android Studio (non utilisés comme preuve).
+
+## 4. Phase 2b — Parcours : interactions, animations, TalkBack
+
+- **Tap** sur n'importe quel nœud : haptique (`ContextClick`) + `PbSheet` avec : condition, progression, date d'obtention (ou « Pas encore obtenu »), XP rapportée. Détails par type :
+  - Niveau : condition « Atteindre N XP », progression « 40 / 75 XP », date d'atteinte (dérivée du journal) ; pas d'XP rapportée (un niveau n'en donne pas) → affiche la récompense (« ? » tant que mystère).
+  - Badge : condition, progression réelle (« 3 / 7 jours », « 340 / 500 pompes »), date, **+XP**.
+  - Mystère : « Récompense du niveau N, se révèle plus tard », progression vers ce niveau.
+- **Nœud verrouillé** : haptique `Reject` en plus, et **tremblement horizontal** (± quelques dp, 3 oscillations, ~300 ms).
+- **Animation d'obtention** : rebond (ressort) + particules (≈ 14, couleurs de l'appli : teal, orange, blanc cassé, fondu) **uniquement** quand un nœud vient d'être obtenu, **une seule fois** (clé dans `animatedKeys`, DataStore). Jouée quand le nœud est réellement visible lors d'une visite du Parcours (si le nœud est hors écran, elle attend qu'il y entre : Q7). Aucune particule au tap dans le vide.
+- **« Supprimer les animations »** : `Settings.Global.ANIMATOR_DURATION_SCALE` lu (`ContentObserver`) dans un helper unique `rememberMotionEnabled()` ; à 0 : pas de rebond, pas de particules, pas de tremblement (l'haptique reste) ; état final directement. Je ne peux pas basculer ce réglage moi-même : **je te demanderai de le basculer** pour vérifier.
+- **TalkBack** : une seule `Modifier.semantics(mergeDescendants = true)` par nœud, libellé inclus dans le bouton (le texte voisin est fusionné au nœud, plus d'élément orphelin), `Role.Button`, `onClickLabel`. Exemples : « Niveau 3, en cours, 40 sur 75 XP », « Badge Série de 7 jours, obtenu le 12 octobre », « Badge 500 pompes, verrouillé, 340 sur 500 pompes », « Récompense mystère, niveau 10, verrouillé ». Progression de l'anneau exposée (`progressBarRangeInfo`). Ordre de lecture = ordre visuel (du haut vers le bas) : `traversalIndex`. Les phrases viennent d'une fonction pure testée par des tests unitaires.
+- **Vérification (décisions)** :
+  - **TalkBack** : tests de sémantique Compose (Roborazzi / Robolectric, `createComposeRule`) qui vérifient, pour chaque type de nœud (niveau réussi / courant / à venir, badge obtenu / verrouillé, mystère verrouillé / révélé), le **texte exact** de `contentDescription`, le `Role`, le `stateDescription` et `progressBarRangeInfo` de l'anneau, et qu'un nœud n'est qu'un seul élément (texte voisin fusionné). Contrôle final à la main par toi.
+  - **« Supprimer les animations »** : lecture d'`ANIMATOR_DURATION_SCALE` derrière une **fonction injectable** (`MotionSettings.isEnabled: () -> Boolean`, implémentation Android = `Settings.Global.getFloat`), les deux cas testés en JVM (rebond / particules / tremblement présents ou absents). Tu bascules le réglage à la main seulement pour le contrôle final.
+  - Tests unitaires de la sélection des nœuds « à animer » (obtenu, pas encore joué, visible).
+  - Sur le téléphone : séquences de captures espacées (script `docs/ref/tools/capture_sequence.py`, `screencap` toutes les 80 ms) via l'outil développeur « Rejouer les animations ».
+
+## 5. Phase 3 — badge de niveau sur l'Accueil
+
+- `TopRow` (`HomeScreen.kt:261-`), à droite de la chip flamme : forme de niveau (cookie, numéro dedans) + **fine barre d'XP** à côté, dans une zone tactile de 48 dp (comme le chip flamme, `HomeScreen.kt:268`). Tap → `onTab(Tab.JOURNEY)` (`onOpenJourney` existe, `HomeScreen.kt:123`).
+- Suit l'échelle de police : forme et barre grandissent avec la police (même mécanisme qu'en 3.3), jamais coupés ; la rangée garde sa zone tactile, passe à la ligne ou réduit la barre avant de déborder.
+- Sémantique : « Niveau 3, 40 sur 75 XP. Ouvrir le Parcours ».
+- La tuile Niveau de la page 2 (`HomeTileId.LEVEL`) passe à l'XP (déjà faite en phase 1 pour le texte).
+- Vérification : captures ×1,3 ; mesures contre `01_niveau_en_haut` (proportions, voir Q10) ; contrôle que la rangée du haut ne bouge pas de plus que le changement attendu.
+
+## 6. Phase 4 — montée de niveau
+
+- Écran plein écran `LevelUpScreen` (nouveau composable, `ui/screen/LevelUpScreen.kt`), inspiré de `04` et `05` : fond assombri (scrim), « Niveau N » qui apparaît (grosses lettres espacées, accent teal sur le chiffre, équivalent de « LEVEL UP ! »), forme de niveau (cookie) en grand avec **halo**, ligne récompense (« ? » si un niveau à récompense a été franchi), bouton « Continuer » qui apparaît en dernier. Séquence : scrim (~250 ms) → titre → badge avec rebond et halo qui pulse → bouton en fondu. Sans animations : état final directement.
+- **Plusieurs niveaux d'un coup** : un seul écran, niveau final ; la récompense = « ? » si au moins un niveau à récompense a été franchi.
+- **Mécanisme** : `lastAckLevel` (DataStore). L'écran s'affiche quand `niveau dérivé > lastAckLevel`, donc robuste aux crédits de minuit, aux plusieurs niveaux, aux redémarrages ; « Continuer » écrit `lastAckLevel`.
+- **Moment (décision Q11)** : l'écran ne s'affiche **jamais pendant** un défi ni son écran de fin ; il s'affiche **au retour sur l'Accueil** (coque `Screen.HOME` visible, appli au premier plan).
+  - défi libre, ou défi de blocage lancé depuis l'Accueil : au retour sur l'Accueil, après l'écran de fin ;
+  - défi de blocage déclenché depuis une appli bloquée (activité de blocage) et crédit de minuit : à la prochaine ouverture de PushBlock (hôte posé dans `MainActivity`, jamais dans l'activité de blocage, donc jamais entre le défi et le retour à l'appli bloquée).
+- `CelebrationHost` est remplacé par un `LevelUpHost`. Badge obtenu : `PbSnackbar` « Badge … · +N XP » si l'appli est ouverte, plus l'animation du nœud à la prochaine visite du Parcours (Q6).
+- Vérification : outil développeur « Simuler une montée de niveau » (1 niveau, plusieurs niveaux), captures en séquence (début, badge, final) comparées aux trois références avec le script de mesure (Q10) ; un test réel : 10 pompes libres franchissant un niveau (poussé via « Ajouter N XP » juste sous le seuil).
+
+## 7. Risques
+
+| Risque | Mitigation |
+|---|---|
+| KSP absent / incompatible avec Kotlin 2.3.20 ; build plus lourd sur 7 Go | spike en début de phase 1 ; repli DataStore derrière la même interface |
+| Tests DAO en JVM | spike ; sinon tests du moteur seuls + contrôle sur le téléphone |
+| `lastAckLevel` et reconstruction future : une reconstruction pourrait faire monter le niveau d'un coup | la reconstruction réinitialise `lastAckLevel` à l'XP reconstruite (sans fête) ; noté dans `XpRebuild` |
+| Date de l'appareil modifiée (jours « clos » par un changement d'horloge) | le rattrapage ne crédite que des jours **figés** par `freezePastDays`, qui s'appuie sur la même date que les stats ; je ne renforce pas l'anti-horloge ici (le risque était déjà là pour la série) |
+| Libellés qui croisent le chemin à ×1,3 | hauteur de ligne dépendante du contenu, repli décrit en 3.4, jugé sur capture |
+| Pointillés irréguliers aux jonctions | contrôle par le script de mesure, calage de phase si besoin |
+| Pas de captures à d'autres échelles | tu en fournis, ou on valide à ×1,3 seulement |
+
+## 8. Décisions (réponses de Damien, 31/10/2026) et questions d'origine
+
+| # | Décision |
+|---|---|
+| 1 | Plafond défi libre relevé à **200 XP/jour** ; paliers 1–50 à 2 XP, 51–100 à 1 XP, au-delà 0,5 XP ; cumul en demi-XP sur la journée, arrondi inférieur à l'écriture. Note : avec ces valeurs le plafond est atteint à **200 pompes** (pas 300 ; voir §1.2), constante `FREE_DAILY_CAP_XP` |
+| 2 | Nœuds mystère aux niveaux 5, 10, 15 … 50 ; pas de récompense aux autres niveaux |
+| 3 | Départ propre : 0 XP, rien de rétroactif ; séries et « semaine sans joker » ne comptent que les jours ≥ jour de migration |
+| 4 | Jour sans ligne de stats : pas de +15 |
+| 5 | Niveaux teal `#43DCD0` / `#00867D`, défi libre teal, sans joker orange ; plus de bleu ni de vert |
+| 6 | (b) `PbSnackbar` « Badge … · +N XP » si l'appli est ouverte + animation du nœud à la visite suivante du Parcours |
+| 7 | L'animation attend que le nœud soit visible et n'est marquée jouée qu'à ce moment |
+| 8 | Le chemin s'arrête au niveau 50, l'en-tête continue au-delà |
+| 9 | Titre « Parcours » supprimé |
+| 10 | Mesures ±5 % normalisées par la largeur d'écran : badge de niveau en grand, rapport halo / badge, taille du titre, marge et hauteur du bouton (Liftoff 04 et 05) ; taille de la forme de niveau de l'en-tête du Parcours (02). Pas de ±5 % pour l'épaisseur de la barre ni pour l'Accueil (fine barre et cookie voulus) |
+| 11 | Montée de niveau jamais pendant un défi ni son écran de fin : au retour sur l'Accueil ; défi de blocage depuis une appli bloquée : prochaine ouverture de PushBlock |
+| 12 | Objectif du jour crédité dès qu'il est atteint, une fois par jour, pompes de blocage ET libres ; seuil = max(objectif en début de journée, objectif actuel) |
+| 13 | « +N XP » sur l'écran de fin avec la valeur réelle ; mention courte si réduite : « XP réduite après 50 pompes » / « plafond du jour atteint » |
+| 14 | `KNEE_PUSHUP` ajouté ; `unlockLevel` et « Débloque le squat » supprimés |
+| V | Vérifications : jamais de changement de police ni de densité sur le téléphone ; autres échelles par tests de capture JVM (Roborazzi) ; TalkBack par tests de sémantique Compose ; `ANIMATOR_DURATION_SCALE` derrière une fonction injectable, deux cas testés ; contrôles finaux à la main par Damien (§3.7, §4) |
+
+### Questions d'origine (pour mémoire)
+
+1. **Palier « au-delà de 100 pompes à 25 % »** : le plafond de 150 XP est atteint pile à la 100ᵉ pompe libre (50×2 + 50×1), donc ce palier ne sert jamais. Garde-t-on (a) tel quel, (b) un plafond plus haut (par ex. 175 XP pour que le palier compte), (c) pas de palier à 25 % ? Je recommande **(a)** : plafond clair, aucune ligne de code morte à expliquer à l'utilisateur.
+2. **Quels niveaux ont une récompense ?** Je propose 5, 10, 15 … 50 (10 nœuds), dont 10/20/30/40/50 pour la Réparation de série. Sinon un nœud mystère à chaque niveau (50 nœuds, chemin très long) ?
+3. **Séries et « semaine sans joker » au démarrage** : ton historique actuel contient déjà des jours sous les limites. Départ propre (seuls les jours ≥ jour de migration comptent, donc pas d'XP gratuite au premier lancement) ou série réelle prise en compte ? Je recommande le **départ propre**, cohérent avec « 0 XP au départ ».
+4. **Jour sans ligne de stats** (appli non ouverte / téléphone éteint) : +15 ? Je recommande **non** (seuls les jours avec stats et figés rapportent), sinon un trou de données rapporte de l'XP.
+5. **Couleur des niveaux** : teal `#43DCD0` / `#00867D` (comme « Pompes »). Le bleu du défi libre et le vert du sans joker disparaissent (défi libre = teal, sans joker = orange). OK ?
+6. **Célébration d'un badge** : la feuille actuelle disparaît. Que faire en dehors du Parcours : (a) rien, le nœud s'anime à la prochaine visite du Parcours (seul retour), (b) une snackbar M3 « Badge Série de 7 jours · +50 XP » si l'appli est ouverte. Je recommande **(b)** en plus de l'animation.
+7. **Nœud obtenu mais hors de l'écran** à l'ouverture du Parcours : l'animation attend qu'il entre dans la zone visible (et n'est marquée jouée qu'alors). OK ? Alternative : faire défiler jusqu'à lui.
+8. **Au-delà du niveau 50** : le chemin s'arrête au nœud « Niveau 50 », l'en-tête continue (Niveau 51, XP). OK ?
+9. **Titre « Parcours »** centré en haut : conservé au-dessus de l'en-tête, ou remplacé par l'en-tête de niveau (plus compact) ? Je recommande de le **supprimer** (le nom de l'onglet est dans la barre du bas), ce qui laisse plus de place au chemin à ×1,3.
+10. **Portée du « ±5 % »** : les références Liftoff sont une autre appli (919×2048, design différent). Je propose de mesurer, normalisées par la largeur d'écran, uniquement les proportions que tu veux voir reprises : (4 et 5) taille du badge de niveau en grand, rapport halo / badge, taille du titre, marge et hauteur du bouton ; (2) taille de la forme de niveau et épaisseur de la barre de l'en-tête ; (1) forme de niveau + barre en haut de l'Accueil. Mais tu as demandé une « fine barre » pour l'Accueil et un cookie (pas un hexagone), donc ces deux dimensions ne sont pas à ±5 % de Liftoff. Valides-tu cette liste ?
+11. **Défi de blocage lancé depuis l'Accueil** (tuile « Appli bloquée ») : il tourne dans `MainActivity`, pas dans l'écran de blocage. Je le traite comme un défi de blocage (montée de niveau au retour sur l'Accueil, pas pendant l'écran de fin). OK ?
+12. **Objectif pompes du jour** : crédité dès qu'il est atteint, une fois par jour, avec l'objectif en vigueur à ce moment ; il compte les pompes de blocage ET libres. À confirmer.
+13. **XP sur l'écran de fin d'un défi libre** : j'y affiche « +N XP » (la valeur réelle, dégressive), pas seulement les pompes. OK ?
+14. **Exercices non implémentés** : j'ajoute `KNEE_PUSHUP` à `Exercise` et je supprime `unlockLevel` / « Débloque le squat ». Aucune autre trace du squat dans l'UI.
+
+## 9. Documents à mettre à jour (à chaque phase)
+
+`docs/DESIGN.md` (sections Parcours et Niveaux et badges, tuile Niveau de l'Accueil), `docs/PROJECT_STATE.md` (état, nombre de tests), ce plan (cases et réponses).

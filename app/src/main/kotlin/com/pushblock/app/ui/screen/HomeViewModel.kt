@@ -8,7 +8,6 @@ import com.pushblock.app.home.AppRow
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.home.HomeTiles
 import com.pushblock.app.home.HomeTilesInput
-import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.RingUiState
 import com.pushblock.app.home.GoalContext
 import com.pushblock.app.home.HomeLayout
@@ -21,8 +20,8 @@ import com.pushblock.app.home.TileUiState
 import com.pushblock.app.home.WeeklyGoal
 import com.pushblock.app.home.WeeklyGoals
 import com.pushblock.app.progress.ObjectiveDebug
-import com.pushblock.app.journey.JourneyRepository
-import com.pushblock.app.journey.JourneyState
+import com.pushblock.app.xp.XpRepository
+import com.pushblock.app.xp.XpState
 import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.stats.StatsData
@@ -82,13 +81,13 @@ class HomeViewModel : ViewModel() {
     }
 
     val state: StateFlow<HomeUiState> = combine(
-        UsageTracker.state, StatsRepository.data, BlockSettings.config, JourneyRepository.state, SettingsRepository.state,
+        UsageTracker.state, StatsRepository.data, BlockSettings.config, XpRepository.state, SettingsRepository.state,
         HomeLayoutRepository.layout, StreakRecordRepository.record,
     ) { a -> a }
         .combine(now) { a, nowMs ->
             @Suppress("UNCHECKED_CAST")
             build(
-                a[0] as UsageState, a[1] as StatsData, a[2] as BlockConfig, a[3] as JourneyState,
+                a[0] as UsageState, a[1] as StatsData, a[2] as BlockConfig, a[3] as XpState,
                 (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, a[5] as HomeLayout, a[6] as Int, nowMs,
             )
         }
@@ -97,13 +96,13 @@ class HomeViewModel : ViewModel() {
         .stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5_000),
             build(
-                UsageTracker.state.value, StatsRepository.data.value, BlockSettings.config.value, JourneyRepository.state.value,
+                UsageTracker.state.value, StatsRepository.data.value, BlockSettings.config.value, XpRepository.state.value,
                 SettingsRepository.state.value.active.screenLimitMin, HomeLayoutRepository.layout.value, StreakRecordRepository.record.value, now.value,
             ),
         )
 
     private fun build(
-        usage: UsageState, stats: StatsData, config: BlockConfig, journey: JourneyState, screenLimitMin: Int, layout: HomeLayout, storedRecord: Int, nowMs: Long,
+        usage: UsageState, stats: StatsData, config: BlockConfig, xp: XpState, screenLimitMin: Int, layout: HomeLayout, storedRecord: Int, nowMs: Long,
     ): HomeUiState {
         val todayEpoch = StatsRepository.todayEpoch()
         val thresholds = usage.usage.mapValues { it.value.thresholdMs }
@@ -124,16 +123,15 @@ class HomeViewModel : ViewModel() {
         val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(todayEpoch) else usage.weekStart
         val week = WeeklyGoals.weekTotals(stats, weekStart, todayEpoch)
         val goals = WeeklyGoals.compute(stats, weekStart, todayEpoch, thresholds, usage.anyBlocked, freeChallengesThisWeek = week.freeChallenges)
-        // Total de pompes à vie ; tant que le Parcours n'est pas chargé, total des statistiques conservées.
-        val lifetime = if (journey.ready) journey.pushUps else stats.totals(todayEpoch, StatsData.KEEP_DAYS).pushUps
-        val level = JourneyLevels.progress(lifetime)
+        // Niveau d'après l'XP (journal chargé ; niveau 1 à 0 XP avant).
+        val level = xp.progress
         val zoned = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault())
         val input = HomeTilesInput(
             screenTodayMs = today.screenMs, screenLimitMs = screenLimitMin * 60_000L,
             minuteOfDay = zoned.hour * 60 + zoned.minute,
             apps = apps, challengesToday = usage.challengesToday,
             jokersLeft = usage.emergencyLeft, jokersTotal = usage.emergencyPerDay, weekJokersUsed = week.emergencies,
-            level = level, levelReachedToday = level.level > 1 && journey.levelDates[level.level - 1] == todayEpoch,
+            level = level, levelReachedToday = level.level > 1 && xp.levelDays[level.level] == todayEpoch,
             weekAverageScreenMs = WeeklyGoals.averageScreenMs(stats, weekStart, todayEpoch),
             weekPushUps = week.pushUps, weekGoal = config.weeklyGoal, streak = streak, bestStreak = best,
         )

@@ -19,12 +19,9 @@ import androidx.compose.runtime.LaunchedEffect
 import com.pushblock.app.block.BlockConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.FreeChallenge
-import com.pushblock.app.home.JourneyLevels
-import com.pushblock.app.journey.Badge
-import com.pushblock.app.journey.BadgeInputs
-import com.pushblock.app.journey.Exercise
-import com.pushblock.app.journey.JourneyRepository
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.xp.XpBadge
+import com.pushblock.app.xp.XpRepository
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +46,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
     val events by UsageTracker.events.collectAsStateWithLifecycle()
     var showEvents by remember { mutableStateOf(false) }
     val block by BlockSettings.config.collectAsStateWithLifecycle()
-    val journey by JourneyRepository.state.collectAsStateWithLifecycle()
+    val xp by XpRepository.state.collectAsStateWithLifecycle()
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val disableCount by remember { UsageStore.disableCount(context) }.collectAsStateWithLifecycle(0)
     var autoTime by remember { mutableStateOf(true) }
@@ -132,20 +129,20 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Button(onClick = { UsageTracker.reloadEmergencies() }) { Text("Recharger les jokers") }
         Button(onClick = { choosingBlock = true }, enabled = state.usage.isNotEmpty()) { Text("Forcer le blocage…") }
         Text("Parcours et défi libre (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        Text("Total de pompes à vie : ${journey.pushUps} · niveau en cours ${JourneyLevels.progress(journey.pushUps).level} · badges ${journey.badgeDates.size}/${Badge.entries.size}")
+        Text("XP : ${xp.totalXp} · niveau ${xp.level} (${xp.progress.xpInto} / ${xp.progress.xpSpan}) · pompes ${xp.pushUps} · badges ${xp.badgeDays.size}/${XpBadge.entries.size}")
         Text("Défi libre : ${state.freeCreditMs / 60_000L} / ${FreeChallenge.DAILY_CAP_MS / 60_000L} min gagnées aujourd'hui")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { JourneyRepository.record(context, Exercise.POMPE, 10, false, StatsRepository.todayEpoch(), BadgeInputs()) }) { Text("+10 pompes") }
-            Button(onClick = { JourneyRepository.record(context, Exercise.POMPE, 100, false, StatsRepository.todayEpoch(), BadgeInputs()) }) { Text("+100 pompes") }
+            Button(onClick = { XpRepository.debugAddXp(context, 50, StatsRepository.todayEpoch()) }) { Text("+50 XP") }
+            Button(onClick = { XpRepository.debugAddXp(context, 500, StatsRepository.todayEpoch()) }) { Text("+500 XP") }
         }
         Button(onClick = {
-            val p = JourneyLevels.progress(journey.pushUps)
-            JourneyRepository.debugSetPushUps(context, p.to - 5, StatsRepository.todayEpoch())
-        }) { Text("Total à vie = seuil du niveau − 5 (puis +10)") }
-        Button(onClick = { JourneyRepository.debugUnlockNextBadge(context, StatsRepository.todayEpoch()) }, enabled = journey.badgeDates.size < Badge.entries.size) {
+            val p = xp.progress
+            XpRepository.debugAddXp(context, (p.remaining - 5).coerceAtLeast(1), StatsRepository.todayEpoch())
+        }) { Text("XP = niveau suivant − 5 (puis un défi libre)") }
+        Button(onClick = { XpRepository.debugUnlockNextBadge(context, StatsRepository.todayEpoch()) }, enabled = xp.badgeDays.size < XpBadge.entries.size) {
             Text("Débloquer le prochain badge")
         }
-        OutlinedButton(onClick = { JourneyRepository.debugReset(context) }) { Text("Réinitialiser le Parcours (niveaux, badges, total)") }
+        OutlinedButton(onClick = { XpRepository.debugReset(context, StatsRepository.todayEpoch()) }) { Text("Réinitialiser l'XP (journal vidé, départ aujourd'hui)") }
         Button(onClick = { UsageTracker.resetFreeCredit() }) { Text("Remettre à 0 le temps gagné aujourd'hui (plafond)") }
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")

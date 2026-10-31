@@ -1,0 +1,211 @@
+package com.pushblock.app.xp
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.Room
+import com.pushblock.app.stats.StatsData
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+internal val Context.journeyDataStore by preferencesDataStore(name = "journey")
+
+/** Ce que le dépôt lit hors du journal pour décider des crédits (construit par UsageTracker). */
+data class XpInputs(
+    val stats: StatsData,
+    val today: Long,
+    val thresholdsMs: Map<String, Long>,
+    val blockedNow: Boolean,
+    val dailyGoal: Int,
+)
+
+/**
+ * XP en mémoire (journal chargé une fois, état dérivé en StateFlow) + persistance : journal dans Room (clé primaire = idempotence),
+ * petites valeurs dans le DataStore « journey ». Toute la logique est dans [XpEngine].
+ *
+ * Les écritures Room se font hors du fil appelant : l'état en mémoire est à jour tout de suite, la base le suit. Une clé déjà présente
+ * dans la vue n'est jamais proposée, et Room ignore de toute façon une clé existante.
+ */
+object XpRepository {
+    private val START_DAY = longPreferencesKey("xp_start_day")
+    private val GOAL_DAY = longPreferencesKey("xp_goal_day")
+    private val GOAL_START = intPreferencesKey("xp_goal_start")
+    private val REWARDS_GRANTED = stringSetPreferencesKey("xp_rewards_granted")
+
+    /** Clés de l'ancien Parcours (compteur à vie, niveaux, badges) : abandonnées à la migration. */
+    private val OLD_KEYS = listOf("lifetime", "level_dates", "badge_dates", "pending").map { stringPreferencesKey(it) } +
+        listOf(intPreferencesKey("free_challenges")) +
+        listOf(androidx.datastore.preferences.core.booleanPreferencesKey("badges_seeded"))
+
+    private val _state = MutableStateFlow(XpState())
+    val state: StateFlow<XpState> = _state.asStateFlow()
+
+    /** Dernier gain de pompes (écran de fin d'un défi). */
+    private val _lastGain = MutableStateFlow<XpGain?>(null)
+    val lastGain: StateFlow<XpGain?> = _lastGain.asStateFlow()
+
+    /** Badges qui viennent d'être crédités (snackbar « Badge … · +N XP »). */
+    private val _badgeUnlocked = MutableSharedFlow<XpBadge>(extraBufferCapacity = 8)
+    val badgeUnlocked: SharedFlow<XpBadge> = _badgeUnlocked.asSharedFlow()
+
+    private val lock = Any()
+    @Volatile private var loaded = false
+    private var view = XpLedgerView(emptyList())
+    private var store: XpLedgerStore? = null
+    private var startDay = Long.MIN_VALUE
+    private var goalDay = Long.MIN_VALUE
+    private var goalStart = 0
+    private var granted: Set<String> = emptySet()
+    private var database: XpDatabase? = null
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /**
+     * Charge le journal (idempotent). Premier lancement avec le journal d'XP : départ propre — les anciennes données du Parcours sont
+     * effacées, le jour de départ est [today], le niveau est 1 avec 0 XP.
+     */
+    suspend fun ensureLoaded(context: Context, today: Long, ledger: XpLedgerStore? = null) {
+        if (loaded) return
+        val ctx = context.applicationContext
+        val prefs = ctx.journeyDataStore.data.first()
+        var start = prefs[START_DAY]
+        if (start == null) {
+            start = today
+            ctx.journeyDataStore.edit { p ->
+                OLD_KEYS.forEach { k -> p.remove(k) }
+                p[START_DAY] = today
+            }
+        }
+        val s = ledger ?: RoomXpLedger(database(ctx).dao())
+        val entries = s.load()
+        synchronized(lock) {
+            if (loaded) return
+            store = s
+            startDay = start
+            goalDay = prefs[GOAL_DAY] ?: Long.MIN_VALUE
+            goalStart = prefs[GOAL_START] ?: 0
+            granted = prefs[REWARDS_GRANTED].orEmpty()
+            view = XpLedgerView(entries)
+            _state.value = XpState.from(entries)
+            loaded = true
+        }
+    }
+
+    /** Tests : simule un nouveau démarrage du processus (mémoire vidée, stockage conservé). */
+    internal fun resetForTest() {
+        synchronized(lock) {
+            loaded = false
+            view = XpLedgerView(emptyList())
+            store = null
+            granted = emptySet()
+            goalDay = Long.MIN_VALUE
+            goalStart = 0
+            startDay = Long.MIN_VALUE
+            _state.value = XpState()
+            _lastGain.value = null
+        }
+    }
+
+    private fun database(ctx: Context): XpDatabase =
+        database ?: Room.databaseBuilder(ctx, XpDatabase::class.java, "xp.db").build().also { database = it }
+
+    /**
+     * Un défi de pompes réussi à l'instant [atMs] : crédite ses pompes, puis l'objectif du jour et les badges qu'il déclenche.
+     * Renvoie le gain du défi (null si le journal n'est pas chargé ou si ce défi y était déjà).
+     */
+    fun recordChallenge(context: Context, free: Boolean, reps: Int, atMs: Long, inputs: XpInputs): XpGain? {
+        if (!loaded) return null
+        var gain: XpGain? = null
+        change(context) { v ->
+            val r = XpEngine.afterChallenge(v, free, reps, atMs, contextFor(context, inputs))
+            gain = r.gain
+            r.entries
+        }
+        _lastGain.value = gain
+        return gain
+    }
+
+    /** Rattrapage, objectif du jour et badges (appelé à l'ouverture de l'appli, à minuit et quand les données changent). */
+    fun evaluate(context: Context, inputs: XpInputs) {
+        if (!loaded) return
+        change(context) { v -> XpEngine.evaluate(v, contextFor(context, inputs), System.currentTimeMillis()) }
+    }
+
+    /** Remet l'XP à zéro : journal vidé, nouveau jour de départ = [today] (outil développeur). */
+    fun debugReset(context: Context, today: Long) {
+        if (!loaded) return
+        val ctx = context.applicationContext
+        synchronized(lock) {
+            view = XpLedgerView(emptyList())
+            startDay = today
+            _state.value = XpState.from(emptyList())
+        }
+        ioScope.launch {
+            store?.clear()
+            ctx.journeyDataStore.edit { it[START_DAY] = today }
+        }
+    }
+
+    /** Ajoute [amount] XP sans autre effet (outil développeur) : clé unique, jamais rejouée. */
+    fun debugAddXp(context: Context, amount: Int, today: Long) {
+        if (!loaded || amount <= 0) return
+        val now = System.currentTimeMillis()
+        change(context) { listOf(XpEntry("debug:$now", today, now, "debug", amount)) }
+    }
+
+    /** Crédite le prochain badge pas encore obtenu, avec son XP (outil développeur). */
+    fun debugUnlockNextBadge(context: Context, today: Long) {
+        if (!loaded) return
+        val next = XpBadge.entries.firstOrNull { it !in _state.value.badgeDays } ?: return
+        change(context) { listOf(XpEntry(next.key, today, System.currentTimeMillis(), XpSource.BADGE, next.xp)) }
+    }
+
+    /** Applique la décision [decide] sur le journal courant, met l'état à jour, puis persiste ce qui est nouveau. */
+    private fun change(context: Context, decide: (XpLedgerView) -> List<XpEntry>) {
+        val ctx = context.applicationContext
+        val added: List<XpEntry>
+        val newGrants: Set<String>
+        synchronized(lock) {
+            val proposed = decide(view)
+            added = proposed.filter { !view.has(it.key) }.distinctBy { it.key }
+            if (added.isEmpty()) return
+            view += added
+            val st = XpState.from(view.entries)
+            _state.value = st
+            newGrants = LevelRewards.toGrant(st.level, granted).map { it.id }.toSet()
+            granted = granted + newGrants
+        }
+        added.mapNotNull { e -> if (e.source == XpSource.BADGE) XpBadge.fromKey(e.key) else null }.forEach { _badgeUnlocked.tryEmit(it) }
+        ioScope.launch {
+            store?.credit(added)
+            if (newGrants.isNotEmpty()) ctx.journeyDataStore.edit { it[REWARDS_GRANTED] = granted }
+        }
+    }
+
+    private fun contextFor(context: Context, i: XpInputs): XpContext {
+        val ctx = context.applicationContext
+        if (goalDay != i.today) {
+            goalDay = i.today
+            goalStart = i.dailyGoal
+            val day = goalDay
+            val goal = goalStart
+            ioScope.launch { ctx.journeyDataStore.edit { it[GOAL_DAY] = day; it[GOAL_START] = goal } }
+        }
+        return XpContext(i.stats, i.today, i.thresholdsMs, i.blockedNow, i.dailyGoal, goalStart, startDay)
+    }
+}

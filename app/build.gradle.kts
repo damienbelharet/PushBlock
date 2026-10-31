@@ -4,6 +4,7 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.ksp)
 }
 
 android {
@@ -62,6 +63,11 @@ android {
     aidl = false
     buildConfig = true
     shaders = false
+  }
+
+  // Robolectric (tests JVM du journal d'XP, plus tard captures et sémantique) lit les ressources fusionnées.
+  testOptions {
+    unitTests.isIncludeAndroidResources = true
   }
 
   packaging {
@@ -135,6 +141,18 @@ dependencies {
 
   // Lifecycle Service
   implementation(libs.androidx.lifecycle.service)
+
+  // Room : journal d'XP seulement (docs/PLAN_parcours.md §1.5). Schéma exporté dans app/schemas.
+  implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.room.ktx)
+  ksp(libs.androidx.room.compiler)
+  testImplementation(libs.robolectric)
+  testImplementation(libs.androidx.test.core)
+  testImplementation(libs.androidx.test.ext.junit)
+}
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 

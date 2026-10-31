@@ -102,7 +102,7 @@ object HomeTiles {
     }
 
     fun level(i: HomeTilesInput): TileUiState = TileUiState(
-        TileTone.BLUE, TileIcon.LEVEL, "${i.level.total} / ${i.level.to}", "Niveau ${i.level.level}",
+        TileTone.BLUE, TileIcon.LEVEL, "${i.level.xpInto} / ${i.level.xpSpan}", "Niveau ${i.level.level} · XP",
         fill = i.level.fraction, rewarded = i.levelReachedToday,
     )
 

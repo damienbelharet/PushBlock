@@ -61,22 +61,6 @@ class HomeModulesLogicTest {
         assertEquals("0 restant", HomeLogic.jokersLabel(0))
     }
 
-    // --- niveaux ---
-
-    @Test fun levelThresholds() {
-        assertEquals(listOf(0, 50, 100, 250, 500, 1000, 1750, 2500), (0..7).map { JourneyLevels.threshold(it) })
-    }
-
-    @Test fun levelProgress() {
-        val p0 = JourneyLevels.progress(0)
-        assertEquals(1, p0.level); assertEquals(0, p0.from); assertEquals(50, p0.to)
-        val p = JourneyLevels.progress(370)
-        assertEquals(4, p.level); assertEquals(250, p.from); assertEquals(500, p.to); assertEquals(130, p.remaining)
-        assertEquals(0.48f, p.fraction, 0.001f)
-        assertEquals(2, JourneyLevels.progress(50).level) // le seuil exact atteint passe au niveau suivant
-        assertEquals(7, JourneyLevels.progress(1750).level)
-    }
-
     // --- meilleure série ---
 
     private val ig = "com.instagram.android"

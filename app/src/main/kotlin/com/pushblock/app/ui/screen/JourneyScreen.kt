@@ -43,13 +43,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pushblock.app.home.JourneyLevels
 import com.pushblock.app.home.LevelProgress
 import com.pushblock.app.home.WeeklyGoals
 import com.pushblock.app.journey.JourneyDates
 import com.pushblock.app.journey.JourneyPath
-import com.pushblock.app.journey.JourneyRepository
-import com.pushblock.app.journey.JourneyState
+import com.pushblock.app.xp.XpRepository
+import com.pushblock.app.xp.XpCurve
+import com.pushblock.app.xp.XpState
 import com.pushblock.app.journey.LevelStatus
 import com.pushblock.app.journey.PathItem
 import com.pushblock.app.stats.StatsRepository
@@ -75,14 +75,13 @@ private val NODE_TEXT_WIDTH = 150.dp
 /** Onglet Parcours : phrase-résumé puis chemin en S qui monte (défilable), positionné sur le niveau en cours à l'ouverture. */
 @Composable
 fun JourneyScreen() {
-    val journey by JourneyRepository.state.collectAsStateWithLifecycle()
+    val journey by XpRepository.state.collectAsStateWithLifecycle()
     val stats by StatsRepository.data.collectAsStateWithLifecycle()
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val today = StatsRepository.todayEpoch()
     val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(today) else usage.weekStart
-    // Tant que le Parcours n'est pas chargé : total des statistiques (comme avant).
-    val total = if (journey.ready) journey.pushUps else stats.days.values.sumOf { it.pushUps }
-    val progress = JourneyLevels.progress(total)
+    // Écran provisoire (phase 1 du plan Parcours) : le niveau courant est le niveau atteint, d'après l'XP.
+    val progress = journey.progress
     val items = remember(progress.level) { JourneyPath.items(progress.level) }
     var selected by remember { mutableStateOf<PathItem?>(null) }
 
@@ -92,7 +91,7 @@ fun JourneyScreen() {
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp, start = PbDims.ScreenMargin, end = PbDims.ScreenMargin),
         )
         Column(Modifier.padding(horizontal = PbDims.ScreenMargin).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(JourneyPath.summary(progress.remaining, progress.level), style = MaterialTheme.typography.headlineMedium, color = PbColors.TextPrimary)
+            Text(JourneyPath.summary(progress.remaining, progress.level + 1), style = MaterialTheme.typography.headlineMedium, color = PbColors.TextPrimary)
             Text(JourneyPath.subtitle(WeeklyGoals.weekTotals(stats, weekStart, today).pushUps), style = PbText.Subtitle, color = PbColors.TextSecondary)
         }
         JourneyPathView(items, progress, journey, Modifier.weight(1f).fillMaxWidth()) { selected = it }
@@ -102,7 +101,7 @@ fun JourneyScreen() {
 
 /** Le chemin : tracé courbe (plein jusqu'au niveau en cours, pointillé ensuite) et balises, dans une colonne défilante. */
 @Composable
-private fun JourneyPathView(items: List<PathItem>, progress: LevelProgress, journey: JourneyState, modifier: Modifier, onSelect: (PathItem) -> Unit) {
+private fun JourneyPathView(items: List<PathItem>, progress: LevelProgress, journey: XpState, modifier: Modifier, onSelect: (PathItem) -> Unit) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     BoxWithConstraints(modifier) {
@@ -150,7 +149,7 @@ private fun nodeBox(item: PathItem) = when (item) {
 }
 
 @Composable
-private fun NodeView(item: PathItem, progress: LevelProgress, journey: JourneyState) {
+private fun NodeView(item: PathItem, progress: LevelProgress, journey: XpState) {
     when (item) {
         is PathItem.LevelNode -> when (item.status) {
             LevelStatus.DONE -> DoneLevelNode()
@@ -163,12 +162,11 @@ private fun NodeView(item: PathItem, progress: LevelProgress, journey: JourneySt
 
 /** Texte à côté d'une balise, du côté où il y a de la place : niveau en cours, prochain niveau, et libellé court des badges. */
 @Composable
-private fun NodeText(item: PathItem, c: Offset, half: Float, widthPx: Float, progress: LevelProgress, journey: JourneyState, density: androidx.compose.ui.unit.Density) {
+private fun NodeText(item: PathItem, c: Offset, half: Float, widthPx: Float, progress: LevelProgress, journey: XpState, density: androidx.compose.ui.unit.Density) {
     val (title, line) = when (item) {
         is PathItem.LevelNode -> when {
-            item.status == LevelStatus.CURRENT -> "Niveau ${item.level}" to "${progress.total} / ${progress.to} pompes"
-            item.status == LevelStatus.FUTURE && item.ahead == 1 ->
-                "Niveau ${item.level}" to (JourneyLevels.unlockLine(item.level) ?: "${thousands(JourneyLevels.threshold(item.level))} pompes")
+            item.status == LevelStatus.CURRENT -> "Niveau ${item.level}" to "${progress.xpInto} / ${progress.xpSpan} XP"
+            item.status == LevelStatus.FUTURE && item.ahead == 1 -> "Niveau ${item.level}" to "${thousands(XpCurve.xpForLevel(item.level))} XP"
             else -> return
         }
         is PathItem.BadgeNode -> item.badge.title to null
@@ -217,11 +215,11 @@ private fun PathCanvas(centers: List<Offset>, current: Int) {
 
 /** Feuille de détail d'une balise : seuil, date de réussite ou ce qu'il reste. */
 @Composable
-private fun JourneyDetailSheet(item: PathItem, progress: LevelProgress, journey: JourneyState, onDismiss: () -> Unit) {
+private fun JourneyDetailSheet(item: PathItem, progress: LevelProgress, journey: XpState, onDismiss: () -> Unit) {
     PbSheet(onDismiss) {
         when (item) {
             is PathItem.LevelNode -> {
-                val threshold = JourneyLevels.threshold(item.level)
+                val threshold = XpCurve.xpForLevel(item.level)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     when (item.status) {
                         LevelStatus.DONE -> DoneLevelNode(56.dp)
@@ -232,17 +230,16 @@ private fun JourneyDetailSheet(item: PathItem, progress: LevelProgress, journey:
                     }
                     Column {
                         Text("Niveau ${item.level}", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
-                        Text("Seuil : ${thousands(threshold)} pompes", style = PbText.Subtitle, color = PbColors.TextSecondary)
+                        Text("Seuil : ${thousands(threshold)} XP", style = PbText.Subtitle, color = PbColors.TextSecondary)
                     }
                 }
                 Text(
                     when (item.status) {
-                        LevelStatus.DONE -> JourneyDates.sentence("Réussi", journey.levelDates[item.level] ?: com.pushblock.app.journey.Journey.UNKNOWN_DAY) + "."
-                        else -> "Il te reste ${thousands((threshold - progress.total).coerceAtLeast(0))} pompes (${thousands(progress.total)} / ${thousands(threshold)})."
+                        LevelStatus.DONE, LevelStatus.CURRENT -> JourneyDates.sentence("Atteint", journey.levelDays[item.level] ?: JourneyDates.UNKNOWN_DAY) + "."
+                        else -> "Il te reste ${thousands((threshold - progress.total).coerceAtLeast(0))} XP (${thousands(progress.total)} / ${thousands(threshold)})."
                     },
                     style = PbText.Subtitle, color = PbColors.TextPrimary,
                 )
-                JourneyLevels.unlockLine(item.level)?.let { Text(it, style = PbText.Subtitle, color = PbColors.JourneyAccent) }
             }
             is PathItem.BadgeNode -> {
                 val unlocked = journey.isUnlocked(item.badge)
@@ -254,7 +251,7 @@ private fun JourneyDetailSheet(item: PathItem, progress: LevelProgress, journey:
                     }
                 }
                 Text(
-                    if (unlocked) JourneyDates.sentence("Débloqué", journey.badgeDates.getValue(item.badge)) + "." else "Pas encore débloqué.",
+                    if (unlocked) JourneyDates.sentence("Débloqué", journey.badgeDays.getValue(item.badge)) + "." else "Pas encore débloqué.",
                     style = PbText.Subtitle, color = PbColors.TextPrimary,
                 )
             }

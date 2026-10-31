@@ -118,6 +118,8 @@ Même langage, **sans curseur** : sections en cartes groupées (rayon 28 dp, fon
 
 ## Niveaux et badges
 
+> **Remplacé par le système d'XP (docs/PLAN_parcours.md, phase 1 faite le 31/10/2026)** : niveaux selon l'XP (journal Room, `xp/`), 12,5 × n × (n − 1) XP pour être niveau n, 8 badges qui rapportent de l'XP, plus de « Débloque le squat ». Les lignes ci-dessous décrivent l'ancien système (pompes à vie) et seront réécrites avec la refonte de l'onglet.
+
 - Exercices : `journey/Exercise.kt` (POMPE implémenté ; SQUAT débloqué au niveau 4 et GAINAGE prévus, non implémentés). Les stats, les défis et les niveaux parlent d'exercice ; les données existantes sont des pompes.
 - Niveaux selon le **total de pompes à vie** (défis + défis libres), compteur persistant (`journey/JourneyRepository.kt`, DataStore « journey ») initialisé avec la somme des stats existantes : 1 = 50, 2 = 100, 3 = 250, 4 = 500, 5 = 1 000, puis +750 par niveau.
 - Badges (peu, pas de gadget) : Série de 3 / 7 / 30 jours sous les limites (série de l'Accueil) ; 100 / 500 / 1 000 pompes ; Premier défi libre ; Semaine sans joker (7 jours d'affilée sans joker). Date de déblocage persistée, déblocage unique (la date ne change jamais). Le premier calcul sur un historique existant est silencieux (date inconnue, aucune célébration).

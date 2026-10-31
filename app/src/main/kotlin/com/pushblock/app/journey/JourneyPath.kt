@@ -1,10 +1,12 @@
 package com.pushblock.app.journey
 
+import com.pushblock.app.xp.XpBadge
+
 /** Un élément du chemin du Parcours (du bas vers le haut). */
 sealed interface PathItem {
     /** Niveau [level] : [LevelStatus.DONE] réussi, [LevelStatus.CURRENT] en cours, [LevelStatus.FUTURE] à venir ([ahead] = rang après le niveau en cours, 1 = le prochain). */
     data class LevelNode(val level: Int, val status: LevelStatus, val ahead: Int = 0) : PathItem
-    data class BadgeNode(val badge: Badge) : PathItem
+    data class BadgeNode(val badge: XpBadge) : PathItem
 }
 
 enum class LevelStatus { DONE, CURRENT, FUTURE }
@@ -22,14 +24,19 @@ object JourneyPath {
         else -> 0.35f
     }
 
-    /** Badges intercalés entre le niveau N et le niveau N + 1 (clé = N). */
-    private val BADGES_AFTER_LEVEL: Map<Int, List<Badge>> = mapOf(
-        1 to listOf(Badge.FIRST_FREE),
-        2 to listOf(Badge.PUSHUPS_100, Badge.STREAK_3),
-        3 to listOf(Badge.STREAK_7, Badge.WEEK_NO_JOKER),
-        4 to listOf(Badge.PUSHUPS_500),
-        5 to listOf(Badge.PUSHUPS_1000),
-        6 to listOf(Badge.STREAK_30),
+    /**
+     * Badges intercalés entre le niveau N et le niveau N + 1 (clé = N). Placement provisoire issu de docs/ref/tools/simulate_xp.py
+     * (à valider avant la phase 2a).
+     */
+    private val BADGES_AFTER_LEVEL: Map<Int, List<XpBadge>> = mapOf(
+        1 to listOf(XpBadge.FIRST_FREE),
+        5 to listOf(XpBadge.PUSHUPS_100),
+        7 to listOf(XpBadge.WEEK_NO_JOKER),
+        10 to listOf(XpBadge.STREAK_7),
+        11 to listOf(XpBadge.PUSHUPS_500),
+        15 to listOf(XpBadge.PUSHUPS_1000),
+        20 to listOf(XpBadge.STREAK_30),
+        36 to listOf(XpBadge.STREAK_100),
     )
 
     /** Du niveau 1 jusqu'à [FUTURE_LEVELS] niveaux au-dessus du niveau en cours [current], badges intercalés. */
@@ -60,8 +67,8 @@ object JourneyPath {
     fun currentIndex(items: List<PathItem>): Int =
         items.indexOfFirst { it is PathItem.LevelNode && it.status == LevelStatus.CURRENT }.coerceAtLeast(0)
 
-    /** Phrase-résumé : « 130 pompes avant le niveau 3 ». */
-    fun summary(remaining: Int, level: Int): String = "$remaining ${if (remaining > 1) "pompes" else "pompe"} avant le niveau $level"
+    /** Phrase-résumé : « 80 XP avant le niveau 4 » ([nextLevel] = niveau à atteindre). */
+    fun summary(remaining: Int, nextLevel: Int): String = "$remaining XP avant le niveau $nextLevel"
 
     /** Ligne courte sous la phrase-résumé. */
     fun subtitle(weekPushUps: Int): String =
@@ -72,8 +79,11 @@ object JourneyPath {
 object JourneyDates {
     private val FORMAT = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.FRANCE)
 
-    /** « 12 oct. 2026 » ; « » pour une date inconnue ([Journey.UNKNOWN_DAY]). */
-    fun label(epochDay: Long): String = if (epochDay == Journey.UNKNOWN_DAY) "" else java.time.LocalDate.ofEpochDay(epochDay).format(FORMAT)
+    /** Date inconnue. */
+    const val UNKNOWN_DAY = -1L
+
+    /** « 12 oct. 2026 » ; « » pour une date inconnue ([UNKNOWN_DAY]). */
+    fun label(epochDay: Long): String = if (epochDay == UNKNOWN_DAY) "" else java.time.LocalDate.ofEpochDay(epochDay).format(FORMAT)
 
     /** « Réussi le 12 oct. 2026 » (ou « Réussi » sans date), avec le verbe donné. */
     fun sentence(verb: String, epochDay: Long): String = label(epochDay).let { if (it.isEmpty()) verb else "$verb le $it" }
