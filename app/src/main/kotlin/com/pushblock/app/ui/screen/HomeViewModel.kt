@@ -123,15 +123,12 @@ class HomeViewModel : ViewModel() {
         val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(todayEpoch) else usage.weekStart
         val week = WeeklyGoals.weekTotals(stats, weekStart, todayEpoch)
         val goals = WeeklyGoals.compute(stats, weekStart, todayEpoch, thresholds, usage.anyBlocked, freeChallengesThisWeek = week.freeChallenges)
-        // Niveau d'après l'XP (journal chargé ; niveau 1 à 0 XP avant).
-        val level = xp.progress
         val zoned = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault())
         val input = HomeTilesInput(
             screenTodayMs = today.screenMs, screenLimitMs = screenLimitMin * 60_000L,
             minuteOfDay = zoned.hour * 60 + zoned.minute,
             apps = apps, challengesToday = usage.challengesToday,
             jokersLeft = usage.emergencyLeft, jokersTotal = usage.emergencyPerDay, weekJokersUsed = week.emergencies,
-            level = level, levelReachedToday = level.level > 1 && xp.levelDays[level.level] == todayEpoch,
             weekAverageScreenMs = WeeklyGoals.averageScreenMs(stats, weekStart, todayEpoch),
             weekPushUps = week.pushUps, weekGoal = config.weeklyGoal, streak = streak, bestStreak = best,
         )

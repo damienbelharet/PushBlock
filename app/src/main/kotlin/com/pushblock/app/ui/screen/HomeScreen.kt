@@ -9,6 +9,21 @@ import android.widget.Toast
 import androidx.compose.runtime.DisposableEffect
 import com.pushblock.app.home.ProtectionBanner
 import com.pushblock.app.ui.components.AlertCard
+import com.pushblock.app.ui.components.LevelBadge
+import com.pushblock.app.ui.components.ProcessShownHomeXp
+import com.pushblock.app.ui.components.rememberShownFraction
+import com.pushblock.app.xp.XpRepository
+import com.pushblock.app.xp.XpState
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import com.pushblock.app.ui.components.LevelBadgeDims
+import com.pushblock.app.ui.components.shapeScale
+import androidx.compose.ui.unit.Dp
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -134,6 +149,9 @@ fun HomeScreen(
     }
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val ui by vm.state.collectAsStateWithLifecycle()
+    val xp by XpRepository.state.collectAsStateWithLifecycle()
+    // La barre part de la dernière valeur affichée sur l'Accueil (mémoire propre, distincte de celle de l'en-tête du Parcours).
+    val shownXp = rememberShownFraction(xp.progress.fraction, xp.level, ProcessShownHomeXp)
     var perms by remember { mutableStateOf(PermissionChecker.read(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { perms = PermissionChecker.read(context) }
     // L'état du service d'accessibilité est aussi suivi en direct (retour des réglages, coupure pendant que l'Accueil est ouvert).
@@ -179,7 +197,6 @@ fun HomeScreen(
             HomeTileId.AVERAGE_SCREEN -> onOpenProgressDetail(ProgressMetricKey.SCREEN, Span.WEEK)
             HomeTileId.WEEK_PUSHUPS -> onOpenProgressDetail(ProgressMetricKey.PUSHUPS, Span.WEEK)
             HomeTileId.STREAK, HomeTileId.BEST_STREAK -> onOpenProgressDetail(ProgressMetricKey.STREAK, Span.WEEK)
-            HomeTileId.LEVEL -> onOpenJourney()
             HomeTileId.JOKERS -> askJoker()
             HomeTileId.CHALLENGES_TODAY -> startChallenge()
             HomeTileId.BLOCKED_APP -> {
@@ -205,7 +222,11 @@ fun HomeScreen(
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = PbDims.ScreenMargin).padding(top = 6.dp, bottom = 96.dp),
         ) {
-            TopRow(ui.streak, onDevTools = onDevTools, onStreak = { onOpenProgressDetail(ProgressMetricKey.STREAK, Span.DAY) })
+            HomeTopRow(
+                ui.streak, xp, shownXp, onDevTools = onDevTools,
+                onStreak = { onOpenProgressDetail(ProgressMetricKey.STREAK, Span.DAY) },
+                onLevel = { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); onOpenJourney() },
+            )
             // La rangée du haut fait 48 dp (zone tactile du chip) au lieu de 40 : l'écart sous elle perd 4 dp, le reste ne bouge pas.
             Column(Modifier.padding(top = PbDims.BlockSpacing - 4.dp), verticalArrangement = Arrangement.spacedBy(PbDims.BlockSpacing)) {
 
@@ -254,53 +275,145 @@ fun HomeScreen(
 }
 
 /**
- * Ligne du haut : pastille série à gauche, « PushBlock » au centre (7 appuis = outils développeur en debug). Le coin haut-droit
- * reste vide : il est réservé au futur avatar du compte.
+ * Ligne du haut de l'écran Progrès : « PushBlock » centré (7 appuis = outils développeur en debug), rien d'autre. La chip flamme a été
+ * retirée (la série reste accessible depuis l'Accueil et les cartes de l'écran). L'Accueil a sa propre rangée : [HomeTopRow].
  */
 @Composable
-internal fun TopRow(streak: Int, onDevTools: () -> Unit, onStreak: () -> Unit, level: (@Composable () -> Unit)? = null) {
+internal fun TopRow(onDevTools: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) { AppTitle(onDevTools) }
+}
+
+/**
+ * Rangée du haut de l'Accueil, sans fond (façon Liftoff) : à gauche le badge de niveau (tap = Parcours), « PushBlock » centré sur l'écran,
+ * le côté droit VIDE (futur avatar du compte), et la flamme de la série (tap = détail) comme élément INDÉPENDANT du badge.
+ *
+ * Règle de design (décision du 31/10/2026) : la flamme (flamme + nombre) est centrée horizontalement dans l'espace libre entre le bord droit
+ * du badge (forme et barre) et le bord gauche du titre, avec le MÊME espace des deux côtés, à toutes les échelles. Le titre reste centré sur
+ * l'écran ; si l'espace entre la fin du nombre et le titre tombe sous [HomeTopRowDims.MinFlameToTitle] (×2,0), le titre se décale vers la
+ * droite jusqu'à retrouver cette marge, et seulement si il ne tient alors plus en entier il s'abrège avec « … ». Rien ne se chevauche.
+ */
+@Composable
+internal fun HomeTopRow(
+    streak: Int, xp: XpState, shownFraction: Float, onDevTools: () -> Unit, onStreak: () -> Unit, onLevel: () -> Unit,
+    barBelow: Boolean = true, serieScale: Float = HomeTopRowDims.SerieScale,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    val titleSp = MaterialTheme.typography.titleLarge.fontSize.value
+    Layout(
+        content = {
+            LevelBadge(xp, shownFraction, onClick = onLevel, barBelow = barBelow)
+            StreakFlameContent(streak, serieScale)
+            StreakFlameTouch(streak, onStreak)
+            AppTitle(onDevTools)
+        },
+        modifier = Modifier.fillMaxWidth().testTag("home_top_row"),
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val h = constraints.maxHeight
+        val loose = Constraints(maxWidth = width, maxHeight = h)
+        val badge = measurables[0].measure(loose)
+        val content = measurables[1].measure(loose)
+        val badgeRight = LevelBadgeDims.visualWidth(fontScale, barBelow).roundToPx()
+        // Étendue d'encre de la flamme + nombre : le contenu moins la marge interne du dessin de la flamme (gauche) et du chiffre (droite).
+        val inkStart = HomeTopRowDims.flameInkInsetStart(fontScale, serieScale).roundToPx()
+        // Marges d'encre des textes, proportionnelles à leur taille (mesurées : chiffre « 1 » ≈ 0,16 em à droite, « P » du titre ≈ 0,08 em à gauche).
+        // Tailles de police RÉELLES en px : la conversion sp → px d'Android est non linéaire (agrandissement moindre pour les grands textes).
+        val numberPx = HomeTopRowDims.NumberSp.sp.toPx() * serieScale
+        val numberEnd = (HomeTopRowDims.NumberInkEndEm * numberPx).roundToInt()
+        val titleStart = (HomeTopRowDims.TitleInkStartEm * titleSp.sp.toPx()).roundToInt()
+        val inkW = (content.width - inkStart - numberEnd).coerceAtLeast(0)
+        val minGap = HomeTopRowDims.MinFlameToTitle.roundToPx()
+        val natural = measurables[3].maxIntrinsicWidth(Constraints.Infinity)
+        // Titre centré sur l'écran ; décalé vers la droite seulement si la marge minimale ne tient pas.
+        val centeredX = (width - minOf(natural, width)) / 2
+        val neededX = badgeRight + 2 * minGap + inkW - titleStart
+        val titleX = maxOf(centeredX, neededX).coerceAtMost(width)
+        val title = measurables[3].measure(Constraints(maxWidth = minOf(natural, (width - titleX).coerceAtLeast(0)), maxHeight = h))
+        // Flamme : espace égal des deux côtés entre le badge et le titre (encre à encre).
+        val gap = (titleX + titleStart - badgeRight - inkW) / 2
+        val contentX = badgeRight + gap - inkStart
+        val zoneW = maxOf(48.dp.roundToPx(), content.width)
+        val zoneH = maxOf(48.dp.roundToPx(), content.height)
+        val touch = measurables[2].measure(Constraints.fixed(zoneW, zoneH))
+        val height = maxOf(48.dp.roundToPx(), badge.height, zoneH, title.height)
+        layout(width, height) {
+            badge.placeRelative(0, (height - badge.height) / 2)
+            content.placeRelative(contentX, (height - content.height) / 2)
+            touch.placeRelative(contentX + (content.width - zoneW) / 2, (height - zoneH) / 2)
+            title.placeRelative(titleX, (height - title.height) / 2)
+        }
+    }
+}
+
+/** Cotes de la rangée du haut de l'Accueil (flamme et nombre mesurés sur `docs/ref/liftoff/06_rangee_haut.png`, prise à ×1,3 ; 1 px = 1/3 dp). */
+internal object HomeTopRowDims {
+    /** Marge minimale entre la fin du nombre et le titre. */
+    val MinFlameToTitle = 16.dp
+    /**
+     * Icône de flamme, marge d'encre à gauche et flamme → nombre : valeurs à l'échelle de police ×1,0, multipliées par `shapeScale(fontScale)`
+     * (même loi que la forme du badge) puis par le facteur de taille de la série. Calées pour que ×1,3 donne 33 dp d'icône (encre ≈ 22 × 23 dp,
+     * contre 21,3 × 24,3 dp sur Liftoff, prise à ×1,3).
+     */
+    val FlameIconBase = 28.7.dp
+    val FlameInkInsetStartBase = 4.8.dp
+    val FlameToNumberBase = 2.6.dp
+    fun flameIcon(fontScale: Float, k: Float = SerieScale): Dp = FlameIconBase * shapeScale(fontScale) * k
+    fun flameInkInsetStart(fontScale: Float, k: Float = SerieScale): Dp = FlameInkInsetStartBase * shapeScale(fontScale) * k
+    fun flameToNumber(fontScale: Float, k: Float = SerieScale): Dp = FlameToNumberBase * shapeScale(fontScale) * k
+    /** Facteur de taille de la flamme ET du nombre (proportions inchangées entre eux) : 1,0 = taille de la phase B ; 1,15 retenu par Damien (31/10/2026). */
+    const val SerieScale = 1.15f
+    /** Marge d'encre à droite du chiffre « 1 » et à gauche du « P » du titre, en em (mesurées sur les captures ×1,0 / 1,3 / 2,0). */
+    const val NumberInkEndEm = 0.205f
+    const val TitleInkStartEm = 0.08f
+    /** Taille du nombre : chiffre de 13,3 dp de haut à ×1,3 sur Liftoff (hauteur du chiffre ≈ 0,7 × taille × échelle de police). */
+    val NumberSp = 14.5f
+}
+
+/** Titre « PushBlock » (7 appuis = outils développeur en debug seulement). */
+@Composable
+private fun AppTitle(onDevTools: () -> Unit) {
     val context = LocalContext.current
     var taps by remember { mutableIntStateOf(0) }
     var lastTapMs by remember { mutableLongStateOf(0L) }
-    // À partir de ×1,5 avec le badge de niveau, le titre cède la place : il passe à gauche de l'espace restant (et s'abrège) au lieu de chevaucher.
-    val wide = level != null && LocalDensity.current.fontScale >= 1.5f
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Deux côtés de même poids : le titre reste centré sans que la pastille puisse le recouvrir.
-        Row(if (wide) Modifier else Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            // Zone tactile de 48 dp mini autour du chip (taille visuelle inchangée) ; l'ondulation suit la forme du chip.
-            val source = remember { MutableInteractionSource() }
-            Box(
-                Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onStreak)
-                    .semantics(mergeDescendants = true) { contentDescription = HomeLogic.streakChipDescription(streak) },
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Box(Modifier.clip(RoundedCornerShape(PbDims.BadgeRadius)).indication(source, ripple())) {
-                    PbBadge(
-                        "$streak", if (streak > 0) BadgeKind.SUCCESS else BadgeKind.NEUTRAL, Modifier,
-                        Icons.Filled.LocalFireDepartment, if (streak > 0) PbColors.Flame else PbColors.TextSecondary,
-                    )
-                }
+    Text(
+        "PushBlock", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            if (!BuildConfig.DEBUG) return@clickable // release : pas d'outils développeur
+            val now = System.currentTimeMillis()
+            taps = if (now - lastTapMs > 2_000L) 1 else taps + 1
+            lastTapMs = now
+            val left = DEV_TAPS - taps
+            when {
+                left <= 0 -> { taps = 0; onDevTools() }
+                left <= 3 -> Toast.makeText(context, "Encore $left appui(s) pour les outils développeur", Toast.LENGTH_SHORT).show()
             }
-            level?.invoke() // badge de niveau (phase 3), à droite de la chip flamme
-        }
-        Text(
-            "PushBlock", style = MaterialTheme.typography.titleLarge, color = PbColors.TextPrimary, textAlign = if (wide) TextAlign.Start else TextAlign.Center,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = (if (wide) Modifier.weight(1f).padding(start = 8.dp) else Modifier).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                if (!BuildConfig.DEBUG) return@clickable // release : pas d'outils développeur
-                val now = System.currentTimeMillis()
-                taps = if (now - lastTapMs > 2_000L) 1 else taps + 1
-                lastTapMs = now
-                val left = DEV_TAPS - taps
-                when {
-                    left <= 0 -> { taps = 0; onDevTools() }
-                    left <= 3 -> Toast.makeText(context, "Encore $left appui(s) pour les outils développeur", Toast.LENGTH_SHORT).show()
-                }
-            },
-        )
-        if (!wide) Spacer(Modifier.weight(1f))
+        },
+    )
+}
+
+/** Flamme de la série, sans fond ni pilule : flamme orange (grise à 0) et nombre seul (dessin seul, sans sémantique). */
+@Composable
+internal fun StreakFlameContent(streak: Int, serieScale: Float = HomeTopRowDims.SerieScale) {
+    val fontScale = LocalDensity.current.fontScale
+    Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HomeTopRowDims.flameToNumber(fontScale, serieScale))) {
+        Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(HomeTopRowDims.flameIcon(fontScale, serieScale)).testTag("home_streak_icon"), tint = if (streak > 0) PbColors.StreakFlame else PbColors.StreakFlameOff)
+        Text("$streak", Modifier.testTag("home_streak_count"), color = PbColors.StreakText, fontSize = with(LocalDensity.current) { (HomeTopRowDims.NumberSp.sp.toPx() * serieScale).toSp() }, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }
+}
+
+/** Zone tactile de la flamme (≥ 48 dp, posée par la rangée autour du dessin) : son propre élément TalkBack, rôle bouton. */
+@Composable
+internal fun StreakFlameTouch(streak: Int, onClick: () -> Unit) {
+    Box(
+        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
+            .testTag("home_streak")
+            .clearAndSetSemantics {
+                contentDescription = HomeLogic.streakFlameDescription(streak)
+                role = Role.Button
+                onClick(label = null) { onClick(); true }
+            },
+    )
 }
 
 /** Carte « Temps restant » : une ligne par appli surveillée, barre colorée selon la limite ; bloquée = badge rouge. */

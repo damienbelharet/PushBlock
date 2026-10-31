@@ -1,0 +1,13 @@
+variante;échelle;niveau;série;facteur série;marge d'encre minimale (% de la forme)
+dessous;×1.0;niveau 10;série 1;série×1.15;28.1 %
+dessous;×1.3;niveau 10;série 1;série×1.15;24.5 %
+dessous;×1.5;niveau 10;série 1;série×1.15;24.2 %
+dessous;×2.0;niveau 10;série 1;série×1.15;25.4 %
+dessous;×1.0;niveau 50;série 1;série×1.15;11.5 %
+dessous;×1.3;niveau 50;série 1;série×1.15;10.0 %
+dessous;×1.5;niveau 50;série 1;série×1.15;10.8 %
+dessous;×2.0;niveau 50;série 1;série×1.15;6.7 %
+dessous;×1.0;niveau 120;série 1;série×1.15;12.5 %
+dessous;×1.3;niveau 120;série 1;série×1.15;10.9 %
+dessous;×1.5;niveau 120;série 1;série×1.15;10.8 %
+dessous;×2.0;niveau 120;série 1;série×1.15;7.5 %

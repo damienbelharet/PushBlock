@@ -7,14 +7,13 @@ import org.junit.Test
 
 class HomeTilesTest {
     private val min = 60_000L
-    private val level = LevelProgress(level = 2, total = 60, from = 50, to = 100)
     private fun row(used: Long, thr: Long = 15 * min, blocked: Boolean = false, jokerLeft: Long = 0L) =
         AppRow("a", "Insta", used, thr, blocked, jokerLeftMs = jokerLeft, jokerTotalMs = 5 * min)
 
     private fun input(
         screen: Long = 60 * min, limit: Long = 180 * min, minute: Int = 12 * 60, apps: List<AppRow> = listOf(row(0)),
-        challenges: Int = 0, left: Int = 2, total: Int = 2, weekJokers: Int = 0, reachedToday: Boolean = false, avg: Long = 90 * min,
-    ) = HomeTilesInput(screen, limit, minute, apps, challenges, left, total, weekJokers, level, reachedToday, avg)
+        challenges: Int = 0, left: Int = 2, total: Int = 2, weekJokers: Int = 0, avg: Long = 90 * min,
+    ) = HomeTilesInput(screen, limit, minute, apps, challenges, left, total, weekJokers, avg)
 
     @Test fun screenFillIsBudgetLeft() {
         assertEquals(2f / 3, HomeTiles.screenToday(input()).fill, 0.001f)
@@ -56,11 +55,6 @@ class HomeTilesTest {
     @Test fun jokersSealWhenNoneUsedThisWeek() {
         assertTrue(HomeTiles.jokers(input(weekJokers = 0)).rewarded)
         assertFalse(HomeTiles.jokers(input(left = 1, weekJokers = 1)).rewarded)
-    }
-
-    @Test fun levelFillAndSeal() {
-        assertEquals(0.2f, HomeTiles.level(input()).fill, 0.001f)
-        assertTrue(HomeTiles.level(input(reachedToday = true)).rewarded)
     }
 
     @Test fun averageScreenComparedToLimit() {

@@ -75,7 +75,6 @@ private fun TilesNormalPreview() = Surface {
         tile(TileTone.RED, TileIcon.APP, "Bloquée", "Instagram", 0f),
         tile(TileTone.BLUE, TileIcon.JOKER, "1 restant", "Jokers", 0.5f),
         tile(TileTone.GRAY, TileIcon.JOKER, "0 restant", "Jokers", 0f),
-        tile(TileTone.BLUE, TileIcon.LEVEL, "60 / 100", "Niveau 2", 0.2f),
         tile(TileTone.PURPLE, TileIcon.AVERAGE, "2 h 05", "Écran moy./jour", 0.3f),
         tile(TileTone.TEAL, TileIcon.CHALLENGES, "3", "Défis du jour", 1f),
     )
@@ -88,7 +87,6 @@ private fun TilesRewardPreview() = Surface {
         tile(TileTone.PURPLE, TileIcon.SCREEN, "1 h 12", "Écran du jour", 0.6f, rewarded = true),
         tile(TileTone.GREEN, TileIcon.APP, "10 min", "Instagram", 0.66f, rewarded = true),
         tile(TileTone.BLUE, TileIcon.JOKER, "2 restants", "Jokers", 1f, rewarded = true),
-        tile(TileTone.BLUE, TileIcon.LEVEL, "100 / 250", "Niveau 3", 0f, rewarded = true),
         tile(TileTone.PURPLE, TileIcon.AVERAGE, "1 h 40", "Écran moy./jour", 0.4f, rewarded = true),
     )
 }

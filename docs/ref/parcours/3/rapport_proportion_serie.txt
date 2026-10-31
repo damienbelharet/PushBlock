@@ -1,0 +1,4 @@
+facteur;police du nombre (px);hauteur de ligne du nombre (px);icône (px);icône / police
+1.00;57.45;96.0;99.0;1.723
+1.15;66.07;87.0;114.0;1.726
+1.30;74.68;87.0;129.0;1.727

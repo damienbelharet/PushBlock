@@ -76,7 +76,7 @@ fun ProgressHubScreen(onOpen: (String, Span) -> Unit, onDevTools: () -> Unit) {
         Modifier.fillMaxSize().background(PbColors.Background).statusBarsPadding().verticalScroll(rememberScrollState())
             .padding(top = 6.dp, bottom = 24.dp),
     ) {
-        Box(Modifier.padding(horizontal = 16.dp)) { TopRow(inputs.streak, onDevTools, onStreak = { onOpen(ProgressMetricKey.STREAK, Span.DAY) }) }
+        Box(Modifier.padding(horizontal = 16.dp)) { TopRow(onDevTools) }
         SectionTitle("Temps d'écran", first = true)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ProgressMetrics.screenKeys(inputs).forEach { key -> HubCard(key, inputs, Span.DAY, onOpen) }

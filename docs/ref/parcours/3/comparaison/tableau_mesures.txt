@@ -1,0 +1,46 @@
+=== variante dessous (retenue) ===
+Mesures ×1,0 — app/build/outputs/roborazzi/home/home_dessous_x1_0_L10.png  (tolérance ±5 %)
+Grandeur                                                  | Référence Liftoff | PushBlock | Écart | Verdict
+Flamme : hauteur d'encre (dp)                             |  (×1,3 seulement) |      23.7 |        — | info
+Nombre : hauteur du chiffre (dp)                          |  (×1,3 seulement) |      10.3 |        — | info
+Règle : espace badge → flamme / nombre → titre égaux (dp) |       égaux ±1 dp | 47.0 / 47.7 |  +0.7 dp | OK
+Règle : nombre → titre ≥ 16 dp                            |            ≥ 16.0 |      47.7 | +31.7 dp | OK
+Barre : épaisseur (dp)                                    |          spec 4.0 |       4.0 |  +0.0 dp | OK
+Barre dessous : longueur = largeur de la forme (dp)       |         spec 31.0 |      32.0 |  +1.0 dp | OK
+Forme : taille d'encre (dp, 32 × shapeScale = 32.0)       |         spec 32.0 |      31.0 |  -1.0 dp | OK
+
+=== variante dessous (retenue) ===
+Mesures ×1,3 — app/build/outputs/roborazzi/home/home_dessous_x1_3_L10.png  (tolérance ±5 %)
+Grandeur                                                  | Référence Liftoff | PushBlock | Écart | Verdict
+Flamme : hauteur d'encre (dp)                             |              24.3 |      23.7 |   -2.7 % | OK
+Flamme : largeur d'encre (dp)                             |              21.3 |      21.7 |   +1.6 % | OK
+Nombre : hauteur du chiffre (dp)                          |              13.3 |      13.3 |   +0.0 % | OK
+Flamme → nombre (dp)                                      |              10.0 |      10.3 |   +3.3 % | OK
+Règle : espace badge → flamme / nombre → titre égaux (dp) |       égaux ±1 dp | 39.3 / 40.3 |  +1.0 dp | OK
+Règle : nombre → titre ≥ 16 dp                            |            ≥ 16.0 |      40.3 | +24.3 dp | OK
+Barre : épaisseur (dp)                                    |          spec 4.0 |       4.0 |  +0.0 dp | OK
+Barre dessous : longueur = largeur de la forme (dp)       |         spec 35.3 |      36.7 |  +1.3 dp | OK
+Forme : taille d'encre (dp, 32 × shapeScale = 36.8)       |         spec 36.8 |      35.3 |  -1.5 dp | OK
+
+=== variante dessous (retenue) ===
+Mesures ×1,5 — app/build/outputs/roborazzi/home/home_dessous_x1_5_L10.png  (tolérance ±5 %)
+Grandeur                                                  | Référence Liftoff | PushBlock | Écart | Verdict
+Flamme : hauteur d'encre (dp)                             |  (×1,3 seulement) |      23.7 |        — | info
+Nombre : hauteur du chiffre (dp)                          |  (×1,3 seulement) |      16.0 |        — | info
+Règle : espace badge → flamme / nombre → titre égaux (dp) |       égaux ±1 dp | 34.0 / 35.3 |  +1.3 dp | OK
+Règle : nombre → titre ≥ 16 dp                            |            ≥ 16.0 |      35.3 | +19.3 dp | OK
+Barre : épaisseur (dp)                                    |          spec 4.0 |       4.0 |  +0.0 dp | OK
+Barre dessous : longueur = largeur de la forme (dp)       |         spec 38.7 |      40.0 |  +1.3 dp | OK
+Forme : taille d'encre (dp, 32 × shapeScale = 40.0)       |         spec 40.0 |      38.7 |  -1.3 dp | OK
+
+=== variante dessous (retenue) ===
+Mesures ×2,0 — app/build/outputs/roborazzi/home/home_dessous_x2_0_L10.png  (tolérance ±5 %)
+Grandeur                                                  | Référence Liftoff | PushBlock | Écart | Verdict
+Flamme : hauteur d'encre (dp)                             |  (×1,3 seulement) |      23.7 |        — | info
+Nombre : hauteur du chiffre (dp)                          |  (×1,3 seulement) |      19.0 |        — | info
+Règle : espace badge → flamme / nombre → titre égaux (dp) |       égaux ±1 dp | 22.3 / 22.3 |  +0.0 dp | OK
+Règle : nombre → titre ≥ 16 dp                            |            ≥ 16.0 |      22.3 |  +6.3 dp | OK
+Barre : épaisseur (dp)                                    |          spec 4.0 |       4.0 |  +0.0 dp | OK
+Barre dessous : longueur = largeur de la forme (dp)       |         spec 43.0 |      44.7 |  +1.7 dp | OK
+Forme : taille d'encre (dp, 32 × shapeScale = 44.8)       |         spec 44.8 |      43.0 |  -1.8 dp | OK
+

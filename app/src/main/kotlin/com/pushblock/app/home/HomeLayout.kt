@@ -4,7 +4,7 @@ package com.pushblock.app.home
 enum class HomeRing { DAILY, WEEKLY }
 
 /** Tuiles disponibles. L'ordre de l'enum est celui du catalogue (écran « Modifier l'accueil »). */
-enum class HomeTileId { SCREEN_TODAY, BLOCKED_APP, JOKERS, LEVEL, AVERAGE_SCREEN, CHALLENGES_TODAY, WEEK_PUSHUPS, STREAK, BEST_STREAK }
+enum class HomeTileId { SCREEN_TODAY, BLOCKED_APP, JOKERS, AVERAGE_SCREEN, CHALLENGES_TODAY, WEEK_PUSHUPS, STREAK, BEST_STREAK }
 
 /** Type de page : un anneau + 3 tuiles empilées, ou une grille de 6 tuiles (2 colonnes × 3 lignes) sans anneau. */
 enum class PageType(val slots: Int) { RING_TILES(3), GRID(6) }
@@ -123,7 +123,7 @@ data class HomeLayout(val pages: List<HomePage>) {
 
     /**
      * Format de stockage : pages séparées par « ; », « TYPE:ANNEAU:EMPLACEMENTS », vide = « _ »
-     * (ex. « RING_TILES:DAILY:SCREEN_TODAY,_,JOKERS;GRID:_:LEVEL,_,_,_,_,_ »).
+     * (ex. « RING_TILES:DAILY:SCREEN_TODAY,_,JOKERS;GRID:_:STREAK,_,_,_,_,_ »).
      */
     fun encode(): String = pages.joinToString(";") { p ->
         p.type.name + ":" + (p.ring?.name ?: EMPTY) + ":" + p.tiles.joinToString(",") { it?.name ?: EMPTY }
@@ -133,12 +133,13 @@ data class HomeLayout(val pages: List<HomePage>) {
         const val MIN_PAGES = 1
         const val MAX_PAGES = 4
         private const val EMPTY = "_"
+        private const val RETIRED_LEVEL_TILE = "LEVEL"
 
         /** Disposition d'origine : les deux pages de l'Accueil d'avant la personnalisation. */
         val DEFAULT = HomeLayout(
             listOf(
                 HomePage.ringPage(HomeRing.DAILY, HomeTileId.SCREEN_TODAY, HomeTileId.BLOCKED_APP, HomeTileId.JOKERS),
-                HomePage.ringPage(HomeRing.WEEKLY, HomeTileId.LEVEL, HomeTileId.AVERAGE_SCREEN, HomeTileId.CHALLENGES_TODAY),
+                HomePage.ringPage(HomeRing.WEEKLY, HomeTileId.WEEK_PUSHUPS, HomeTileId.AVERAGE_SCREEN, HomeTileId.CHALLENGES_TODAY),
             ),
         )
 
@@ -153,7 +154,8 @@ data class HomeLayout(val pages: List<HomePage>) {
                 if (f.size != 3) return@mapNotNull null
                 val type = PageType.entries.firstOrNull { it.name == f[0] } ?: return@mapNotNull null
                 val ring = HomeRing.entries.firstOrNull { it.name == f[1] }
-                val tiles = f[2].split(',').map { n -> HomeTileId.entries.firstOrNull { it.name == n } }
+                // Tuile « Niveau » retirée (le niveau vit dans le badge de la rangée du haut) : les suivantes remontent, sans trou.
+                val tiles = f[2].split(',').filter { it != RETIRED_LEVEL_TILE }.map { n -> HomeTileId.entries.firstOrNull { it.name == n } }
                 HomePage(type, ring, tiles).padded()
             }
             return HomeLayout(pages).normalized()

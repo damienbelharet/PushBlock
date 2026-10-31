@@ -71,6 +71,10 @@ object PbColors {
     val CardReached = Color(0xFF1E1F20)
     val CardUpcoming = Color(0xFF1A1B1C)
     val CheckGreen = Color(0xFF82DA8A)
+    /** Série de l'Accueil : flamme orange (grise à 0) et nombre. */
+    val StreakFlame = Color(0xFFFFAD5C)
+    val StreakFlameOff = Color(0xFF8A9190)
+    val StreakText = Color(0xFFE2E2E2)
     val HeaderBarTrack = Color(0xFF2A2B2C)
     val ParcoursTextMuted = Color(0xFFA9B1B0)
     val ParcoursTextFaint = Color(0xFF8A9190)

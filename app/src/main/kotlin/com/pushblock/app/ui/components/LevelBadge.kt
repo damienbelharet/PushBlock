@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -21,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pushblock.app.journey.ParcoursText
@@ -35,24 +35,46 @@ fun levelBadgeSentence(xp: XpState): String {
     return "Rang ${Rank.of(xp.level).title}, niveau ${p.level}, ${ParcoursText.xpText(p.xpInto)} sur ${ParcoursText.xpText(p.xpSpan)} XP, ouvrir le Parcours"
 }
 
+/** Cotes du badge de niveau : forme 32 dp × [shapeScale], barre de 4 dp, 36 dp de long quand elle est à droite (même largeur que la forme dessous). */
+object LevelBadgeDims {
+    val Shape = 32.dp
+    val BarLength = 36.dp
+    val BarGap = 4.dp
+    val BarSideGap = 6.dp
+
+    /** Largeur VISUELLE du badge (forme + barre), sans la zone tactile de 48 dp qui peut la dépasser. */
+    fun visualWidth(fontScale: Float, barBelow: Boolean): Dp {
+        val shape = Shape * shapeScale(fontScale)
+        return if (barBelow) shape else shape + BarSideGap + BarLength
+    }
+}
+
 /**
  * Badge de niveau de l'Accueil (phase 3) : forme du rang (couleur du rang, prisme pour Gigachad) avec le niveau dedans, ~32 dp, et une fine
- * barre d'XP bleue de 4 dp ([shownFraction] déjà animée) à droite ; à partir de ×1,5 la barre passe sous la forme (rien ne déborde sur le titre).
+ * barre d'XP bleue de 4 dp ([shownFraction] déjà animée), SOUS la forme ([barBelow], même largeur) ou à sa droite.
  * Un seul élément TalkBack, rôle bouton. [onClick] ouvre le Parcours (l'appelant donne l'haptique).
  */
 @Composable
-fun LevelBadge(xp: XpState, shownFraction: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun LevelBadge(xp: XpState, shownFraction: Float, onClick: () -> Unit, modifier: Modifier = Modifier, barBelow: Boolean = true) {
     val rank = Rank.of(xp.level)
     val fontScale = LocalDensity.current.fontScale
     val shape = 32.dp * shapeScale(fontScale)
-    val stacked = fontScale >= 1.5f
+    val stacked = barBelow
     val p = xp.progress
+    // Le numéro grandit avec la police mais reste plafonné à une part de la forme (≈ celle de l'en-tête du Parcours, 0,41 à ×1,0 → 0,54 à ×2,0).
+    val density = LocalDensity.current
+    val digits = if (p.level >= 100) 3 else 2
+    val numberSize = with(density) {
+        val wanted = (if (digits >= 3) 11.sp else 14.sp).toDp()
+        // La couronne (Gigachad) n'a que sa bande basse pour le numéro : plafond un peu plus bas.
+        minOf(wanted, shape * (if (digits >= 3) 0.36f else if (rank == Rank.GIGACHAD) 0.38f else 0.5f)).toPx().toSp()
+    }
     val content: @Composable () -> Unit = {
         RankBadge(
-            rank, shape, rankColor(rank), Modifier.testTag("home_level_shape"), "${p.level}", if (p.level >= 100) 11.sp else 14.sp,
+            rank, shape, rankColor(rank), Modifier.testTag("home_level_shape"), "${p.level}", numberSize,
             numberColor = rankOnColor(rank), brush = rankBrush(rank),
         )
-        XpBar(shownFraction, 4.dp, PbColors.HeaderBarTrack, PbColors.XpAccent, Modifier.width(if (stacked) shape else 36.dp).testTag("home_level_bar"))
+        XpBar(shownFraction, 4.dp, PbColors.HeaderBarTrack, PbColors.XpAccent, Modifier.width(if (stacked) shape else LevelBadgeDims.BarLength).testTag("home_level_bar"))
     }
     val semantics = Modifier
         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -65,8 +87,8 @@ fun LevelBadge(xp: XpState, shownFraction: Float, onClick: () -> Unit, modifier:
             onClick(label = null) { onClick(); true }
         }
     if (stacked) {
-        Column(modifier.then(semantics), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) { content() }
+        Column(modifier.then(semantics), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(LevelBadgeDims.BarGap, Alignment.CenterVertically)) { content() }
     } else {
-        Row(modifier.then(semantics).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+        Row(modifier.then(semantics), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LevelBadgeDims.BarSideGap)) { content() }
     }
 }

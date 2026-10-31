@@ -4,7 +4,7 @@ package com.pushblock.app.home
 enum class TileTone { PURPLE, GREEN, AMBER, RED, BLUE, TEAL, GRAY, SKY, ORANGE, AMBER_DARK }
 
 /** Icône d'une tuile (choisie par l'interface). */
-enum class TileIcon { SCREEN, APP, JOKER, LEVEL, AVERAGE, CHALLENGES, PUSHUPS, FLAME, TROPHY }
+enum class TileIcon { SCREEN, APP, JOKER, AVERAGE, CHALLENGES, PUSHUPS, FLAME, TROPHY }
 
 /**
  * État d'une tuile tel que l'interface l'affiche, sans autre calcul.
@@ -40,9 +40,6 @@ data class HomeTilesInput(
     val jokersTotal: Int,
     /** Jokers utilisés depuis le lundi de la semaine (statistiques). */
     val weekJokersUsed: Int,
-    val level: LevelProgress,
-    /** Le niveau en cours vient d'être précédé d'un niveau réussi aujourd'hui. */
-    val levelReachedToday: Boolean,
     val weekAverageScreenMs: Long,
     /** Pompes de la semaine (lundi → aujourd'hui) et objectif hebdomadaire. */
     val weekPushUps: Int = 0,
@@ -101,11 +98,6 @@ object HomeTiles {
         )
     }
 
-    fun level(i: HomeTilesInput): TileUiState = TileUiState(
-        TileTone.BLUE, TileIcon.LEVEL, "${i.level.xpInto} / ${i.level.xpSpan}", "Niveau ${i.level.level} · XP",
-        fill = i.level.fraction, rewarded = i.levelReachedToday,
-    )
-
     fun averageScreen(i: HomeTilesInput): TileUiState {
         val label = "Écran moy./jour"
         if (i.weekAverageScreenMs <= 0L) return TileUiState(TileTone.GRAY, TileIcon.AVERAGE, "—", label, fill = 0f, noData = true)
@@ -143,7 +135,6 @@ object HomeTiles {
         HomeTileId.SCREEN_TODAY -> screenToday(i)
         HomeTileId.BLOCKED_APP -> blockedApp(i)
         HomeTileId.JOKERS -> jokers(i)
-        HomeTileId.LEVEL -> level(i)
         HomeTileId.AVERAGE_SCREEN -> averageScreen(i)
         HomeTileId.CHALLENGES_TODAY -> challengesToday(i)
         HomeTileId.WEEK_PUSHUPS -> weekPushUps(i)

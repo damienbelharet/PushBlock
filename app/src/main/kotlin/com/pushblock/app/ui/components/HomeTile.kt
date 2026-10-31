@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.HourglassTop
@@ -85,7 +84,6 @@ private fun TileIcon.vector(): ImageVector = when (this) {
     TileIcon.SCREEN -> Icons.Filled.PhoneAndroid
     TileIcon.APP -> Icons.Filled.HourglassTop
     TileIcon.JOKER -> Icons.Filled.Style
-    TileIcon.LEVEL -> Icons.Filled.Flag
     TileIcon.AVERAGE -> Icons.Filled.BarChart
     TileIcon.CHALLENGES -> Icons.Filled.Bolt
     TileIcon.PUSHUPS -> Icons.Filled.FitnessCenter

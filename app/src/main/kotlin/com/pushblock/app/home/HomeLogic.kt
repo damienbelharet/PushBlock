@@ -151,6 +151,10 @@ object HomeLogic {
     }
 
     /** Description d'accessibilité du chip flamme : « Série : 0 jour. Voir le détail », « … 1 jour … », « … N jours … ». */
+    /** TalkBack de la flamme de l'Accueil : « Série de 1 jour, ouvrir le détail ». */
+    fun streakFlameDescription(streak: Int): String =
+        if (streak <= 0) "Aucune série, ouvrir le détail" else "Série de $streak ${if (streak > 1) "jours" else "jour"}, ouvrir le détail"
+
     fun streakChipDescription(streak: Int): String = "Série : $streak ${if (streak > 1) "jours" else "jour"}. Voir le détail"
 
     /** « N jours d'affilée sous tes limites. » (ou invitation à lancer la série). */

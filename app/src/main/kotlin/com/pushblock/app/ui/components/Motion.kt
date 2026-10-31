@@ -70,6 +70,9 @@ class ShownXpMemory {
 
 val ProcessShownXp = ShownXpMemory()
 
+/** Idem pour la barre du badge de niveau de l'Accueil. */
+val ProcessShownHomeXp = ShownXpMemory()
+
 /**
  * Part de barre d'XP à dessiner : anime depuis la valeur précédemment affichée vers [target] (depuis 0 la première fois ou après un changement de
  * niveau), ou la pose directement quand les animations sont coupées. Une seule valeur pour l'en-tête et l'anneau du niveau courant.
