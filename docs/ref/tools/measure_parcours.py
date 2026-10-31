@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tableau de mesures « Référence / PushBlock / écart » de l'onglet Parcours (docs/PLAN_parcours.md §3.7).
 
-usage : python3 -I docs/ref/tools/measure_parcours.py [capture_pushblock.png] [measures.json]
+usage : python3 -I docs/ref/tools/measure_parcours.py [capture_pushblock.png] [measures.json] [x0,x1,y0,y1 du libellé du niveau courant]
         (défaut : captures et mesures JVM de app/build/outputs/roborazzi/parcours/, à ×1,3)
 
 Références : docs/ref/liftoff/02_carte_levels.jpeg (forme de niveau de l'en-tête, ±5 % de la largeur d'écran) et
@@ -50,7 +50,7 @@ def pushblock_header_shape_ratio(path):
     im = load(path)
     r, g, b = im[..., 0], im[..., 1], im[..., 2]
     teal = (abs(r - 0x43) < 14) & (abs(g - 0xDC) < 14) & (abs(b - 0xD0) < 14)  # cookie teal de l'en-tête (haut gauche)
-    x0, y0, x1, y1 = bbox(teal[:300, :280])  # à gauche de la barre d'XP (qui commence après)
+    x0, y0, x1, y1 = bbox(teal[:460, :280])  # à gauche de la barre d'XP (qui commence après) ; assez haut pour la barre d'état du téléphone
     w = x1 - x0
     return w / im.shape[1], w, im.shape[1]
 
@@ -92,6 +92,13 @@ def ref_cut_transition():
     return max(full - first, 0)
 
 
+def label_lines(path, box):
+    """Lignes de texte du libellé du niveau courant sur la capture PushBlock, dans la zone « x0,x1,y0,y1 » (px) : compte des bandes de texte clair."""
+    x0, x1, y0, y1 = (int(v) for v in box.split(","))
+    gray = load(path).sum(-1) / 3
+    return bands((gray[y0:y1, x0:x1] > 150).any(axis=1))
+
+
 def row(label, ref, pb, delta, verdict):
     return f"| {label} | {ref} | {pb} | {delta} | {verdict} |"
 
@@ -114,7 +121,7 @@ def main():
     print(row("Forme de niveau de l'en-tête / largeur d'écran (Liftoff 02)", f"{rr:.4f} ({rw} / {rW} px)", f"{pr:.4f} ({pw} / {pW} px)", f"{d:+.1f} %", "OK" if abs(d) <= 5 else "HORS TOLÉRANCE"))
 
     lines, _ = ref_label_lines()
-    ours = m["currentTitleLines"] + m["currentLineLines"]
+    ours = label_lines(cap, sys.argv[3]) if len(sys.argv) > 3 else m["currentTitleLines"] + m["currentLineLines"]
     print(row("Lignes du libellé du niveau courant à ×1,3 (parcours 01)", f"{lines}", f"{ours}", f"{ours - lines:+d}", "défaut corrigé" if ours < lines else "pas corrigé"))
 
     ref_w = 150 * 3  # NODE_TEXT_WIDTH = 150 dp de l'ancien code, à 3 px/dp

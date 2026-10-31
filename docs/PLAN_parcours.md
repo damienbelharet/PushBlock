@@ -10,11 +10,13 @@ Mêmes interdits que `PLAN_progress.md` et `PLAN_objectifs.md` : pas de `font_sc
 - [x] Phase 1 — moteur d'XP + tests — **codée, 470 tests au vert (dont 55 nouveaux), installée sur le téléphone ; en attente de ta validation** (bilan §2bis)
 - [x] Phase 2a — Parcours : liste, chemin, nœuds, en-tête — **codée, 564 tests au vert ; captures JVM faites ; captures téléphone en attente (téléphone débranché au moment de la livraison)** (bilan §3.8)
 - [x] Mini-phase 2a′ (faite avec la 2a) — ligne secondaire du détail de la Série et indication « Ne rapporte pas d'XP de jour validé » dans le choix des applis
-- [ ] Phase 2b — Parcours : interactions, animations, TalkBack
-- [ ] Phase 3 — badge de niveau sur l'Accueil
-- [ ] Phase 4 — écran de montée de niveau
+- **Changement de conception (31/10/2026)** : les badges **quittent le chemin** et deviennent une **collection à paliers** séparée (§1ter). La phase 2a ci-dessus reste conservée (tracé, en-tête, police, animations, tests, textes de l'objectif 7 jours, mini-phase 2a′) ; seul le placement des badges sur le chemin et le nœud mystère sont repris. **Phases restructurées** :
+- [x] Phase 2a″ — **faite : forme « arche » retenue, 567 tests au vert, installée, captures téléphone à ×1,3 dans `docs/ref/parcours/2a2_*.png`, en attente de ta validation** — corrections du chemin (§3ter) : plus de badge sur le chemin, nœud récompense (gemme ou arche, à choisir sur capture JVM), espacement resserré, anneau du niveau courant sans pointillé visible ; installation, captures téléphone à ×1,3, `measure_parcours.py`
+- [ ] Phase 2b — collection de badges à paliers (§1ter, §4) + feuille de détail enrichie des nœuds du chemin (progression, XP, haptique, tremblement, animation d'obtention) + entrée « Badges · N / 23 » de l'en-tête
+- [ ] Phase 3 — tuile Niveau de l'Accueil (§5)
+- [ ] Phase 4 — montée de niveau, avec ouverture animée du cadeau quand le niveau porte une récompense (§6)
 
-Je propose de scinder ta phase 2 en 2a et 2b : c'est la plus grosse, et 2a (mise en page) se juge sur captures alors que 2b (animations, tremblement, TalkBack) se juge à l'usage.
+**Statut : plan validé le 31/10 ; 2a″ codée, voir la ligne ci-dessus.**
 
 ## 0. Ce que montrent tes captures (lu, pas supposé)
 
@@ -102,6 +104,8 @@ Fonctions pures qui prennent l'état (journal, stats, réglages) et renvoient le
 **Recommandation : Room**, pour le journal seulement (une table `xp_entries`, schéma exporté), derrière une interface `XpLedgerStore`. Le moteur est testé en JVM sur une implémentation en mémoire de cette interface ; le DAO a quelques tests dédiés. **Repli** si le spike échoue (pas de KSP compatible, ou impossible de tester le DAO) : une implémentation DataStore de la même interface, sans toucher au moteur ni à l'UI. Les petites valeurs (dernier niveau vu, animations déjà jouées, récompenses accordées) restent dans le DataStore `journey` existant (nouvelles clés).
 
 ### 1.6 Badges (8) et placement sur le chemin
+
+> **Remplacé par §1ter (31/10/2026)** : les 8 badges et leur placement sur le chemin disparaissent au profit d'une collection de 6 familles à paliers (23 paliers). Le tableau ci-dessous est l'ancien modèle.
 
 | Badge | Condition | XP | Couleur | `id` |
 |---|---|---|---|---|
@@ -196,6 +200,43 @@ Ces textes sont dans `WeekObjective.subtitle` / `headline` (un seul endroit) ; l
 
 `XpRepository.pendingBadges` (file persistée) ; `MainShell` montre, une par une, la `PbSnackbar` « Badge … · +N XP » (`PbSnackbarState.showAndAwait`, sans retirer la précédente) quand l'écran est au premier plan (cycle de vie RESUMED) ; un badge crédité hors de l'appli (écran de blocage, minuit) s'affiche à la prochaine ouverture ; la file survit au redémarrage du processus. Vérifié sur le téléphone : « Badge 100 pompes · +25 XP » sur une ligne à ×1,3.
 
+## 1ter. Collection de badges à paliers (changement de conception, 31/10/2026)
+
+### Familles, seuils, XP (fait foi ; remplacent les 8 anciens badges)
+
+| Famille (couleur) | Compteur | Paliers (seuil → XP) | Liée aux limites |
+|---|---|---|---|
+| Pompes (teal) | pompes à vie (blocage + libres) | 100 → 25 · 500 → 75 · 1 000 → 150 · 5 000 → 300 · 10 000 → 500 | non |
+| Série (orange) | jours d'affilée sous les limites | 7 → 50 · 30 → 200 · 100 → 500 · 365 → 1 000 | oui |
+| Semaines réussies (orange) | cumul des semaines où l'objectif 7 jours est ATTEINT | 1 → 50 · 4 → 100 · 12 → 200 · 26 → 400 | oui |
+| Sans joker (orange) | cumul des semaines entières sans joker | 1 → 75 · 4 → 150 · 12 → 300 | oui |
+| Journées complètes (orange) | cumul des journées complètes (+20) | 7 → 50 · 30 → 150 · 100 → 400 | oui |
+| Défis libres (teal) | nombre de défis libres réussis | 1 → 25 · 10 → 50 · 50 → 150 · 200 → 300 | non |
+
+6 familles, **23 paliers**. Palier débloqué **une seule fois**, daté, idempotent. L'anti-triche (§1bis-B) s'applique aux familles liées aux limites. Les anciens badges du téléphone sont des données de test : **pas de migration** (leurs entrées `badge:first_free`, `badge:pushups_100`… restent dans le journal et dans le total d'XP, mais ne sont plus lues comme des badges ; le bouton debug « Réinitialiser l'XP » remet le journal à zéro).
+
+### Modèle (une famille = une déclaration)
+
+- `xp/BadgeFamilies.kt` : `BadgeFamily(id, nom, famille de couleur, liée aux limites, paliers = [(seuil, XP)], compteur(view, contexte))`. **Ajouter une famille plus tard (Squats, Variantes…) = une déclaration** de ce type (+ son compteur) ; le moteur, l'écran, la snackbar et TalkBack lisent la liste.
+- Clé du journal : `badge:<famille>:<n>` (n = rang du palier, 1-based), source `BADGE`, montant = XP du palier.
+- Compteurs, tous **dérivés du journal** sauf la série (calculée sur les stats comme aujourd'hui) :
+  - Pompes : somme des répétitions de pompes (inchangé) ;
+  - Série : `HomeLogic.streak` avec les limites retenues, jours ≥ jour de départ, appli éligible requise (inchangé) ;
+  - Semaines réussies : nombre d'entrées `week_under_limits:*` (le +75 de l'objectif ATTEINT, déjà soumis à l'éligibilité) ;
+  - Journées complètes : nombre d'entrées `day_complete:*` ;
+  - Défis libres : nombre d'entrées de pompes libres ;
+  - **Sans joker** : nouveau marqueur de journal sans XP `week_no_joker:<lundi>` (source `WEEK_NO_JOKER`, montant 0), crédité par le rattrapage pour chaque semaine Lun–Dim **close**, sans aucun joker, avec au moins 5 jours de données dont au moins 5 éligibles, lundi ≥ jour de départ ; le compteur = leur nombre. Les marqueurs (et non un recalcul sur les stats) pour que le cumul survive aux 400 jours de stats conservées.
+- `XpState` : `badgeDays` devient `tierDays: Map<(famille, n), jour>` ; `BadgeProgress(famille, paliers obtenus, compteur, seuil du palier suivant)` ; total de paliers = 23. Les clés `badge:*` inconnues (anciens badges) sont ignorées par la lecture.
+- Snackbar à l'obtention : « Badge Pompes II · +75 XP » (chiffre romain = rang du palier ; la file persistée existante porte désormais des paliers) ; plusieurs paliers d'un coup = une snackbar chacun.
+- TalkBack (une tuile = un élément) : « Pompes, palier 2 sur 5, 340 sur 500 pour le palier 3 » ; aucun palier : « Pompes, aucun palier sur 5, 40 sur 100 pour le palier 1 » ; famille complète : « Pompes, palier 5 sur 5, complet ».
+
+### Écran « Badges » (phase 2b)
+
+- Ouvert par l'entrée **« Badges · N / 23 »** de l'en-tête du Parcours (zone tactile 48 dp ; N = paliers obtenus). `Screen.BADGES` plein écran (même mécanisme que `GOAL_DETAIL`, retour = onglet Parcours).
+- **Grille de 3 colonnes**, une tuile par famille : trèfle 4 lobes (couleur de la métrique si au moins un palier obtenu, gris sinon), **chiffre romain du plus haut palier obtenu** dans le trèfle (vide si aucun), **rangée de points** (un par palier, remplis = obtenus), nom sous la tuile. 6 familles = 2 rangées.
+- Rien ne se coupe à ×1,5 et ×2,0 : le nom passe sur 2 lignes, et si le plus long mot ne tient plus dans une colonne la grille passe à **2 colonnes** (règle testée en JVM aux 4 échelles : aucun libellé tronqué, aucun débordement).
+- Tap : `PbSheet` avec la liste des paliers de la famille (rang romain, seuil, « +XP », date d'obtention, ou progression « 340 / 500 » sur le prochain palier, « à venir » sur les suivants).
+
 ## 2bis. Bilan de la phase 1 (31/10/2026)
 
 **Spike** : KSP 2.3.13 + Room 2.8.5 compilent avec Kotlin 2.3.20 et AGP 9.0.1 (schéma exporté dans `app/schemas/`). Robolectric 4.17 fonctionne pour le DAO (Room en mémoire) et le dépôt (DataStore réel) en JVM, **à condition d'utiliser `@Config(sdk = [35])`** : le SDK 36 de Robolectric exige Java 21, le projet est en Java 17. Roborazzi (captures de la phase 2) partira donc aussi sur le SDK 35. Pas de repli DataStore nécessaire.
@@ -287,6 +328,8 @@ Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière 
 
 ### 3.8 Bilan de la phase 2a (31/10/2026)
 
+> Rédigé avant le changement de conception du 31/10 : tout ce qui concerne les badges sur le chemin (68 nœuds, placement, « badge obtenu au-dessus du niveau courant ») et le nœud mystère en cercle est repris en §3ter ; le reste est conservé.
+
 **Fait** : `journey/ParcoursItems.kt` (68 nœuds : 50 niveaux, 10 mystères, 8 badges, placement validé), `journey/ParcoursPath.kt` (géométrie du tracé : moitié basse et moitié haute par ligne, même point et même tangente à chaque jonction quelles que soient les hauteurs), `journey/ParcoursSemantics.kt` (libellés visibles et textes TalkBack d'une seule source), `ui/components/ParcoursNodes.kt` (nœuds ; les anciens `JourneyNodes.kt` et `JourneyPath.kt` sont supprimés), `ui/components/Motion.kt` (`LocalMotionEnabled`, `MotionSettings`, remplissage animé des barres), `ui/screen/JourneyScreen.kt` (réécrit : `LazyColumn(reverseLayout = true)`, en-tête fixe, fondu de 24 dp, recentrage sur le niveau courant tant que l'utilisateur n'a pas défilé, libellés sur l'espace réellement disponible, 2 lignes au plus), tokens `PbColors.Parcours*` / `SerieOrange*` et `ParcoursDims` (plus de littéral dans l'écran), police Google Sans Flex (`HealthListValue`, `HealthBody`, `HealthDigit`, ROND 100).
 - Badge obtenu au-dessus du niveau courant : affiché obtenu (couleur de la métrique, icône sombre, libellé), sur la partie pointillée du chemin ; testé.
 - Barre d'XP de l'en-tête et anneau du niveau courant : remplissage animé depuis la valeur précédemment affichée (depuis 0 la première fois ou après un changement de niveau), 900 ms emphasized decelerate ; posés directement si « Supprimer les animations » (`ANIMATOR_DURATION_SCALE` = 0, lu à chaque retour au premier plan, fourni par `LocalMotionEnabled`) ; les deux cas testés.
@@ -309,23 +352,43 @@ Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière 
 
 **À faire quand le téléphone est branché** : captures à ×1,3 (niveau courant, bas, haut, badge obtenu au-dessus du niveau, démarrage à froid avec `am start`), les mêmes mesures sur ces captures (`python3 -I docs/ref/tools/measure_parcours.py capture.png measures.json`), et contrôle du rendu de la police Flex (les captures JVM n'en sont qu'une approximation).
 
-## 4. Phase 2b — Parcours : interactions, animations, TalkBack
+## 3ter. Phase 2a″ — corrections du chemin (changement de conception)
 
-- **Tap** sur n'importe quel nœud : haptique (`ContextClick`) + `PbSheet` avec : condition, progression, date d'obtention (ou « Pas encore obtenu »), XP rapportée. Détails par type :
-  - Niveau : condition « Atteindre N XP », progression « 40 / 75 XP », date d'atteinte (dérivée du journal) ; pas d'XP rapportée (un niveau n'en donne pas) → affiche la récompense (« ? » tant que mystère).
-  - Badge : condition, progression réelle (« 3 / 7 jours », « 340 / 500 pompes »), date, **+XP**.
-  - Mystère : « Récompense du niveau N, se révèle plus tard », progression vers ce niveau.
+Tout ce qui est conservé : tracé, en-tête, police, animations d'XP, tests, textes de l'objectif 7 jours, mini-phase 2a′. Ce qui change :
+
+1. **Le chemin ne contient plus aucun badge** : niveaux 1 à 50 + un **nœud récompense juste après chaque niveau multiple de 5** (5, 10 … 50) = **60 nœuds** (au lieu de 68). Il se remplit toujours dans l'ordre. Suppressions : `ParcoursItem.Badge`, `ParcoursItems.BADGES_AFTER_LEVEL`, le cas « badge obtenu au-dessus du niveau courant », les phrases TalkBack de badge du chemin, et leurs tests (`ParcoursItemsTest` : badges, `ParcoursScreenTest` : badges et récompenses autour du niveau 6, `ParcoursTextTest` : phrases de badge). Le tracé est **plein jusqu'au dernier nœud obtenu ou en cours** (donc jusqu'au nœud récompense d'un niveau multiple de 5 atteint, qui est obtenu en même temps que son niveau) ; pointillé au-delà.
+2. **Nœud récompense** (remplace le cercle mystère « ? ») :
+   - forme M3 Expressive **non utilisée ailleurs** : gemme ou arche. **Correction** : `MaterialShapes` (Gem, Arch) n'existe pas dans material3 1.4.0 (la version du projet) ; les deux formes sont donc des équivalents construits avec `androidx.graphics.shapes` (`RoundedPolygon`, déjà dans le projet), dans `ui/components/RewardShapes.kt`, pas les polygones officiels ; les formes déjà prises sont le cookie 9 lobes (niveaux), le trèfle 4 lobes (badges) et le sceau 12 pétales (Accueil, Progrès). **Je montre les deux en captures JVM (verrouillé et obtenu, ×1,3) avant de figer** ; tu choisis ;
+   - icône **Material Symbols « featured_seasonal_and_gifts »** (variante arrondie, licence Apache 2.0) : le chemin SVG officiel (viewBox `0 -960 960 960`) est converti une fois en `ImageVector` dans `ui/components/RewardIcon.kt` (la bibliothèque `material-icons-extended` du projet ne contient pas les Symbols) ;
+   - **verrouillé = gris** `#2A3433` / arête `#1A2120`, icône grise `#A3A9A8` ; **obtenu = rempli `#7FCFFF`** (nouveau jeton `PbColors.RewardBlue`), icône sombre `#00201F`, arête proposée **`#46728C`** (le bleu à 55 % de luminosité, même rapport face / arête que les autres nœuds) ;
+   - contenu : titre **« Récompense mystère »**, ligne « Niveau 10 », jamais de texte de récompense tant qu'elle n'est pas codée ; TalkBack inchangé : « Récompense mystère, niveau 10, verrouillé » / « …, débloquée ».
+3. **Espacement vertical resserré** : sans badges, hauteurs minimales proposées `RowLevel` 124 → **108 dp**, `RowCurrent` 200 → **184 dp**, nouveau `RowReward` **96 dp** (les lignes grandissent toujours avec leur libellé). Les valeurs sont **jugées sur les captures JVM** (nombre de nœuds visibles et vide entre eux) puis sur le téléphone, et retouchées si besoin.
+4. **Anneau du niveau courant sans pointillé visible entre le cookie et l'anneau** : au lieu d'un disque de fond (la couleur du fond change avec le dégradé de teinte), le tracé est **découpé** dans le disque de l'anneau (`clipPath` en différence dans le `drawBehind` de la ligne) : rien n'est dessiné à l'intérieur de l'anneau, le tracé arrive exactement à son bord ; test : aucun pixel de tracé dans le disque de l'anneau sur la capture JVM.
+5. **En-tête : entrée « Badges · N / 23 »** : elle dépend du nouveau modèle de paliers (N = paliers obtenus sur 23) ; je la livre en **2b avec la collection** qu'elle ouvre (avant, elle afficherait 0 / 23 sans rien ouvrir). Dis-moi si tu la veux dès la 2a″ avec un N provisoire.
+6. Fichiers : `journey/ParcoursItems.kt`, `ParcoursPath.kt` (index jusqu'où le tracé est plein), `ParcoursSemantics.kt`, `ui/components/ParcoursNodes.kt` (nœud récompense, fond d'anneau), `RewardIcon.kt` (nouveau), `ui/screen/JourneyScreen.kt`, `ui/theme/Color.kt` / `ParcoursDims.kt`, tests `parcours/*`, docs.
+7. **Vérifications** : tests existants adaptés + nouveaux (60 nœuds ; récompense directement après chaque multiple de 5 ; tracé plein jusqu'au nœud récompense obtenu ; plus aucun badge ; aucun tracé dans l'anneau ; libellés « Récompense mystère » sans texte de récompense ; aucun libellé tronqué ni tracé sous un libellé à ×1,0 / 1,3 / 1,5 / 2,0). Puis **installation, captures téléphone à ×1,3** (niveau courant, bas, haut, nœud récompense, démarrage à froid avec `am start`), plus, si je peux les provoquer sans toucher aux réglages interdits, la ligne « Aucune appli surveillée… » du détail Série et l'indication sous une appli non éligible ; `measure_parcours.py` relancé sur ces captures. Arrêt.
+
+### 3ter.8 Bilan de la phase 2a″ (31/10/2026)
+
+Forme du nœud récompense : **arche** (`RewardShapeInUse`, `RewardShapes.kt`). Captures du téléphone (Pixel 8 Pro, ×1,3, démarrage à froid avec `am start`) : `2a2_01_niveau_courant.png` (niveau 3), `2a2_02_niveau7_recompense.png` (niveau 7, récompense 5 obtenue), `2a2_03_bas.png`, `2a2_04_haut.png` (récompense 50 verrouillée au sommet), `2a2_05_choix_applis_indication.png` (indication sous les applis non éligibles), `2a2_06_serie_note_jvm.png` (ligne du détail Série : capture JVM, voir ci-dessous). Mesures : `python3 -I docs/ref/tools/measure_parcours.py docs/ref/parcours/2a2_01_niveau_courant.png app/build/outputs/roborazzi/parcours/measures_x1_3.json 630,920,1470,1650` : forme de niveau de l'en-tête +1,6 % de Liftoff 02 (OK, ±5 %) ; libellé du niveau courant 2 lignes (3 avant) mesuré sur le téléphone ; largeur de colonne, libellés des nœuds validés, fondu et écart en-tête / liste lus dans les mesures JVM.
+
+## 4. Phase 2b — collection de badges, feuille de détail enrichie, interactions, animations, TalkBack
+
+- **Collection de badges à paliers** : modèle `BadgeFamily` et moteur (§1ter), écran « Badges » (grille 3 colonnes, 2 colonnes aux grandes polices), feuille des paliers, snackbar « Badge Pompes II · +75 XP », TalkBack par tuile, entrée « Badges · N / 23 » de l'en-tête du Parcours ; remplacement de `XpBadge` (8 badges) partout (`XpEngine.badges`, `XpState`, `XpRepository` file de snackbars, `MainShell`, panneau debug « Débloquer le prochain badge » → « Débloquer le prochain palier »), tests (compteurs, idempotence, éligibilité, `week_no_joker`, ordre des paliers, grille à 4 échelles, textes).
+- **Tap** sur un nœud du chemin (niveau ou récompense) : haptique (`ContextClick`) + `PbSheet` avec : condition, progression, date d'obtention (ou « Pas encore obtenu »), XP rapportée. Détails par type :
+  - Niveau : condition « Atteindre N XP », progression « 40 / 75 XP », date d'atteinte (dérivée du journal) ; un niveau ne rapporte pas d'XP → affiche la récompense (« Récompense mystère » tant qu'elle n'est pas codée).
+  - Récompense : « Récompense du niveau N, se révèle plus tard », progression vers ce niveau.
 - **Nœud verrouillé** : haptique `Reject` en plus, et **tremblement horizontal** (± quelques dp, 3 oscillations, ~300 ms).
 - **Animation d'obtention** : rebond (ressort) + particules (≈ 14, couleurs de l'appli : teal, orange, blanc cassé, fondu) **uniquement** quand un nœud vient d'être obtenu, **une seule fois** (clé dans `animatedKeys`, DataStore). Jouée quand le nœud est réellement visible lors d'une visite du Parcours (si le nœud est hors écran, elle attend qu'il y entre : Q7). Aucune particule au tap dans le vide.
 - **« Supprimer les animations »** : `Settings.Global.ANIMATOR_DURATION_SCALE` lu (`ContentObserver`) dans un helper unique `rememberMotionEnabled()` ; à 0 : pas de rebond, pas de particules, pas de tremblement (l'haptique reste) ; état final directement. Je ne peux pas basculer ce réglage moi-même : **je te demanderai de le basculer** pour vérifier.
-- **TalkBack** : une seule `Modifier.semantics(mergeDescendants = true)` par nœud, libellé inclus dans le bouton (le texte voisin est fusionné au nœud, plus d'élément orphelin), `Role.Button`, `onClickLabel`. Exemples : « Niveau 3, en cours, 40 sur 75 XP », « Badge Série de 7 jours, obtenu le 12 octobre », « Badge 500 pompes, verrouillé, 340 sur 500 pompes », « Récompense mystère, niveau 10, verrouillé ». Progression de l'anneau exposée (`progressBarRangeInfo`). Ordre de lecture = ordre visuel (du haut vers le bas) : `traversalIndex`. Les phrases viennent d'une fonction pure testée par des tests unitaires.
+- **TalkBack** : une seule `Modifier.semantics(mergeDescendants = true)` par nœud, libellé inclus dans le bouton (le texte voisin est fusionné au nœud, plus d'élément orphelin), `Role.Button`, `onClickLabel`. Exemples : « Niveau 3, en cours, 40 sur 75 XP », « Récompense mystère, niveau 10, verrouillé » ; collection : « Pompes, palier 2 sur 5, 340 sur 500 pour le palier 3 ». Progression de l'anneau exposée (`progressBarRangeInfo`). Ordre de lecture = ordre visuel (du haut vers le bas) : `traversalIndex`. Les phrases viennent d'une fonction pure testée par des tests unitaires.
 - **Vérification (décisions)** :
-  - **TalkBack** : tests de sémantique Compose (Roborazzi / Robolectric, `createComposeRule`) qui vérifient, pour chaque type de nœud (niveau réussi / courant / à venir, badge obtenu / verrouillé, mystère verrouillé / révélé), le **texte exact** de `contentDescription`, le `Role`, le `stateDescription` et `progressBarRangeInfo` de l'anneau, et qu'un nœud n'est qu'un seul élément (texte voisin fusionné). Contrôle final à la main par toi.
+  - **TalkBack** : tests de sémantique Compose (Roborazzi / Robolectric, `createComposeRule`) qui vérifient, pour chaque type de nœud (niveau réussi / courant / à venir, récompense verrouillée / débloquée) et pour chaque tuile de la collection (aucun palier, palier intermédiaire, famille complète), le **texte exact** de `contentDescription`, le `Role`, le `stateDescription` et `progressBarRangeInfo` de l'anneau, et qu'un nœud n'est qu'un seul élément (texte voisin fusionné). Contrôle final à la main par toi.
   - **« Supprimer les animations »** : lecture d'`ANIMATOR_DURATION_SCALE` derrière une **fonction injectable** (`MotionSettings.isEnabled: () -> Boolean`, implémentation Android = `Settings.Global.getFloat`), les deux cas testés en JVM (rebond / particules / tremblement présents ou absents). Tu bascules le réglage à la main seulement pour le contrôle final.
   - Tests unitaires de la sélection des nœuds « à animer » (obtenu, pas encore joué, visible).
   - Sur le téléphone : séquences de captures espacées (script `docs/ref/tools/capture_sequence.py`, `screencap` toutes les 80 ms) via l'outil développeur « Rejouer les animations ».
 
-## 5. Phase 3 — badge de niveau sur l'Accueil
+## 5. Phase 3 — tuile Niveau de l'Accueil (badge de niveau compact)
 
 - `TopRow` (`HomeScreen.kt:261-`), à droite de la chip flamme : forme de niveau (cookie, numéro dedans) + **fine barre d'XP** à côté, dans une zone tactile de 48 dp (comme le chip flamme, `HomeScreen.kt:268`). Tap → `onTab(Tab.JOURNEY)` (`onOpenJourney` existe, `HomeScreen.kt:123`).
 - Suit l'échelle de police : forme et barre grandissent avec la police (même mécanisme qu'en 3.3), jamais coupés ; la rangée garde sa zone tactile, passe à la ligne ou réduit la barre avant de déborder.
@@ -333,7 +396,7 @@ Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière 
 - La tuile Niveau de la page 2 (`HomeTileId.LEVEL`) passe à l'XP (déjà faite en phase 1 pour le texte).
 - Vérification : captures ×1,3 ; mesures contre `01_niveau_en_haut` (proportions, voir Q10) ; contrôle que la rangée du haut ne bouge pas de plus que le changement attendu.
 
-## 6. Phase 4 — montée de niveau
+## 6. Phase 4 — montée de niveau (avec ouverture animée du cadeau)
 
 - Écran plein écran `LevelUpScreen` (nouveau composable, `ui/screen/LevelUpScreen.kt`), inspiré de `04` et `05` : fond assombri (scrim), « Niveau N » qui apparaît (grosses lettres espacées, accent teal sur le chiffre, équivalent de « LEVEL UP ! »), forme de niveau (cookie) en grand avec **halo**, ligne récompense (« ? » si un niveau à récompense a été franchi), bouton « Continuer » qui apparaît en dernier. Séquence : scrim (~250 ms) → titre → badge avec rebond et halo qui pulse → bouton en fondu. Sans animations : état final directement.
 - **Plusieurs niveaux d'un coup** : un seul écran, niveau final ; la récompense = « ? » si au moins un niveau à récompense a été franchi.
@@ -341,7 +404,8 @@ Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière 
 - **Moment (décision Q11)** : l'écran ne s'affiche **jamais pendant** un défi ni son écran de fin ; il s'affiche **au retour sur l'Accueil** (coque `Screen.HOME` visible, appli au premier plan).
   - défi libre, ou défi de blocage lancé depuis l'Accueil : au retour sur l'Accueil, après l'écran de fin ;
   - défi de blocage déclenché depuis une appli bloquée (activité de blocage) et crédit de minuit : à la prochaine ouverture de PushBlock (hôte posé dans `MainActivity`, jamais dans l'activité de blocage, donc jamais entre le défi et le retour à l'appli bloquée).
-- `CelebrationHost` est remplacé par un `LevelUpHost`. Badge obtenu : `PbSnackbar` « Badge … · +N XP » si l'appli est ouverte, plus l'animation du nœud à la prochaine visite du Parcours (Q6).
+- `CelebrationHost` est remplacé par un `LevelUpHost`. Palier de badge obtenu : `PbSnackbar` « Badge Pompes II · +75 XP » (§1ter) ; plus aucun badge sur le chemin, donc plus d'animation de nœud pour eux.
+- **Récompense de niveau** : quand un des niveaux franchis porte une récompense (multiple de 5), l'écran de montée de niveau affiche un **cadeau** (l'icône de récompense en grand) qui **s'ouvre en animation** (couvercle qui se soulève, éclat, rebond), puis « Récompense mystère » tant qu'elle n'est pas codée ; sans récompense, pas de cadeau. Coupé sous « Supprimer les animations » : le cadeau apparaît ouvert d'emblée.
 - Vérification : outil développeur « Simuler une montée de niveau » (1 niveau, plusieurs niveaux), captures en séquence (début, badge, final) comparées aux trois références avec le script de mesure (Q10) ; un test réel : 10 pompes libres franchissant un niveau (poussé via « Ajouter N XP » juste sous le seuil).
 
 ## 7. Risques
@@ -355,6 +419,9 @@ Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière 
 | Libellés qui croisent le chemin à ×1,3 | hauteur de ligne dépendante du contenu, repli décrit en 3.4, jugé sur capture |
 | Pointillés irréguliers aux jonctions | contrôle par le script de mesure, calage de phase si besoin |
 | Pas de captures à d'autres échelles | tu en fournis, ou on valide à ×1,3 seulement |
+| `MaterialShapes.Gem` / `Arch` sont expérimentales (`ExperimentalMaterial3ExpressiveApi`) et pourraient changer | opt-in localisé dans `ParcoursNodes.kt` ; repli : la forme par `RoundedPolygon` de `androidx.graphics:graphics-shapes` (déjà dans le projet) |
+| Remplacer les 8 badges touche le moteur, l'état, la file de snackbars, le panneau debug et ~40 tests | un seul `BadgeFamily` déclaratif, tests écrits avant le code, un build complet à chaque étape ; données de test du téléphone : « Réinitialiser l'XP » |
+| Familles liées aux limites très difficiles pour un usage « moyen » (un défi de blocage par semaine suffit à tout casser) | voir la simulation §1ter : seul le profil assidu obtient 23 / 23 en un an ; à ajuster après usage réel si ça décourage |
 
 ## 8. Décisions (réponses de Damien, 31/10/2026) et questions d'origine
 
@@ -375,6 +442,23 @@ Séparation nette : la liste commence sous l'en-tête (pas de contenu derrière 
 | 13 | « +N XP » sur l'écran de fin avec la valeur réelle ; mention courte si réduite : « XP réduite après 50 pompes » / « plafond du jour atteint » |
 | 14 | `KNEE_PUSHUP` ajouté ; `unlockLevel` et « Débloque le squat » supprimés |
 | V | Vérifications : jamais de changement de police ni de densité sur le téléphone ; autres échelles par tests de capture JVM (Roborazzi) ; TalkBack par tests de sémantique Compose ; `ANIMATOR_DURATION_SCALE` derrière une fonction injectable, deux cas testés ; contrôles finaux à la main par Damien (§3.7, §4) |
+
+### Décisions du 31/10/2026 (changement de conception) et questions ouvertes
+
+| # | Décision |
+|---|---|
+| B1 | Les badges quittent le chemin : collection à 6 familles / 23 paliers (§1ter), phases 2a″ → 2b → 3 → 4 (État) |
+| B2 | Placement des badges après les niveaux 2, 5, 8, 10, 13, 18, 22, 40 : **caduc** (validé le 31/10, remplacé par B1) |
+| B3 | Chemin = niveaux 1–50 + nœud récompense après chaque multiple de 5 ; gemme ou arche à choisir sur capture JVM ; icône `featured_seasonal_and_gifts` ; obtenu `#7FCFFF` ; contenu « Récompense mystère » (§3ter) |
+| B4 | Anciens badges du téléphone = données de test, pas de migration |
+
+Questions ouvertes (mes choix par défaut entre parenthèses, à confirmer ou corriger avec ton accord sur ce plan) :
+1. **Entrée « Badges · N / 23 »** dans l'en-tête : en 2b avec la collection (par défaut) ou dès la 2a″ avec un N provisoire ?
+2. **« Sans joker »** = semaine Lun–Dim close, aucun joker, au moins 5 jours de données dont 5 éligibles (par défaut). Plus simple : 7 jours sans joker d'affilée sans tenir compte du calendrier ?
+3. **Série** : la série **courante** atteint le seuil (un palier déjà obtenu le reste si la série retombe) ; Série IV = 365 jours (la série n'est pas bornée par les 400 jours de stats : elle est recalculée tant qu'elle dure).
+4. **Défis libres** = nombre de défis (une série de plusieurs séries = 1 défi), comme le compteur de l'objectif de la semaine.
+5. **Arête du bleu récompense** `#46728C` proposée (tu n'as donné que le remplissage `#7FCFFF`).
+6. **Profils de la simulation** : ils obtiennent peu de paliers de limites (moyen 15 / 23, léger 9 / 23, assidu 23 / 23 en 365 jours). Normal ? C'est la conséquence d'un défi de blocage hebdomadaire.
 
 ### Questions d'origine (pour mémoire)
 

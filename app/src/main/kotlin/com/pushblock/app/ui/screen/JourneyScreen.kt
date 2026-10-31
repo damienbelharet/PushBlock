@@ -31,7 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -204,19 +208,23 @@ private fun ParcoursRow(
     val minHeight = when {
         item is ParcoursItem.Level && state == NodeState.CURRENT -> ParcoursDims.RowCurrent
         item is ParcoursItem.Level -> ParcoursDims.RowLevel
-        else -> ParcoursDims.RowSmall
+        else -> ParcoursDims.RowReward
     } * scale
     val name = ParcoursText.name(item)
     val stateText = ParcoursText.stateText(item, state, xp)
     val rise = ParcoursDims.JunctionRise
+    // Marge verticale de la ligne : elle grandit avec la police, pour que le tracé ait la place de contourner un libellé plus haut.
+    val rowPadding = ParcoursDims.RowPadding * LocalDensity.current.fontScale.coerceIn(1f, 2f)
     val progress = xp.progress
+    // Anneau d'XP du niveau courant : le tracé est découpé dans son disque (rien entre le cookie et l'anneau). Largeur de l'anneau, relief.
+    val ring = if (item is ParcoursItem.Level && state == NodeState.CURRENT) boxWidth to ParcoursDims.Relief * scale else null
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val centerX = maxWidth * ParcoursPath.centerFraction(index)
         val before = centerX - boxWidth / 2
         val after = maxWidth - centerX - boxWidth / 2
         Row(
             Modifier.fillMaxWidth().heightIn(min = minHeight)
-                .drawBehind { drawParcoursPath(index, count, pathIndex, rise.toPx()) }
+                .drawBehind { drawParcoursPath(index, count, pathIndex, rise.toPx(), ring?.let { Ring(Offset(ParcoursPath.centerFraction(index) * size.width, size.height / 2f - it.second.toPx() / 2f), it.first.toPx() / 2f) }) }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(item) }
                 .testTag("parcours_row:${item.key}")
                 .clearAndSetSemantics {
@@ -226,7 +234,7 @@ private fun ParcoursRow(
                     onClick(label = null) { onSelect(item); true }
                     if (state == NodeState.CURRENT) progressBarRangeInfo = ProgressBarRangeInfo(progress.xpInto.toFloat(), 0f..progress.xpSpan.toFloat())
                 }
-                .padding(vertical = ParcoursDims.RowPadding),
+                .padding(vertical = rowPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (left) {
@@ -267,7 +275,10 @@ private fun ParcoursLabel(item: ParcoursItem, state: NodeState, xp: XpState, lef
  * Le morceau de tracé de la ligne : moitié basse puis moitié haute, plein (teal) jusqu'au niveau courant, pointillé au-delà. Voir [ParcoursPath]
  * pour la continuité entre lignes.
  */
-private fun DrawScope.drawParcoursPath(index: Int, count: Int, pathIndex: Int, rise: Float) {
+/** Disque de l'anneau d'XP (centre, rayon, en px) : le tracé n'y est pas dessiné. */
+private class Ring(val center: Offset, val radius: Float)
+
+private fun DrawScope.drawParcoursPath(index: Int, count: Int, pathIndex: Int, rise: Float, ring: Ring?) {
     val stroke = ParcoursDims.PathStroke.toPx()
     val solid = Stroke(stroke, cap = StrokeCap.Round)
     val dotted = Stroke(
@@ -282,8 +293,12 @@ private fun DrawScope.drawParcoursPath(index: Int, count: Int, pathIndex: Int, r
         drawPath(path, if (isSolid) PbColors.ParcoursTeal else PbColors.ParcoursPathDashed, style = if (isSolid) solid else dotted)
     }
     val cy = size.height / 2f
-    ParcoursPath.lowerHalf(index, size.width, size.height, cy, rise)?.let { draw(it, ParcoursPath.lowerSolid(index, pathIndex)) }
-    ParcoursPath.upperHalf(index, count, size.width, cy, rise)?.let { draw(it, ParcoursPath.upperSolid(index, pathIndex)) }
+    val paintPath = {
+        ParcoursPath.lowerHalf(index, size.width, size.height, cy, rise)?.let { draw(it, ParcoursPath.lowerSolid(index, pathIndex)) }
+        ParcoursPath.upperHalf(index, count, size.width, cy, rise)?.let { draw(it, ParcoursPath.upperSolid(index, pathIndex)) }
+    }
+    if (ring == null) paintPath()
+    else clipPath(Path().apply { addOval(Rect(ring.center, ring.radius)) }, ClipOp.Difference) { paintPath() }
 }
 
 /** Feuille de détail d'un nœud (version simple de la phase 2a ; condition, progression et XP rapportée viennent en 2b). */
@@ -293,7 +308,6 @@ private fun ParcoursDetailSheet(item: ParcoursItem, xp: XpState, onDismiss: () -
     PbSheet(onDismiss) {
         Text(ParcoursText.title(item), fontFamily = HealthListValue, fontSize = 22.sp, color = PbColors.TextPrimary)
         Text(ParcoursText.sentence(item, state, xp), fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.TextSecondary)
-        (item as? ParcoursItem.Badge)?.let { Text(it.badge.description, fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.TextPrimary) }
         PbPillButton("Fermer", onClick = onDismiss, filled = false, modifier = Modifier.fillMaxWidth())
     }
 }

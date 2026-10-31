@@ -68,6 +68,9 @@ object PbColors {
     /** Séries et « semaine sans joker » : orange Série. */
     val SerieOrange = Color(0xFFFFAD5C)
     val SerieOrangeEdge = Color(0xFFBE5B00)
+    /** Nœud récompense obtenu : bleu clair ; arête = le même bleu à 55 % de luminosité (icône sombre dessus). */
+    val RewardBlue = Color(0xFF7FCFFF)
+    val RewardBlueEdge = Color(0xFF46728C)
     val ParcoursLocked = Color(0xFF2A3433)
     val ParcoursLockedEdge = Color(0xFF1A2120)
     val OnParcoursLocked = Color(0xFFA3A9A8)

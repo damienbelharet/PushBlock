@@ -13,6 +13,9 @@ object ParcoursPath {
     const val LEFT = 0.27f
     const val RIGHT = 0.73f
 
+    /** Part de la demi-hauteur de ligne que le tracé garde (quasi) vertical en quittant un nœud : plus elle est grande, plus il laisse la place au libellé. */
+    const val REACH = 0.62f
+
     /** Position horizontale du centre du nœud d'indice [index] (part de la largeur) : alterne gauche / droite, d'où le S. */
     fun centerFraction(index: Int): Float = if (index % 2 == 0) LEFT else RIGHT
 
@@ -43,7 +46,7 @@ object ParcoursPath {
         val xPrev = centerFraction(index - 1) * width
         val m = Offset((x + xPrev) / 2f, height)
         val t = junctionTangent(xPrev, x, rise)
-        val reach = 0.45f * (height - cy)
+        val reach = REACH * (height - cy)
         return Curve(Offset(x, cy), Offset(x, cy + reach), m + t * reach, m)
     }
 
@@ -54,7 +57,7 @@ object ParcoursPath {
         val xNext = centerFraction(index + 1) * width
         val m = Offset((x + xNext) / 2f, 0f)
         val t = junctionTangent(x, xNext, rise)
-        val reach = 0.45f * cy
+        val reach = REACH * cy
         return Curve(Offset(x, cy), Offset(x, cy - reach), m - t * reach, m)
     }
 

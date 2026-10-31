@@ -10,14 +10,14 @@ object ParcoursDims {
     val CurrentRingExtra = 16.dp
     val RingStroke = 7.dp
     val BadgeNode = 64.dp
-    val RewardNode = 60.dp
+    val RewardNode = 68.dp
     val Relief = 6.dp
 
     /** Hauteurs minimales d'une ligne (le contenu les fait grandir). */
-    val RowLevel = 124.dp
-    val RowCurrent = 200.dp
-    val RowSmall = 108.dp
-    val RowPadding = 14.dp
+    val RowLevel = 108.dp
+    val RowCurrent = 184.dp
+    val RowReward = 96.dp
+    val RowPadding = 18.dp
 
     val LabelGap = 14.dp
     val SideMargin = 16.dp

@@ -7,7 +7,6 @@ import com.pushblock.app.journey.ParcoursItem
 import com.pushblock.app.journey.ParcoursItems
 import com.pushblock.app.journey.ParcoursPath
 import com.pushblock.app.journey.ParcoursText
-import com.pushblock.app.xp.XpBadge
 import com.pushblock.app.xp.XpCurve
 import com.pushblock.app.xp.XpState
 import java.time.LocalDate
@@ -19,18 +18,20 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private fun xpAt(level: Int, into: Int = 0, badges: Map<XpBadge, Long> = emptyMap(), levelDays: Map<Int, Long> = emptyMap()) =
-    XpState(true, XpCurve.xpForLevel(level) + into, 0, badges, levelDays)
+private fun xpAt(level: Int, into: Int = 0, levelDays: Map<Int, Long> = emptyMap()) =
+    XpState(true, XpCurve.xpForLevel(level) + into, 0, emptyMap(), levelDays)
 
 class ParcoursItemsTest {
     private val items = ParcoursItems.all
 
-    @Test fun fiftyLevelsTenMysteryNodesEightBadges() {
+    @Test fun fiftyLevelsAndTenRewardsAndNothingElse() {
         assertEquals(50, items.count { it is ParcoursItem.Level })
         assertEquals((5..50 step 5).toList(), items.filterIsInstance<ParcoursItem.Reward>().map { it.level })
-        assertEquals(XpBadge.entries.toSet(), items.filterIsInstance<ParcoursItem.Badge>().map { it.badge }.toSet())
-        assertEquals(68, items.size)
+        assertEquals(60, items.size)
         assertEquals(items.size, items.map { it.key }.toSet().size)
+        // le chemin ne contient plus aucun badge : que des niveaux et des récompenses
+        assertTrue(items.all { it is ParcoursItem.Level || it is ParcoursItem.Reward })
+        assertTrue(items.none { it.key.startsWith("badge:") })
     }
 
     @Test fun levelOneIsAtTheBottomAndTheLastRewardAtTheTop() {
@@ -39,19 +40,15 @@ class ParcoursItemsTest {
         assertEquals(ParcoursItem.Level(50), items[items.lastIndex - 1])
     }
 
-    @Test fun orderIsLevelThenItsRewardThenItsBadges() {
+    @Test fun aRewardSitsRightAfterEveryLevelMultipleOfFive() {
         val keys = items.map { it.key }
-        // niveau 5 : récompense puis badge « 100 pompes », avant le niveau 6
-        assertEquals(listOf("level:5", "reward:5", XpBadge.PUSHUPS_100.key, "level:6"), keys.subList(keys.indexOf("level:5"), keys.indexOf("level:6") + 1))
-        // niveau 2 : badge « Premier défi libre » entre les niveaux 2 et 3 (pas de récompense)
-        assertEquals(listOf("level:2", XpBadge.FIRST_FREE.key, "level:3"), keys.subList(keys.indexOf("level:2"), keys.indexOf("level:3") + 1))
-    }
-
-    @Test fun badgesSitAfterTheValidatedLevels() {
-        val after = ParcoursItems.BADGES_AFTER_LEVEL
-        assertEquals(setOf(2, 5, 8, 10, 13, 18, 22, 40), after.keys)
-        assertEquals(listOf(XpBadge.STREAK_7), after[10])
-        assertEquals(XpBadge.entries.size, after.values.sumOf { it.size })
+        for (level in 5..50 step 5) {
+            val i = keys.indexOf("level:$level")
+            assertEquals("reward:$level", keys[i + 1])
+            if (level < 50) assertEquals("level:${level + 1}", keys[i + 2])
+        }
+        // pas de récompense ailleurs
+        assertEquals(listOf("level:3", "level:4", "level:5", "reward:5", "level:6"), keys.subList(keys.indexOf("level:3"), keys.indexOf("level:6") + 1))
     }
 
     @Test fun levelStatesFollowTheLevelReached() {
@@ -69,27 +66,34 @@ class ParcoursItemsTest {
         assertEquals(0, ParcoursItems.pathIndex(items, xp))
     }
 
-    @Test fun aBadgeObtainedAboveTheCurrentLevelStaysObtained() {
-        // niveau 1, mais « Série de 7 jours » (placé après le niveau 10) déjà obtenu : il reste coloré, sur la partie pointillée du chemin
-        val xp = xpAt(1, badges = mapOf(XpBadge.STREAK_7 to 100L))
-        val badge = ParcoursItem.Badge(XpBadge.STREAK_7)
-        assertEquals(NodeState.OBTAINED, ParcoursItems.state(badge, xp))
-        assertTrue(items.indexOf(badge) > ParcoursItems.pathIndex(items, xp))
-        assertEquals(NodeState.LOCKED, ParcoursItems.state(ParcoursItem.Badge(XpBadge.STREAK_30), xp))
-    }
-
     @Test fun aRewardIsObtainedOnceItsLevelIsReached() {
         assertEquals(NodeState.LOCKED, ParcoursItems.state(ParcoursItem.Reward(5), xpAt(4)))
         assertEquals(NodeState.OBTAINED, ParcoursItems.state(ParcoursItem.Reward(5), xpAt(5)))
         assertEquals(NodeState.OBTAINED, ParcoursItems.state(ParcoursItem.Reward(5), xpAt(9)))
     }
 
+    @Test fun thePathAlwaysFillsInOrderUpToTheLastObtainedOrCurrentNode() {
+        // niveau 4 : tracé plein jusqu'au niveau 4 ; niveau 5 : jusqu'à la récompense 5 (obtenue avec son niveau) ; niveau 6 : jusqu'au niveau 6
+        assertEquals(items.indexOf(ParcoursItem.Level(4)), ParcoursItems.pathIndex(items, xpAt(4)))
+        assertEquals(items.indexOf(ParcoursItem.Reward(5)), ParcoursItems.pathIndex(items, xpAt(5)))
+        assertEquals(items.indexOf(ParcoursItem.Level(6)), ParcoursItems.pathIndex(items, xpAt(6)))
+        // tout ce qui est sous l'index est obtenu, rien au-dessus ne l'est (sauf le courant)
+        for (level in listOf(1, 4, 5, 7, 10, 23, 50)) {
+            val xp = xpAt(level)
+            val idx = ParcoursItems.pathIndex(items, xp)
+            items.forEachIndexed { i, it ->
+                val st = ParcoursItems.state(it, xp)
+                if (i < idx) assertTrue("$level : ${it.key}", st != NodeState.LOCKED)
+                if (i > idx) assertTrue("$level : ${it.key}", st == NodeState.LOCKED)
+            }
+        }
+    }
+
     @Test fun beyondLevelFiftyEverythingIsObtainedAndThePathIsSolidToTheTop() {
         val xp = xpAt(55)
-        assertTrue(items.filterIsInstance<ParcoursItem.Level>().all { ParcoursItems.state(it, xp) == NodeState.OBTAINED })
-        assertEquals(NodeState.OBTAINED, ParcoursItems.state(ParcoursItem.Level(50), xp))
+        assertTrue(items.all { ParcoursItems.state(it, xp) == NodeState.OBTAINED })
         assertEquals(items.lastIndex, ParcoursItems.pathIndex(items, xp))
-        assertEquals(items.indexOf(ParcoursItem.Level(50)), ParcoursItems.pathIndex(items, xpAt(50)))
+        assertEquals(items.lastIndex, ParcoursItems.pathIndex(items, xpAt(50))) // niveau 50 : la récompense 50 est le dernier nœud
     }
 
     @Test fun nextRewardSkipsTheOneJustReached() {
@@ -190,28 +194,25 @@ class ParcoursTextTest {
         assertEquals("40 / 75 XP", ParcoursText.line(ParcoursItem.Level(3), NodeState.CURRENT, xp))
         assertEquals("150 XP", ParcoursText.line(ParcoursItem.Level(4), NodeState.LOCKED, xp))
         assertEquals("25 XP", ParcoursText.line(ParcoursItem.Level(2), NodeState.OBTAINED, xp))
-        assertEquals("Série de 7 jours", ParcoursText.title(ParcoursItem.Badge(XpBadge.STREAK_7)))
-        assertEquals("+50 XP", ParcoursText.line(ParcoursItem.Badge(XpBadge.STREAK_7), NodeState.LOCKED, xp))
         // la récompense reste un mystère : jamais le moindre texte de récompense
-        assertEquals("Récompense", ParcoursText.title(ParcoursItem.Reward(10)))
+        assertEquals("Récompense mystère", ParcoursText.title(ParcoursItem.Reward(10)))
         assertEquals("Niveau 10", ParcoursText.line(ParcoursItem.Reward(10), NodeState.LOCKED, xp))
+        assertEquals("Niveau 10", ParcoursText.line(ParcoursItem.Reward(10), NodeState.OBTAINED, xpAt(12)))
     }
 
     @Test fun thousandsUseANarrowNoBreakSpace() {
         assertEquals("999", ParcoursText.xp(999))
-        assertEquals("1 125", ParcoursText.xp(1_125))
-        assertEquals("30 625", ParcoursText.xp(30_625))
+        assertEquals("1\u202F125", ParcoursText.xp(1_125))
+        assertEquals("30\u202F625", ParcoursText.xp(30_625))
     }
 
     @Test fun talkBackSentencesOfEveryKindOfNode() {
-        val xp = xpAt(3, into = 40, badges = mapOf(XpBadge.STREAK_7 to levelDay), levelDays = mapOf(2 to levelDay))
+        val xp = xpAt(3, into = 40, levelDays = mapOf(2 to levelDay))
         fun s(i: ParcoursItem) = ParcoursText.sentence(i, ParcoursItems.state(i, xp), xp)
         assertEquals("Niveau 3, en cours, 40 sur 75 XP", s(ParcoursItem.Level(3)))
         assertEquals("Niveau 2, atteint le 12 octobre", s(ParcoursItem.Level(2)))
         assertEquals("Niveau 1, atteint", s(ParcoursItem.Level(1))) // date inconnue
         assertEquals("Niveau 4, verrouillé", s(ParcoursItem.Level(4)))
-        assertEquals("Badge Série de 7 jours, obtenu le 12 octobre", s(ParcoursItem.Badge(XpBadge.STREAK_7)))
-        assertEquals("Badge 500 pompes, verrouillé", s(ParcoursItem.Badge(XpBadge.PUSHUPS_500)))
         assertEquals("Récompense mystère, niveau 10, verrouillé", s(ParcoursItem.Reward(10)))
         assertEquals("Récompense mystère, niveau 5, verrouillé", s(ParcoursItem.Reward(5)))
     }

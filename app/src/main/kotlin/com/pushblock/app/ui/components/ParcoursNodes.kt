@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -69,7 +68,6 @@ fun badgeIcon(kind: BadgeKind): ImageVector = when (kind) {
 /** Taille (dp, déjà à l'échelle) de la forme d'un nœud. */
 fun nodeSize(item: ParcoursItem, state: NodeState, scale: Float): Dp = when (item) {
     is ParcoursItem.Level -> (if (state == NodeState.CURRENT) ParcoursDims.CurrentNode else ParcoursDims.LevelNode) * scale
-    is ParcoursItem.Badge -> ParcoursDims.BadgeNode * scale
     is ParcoursItem.Reward -> ParcoursDims.RewardNode * scale
 }
 
@@ -128,12 +126,21 @@ fun BadgeNodeView(kind: BadgeKind, state: NodeState, scale: Float, modifier: Mod
     }
 }
 
-/** Récompense à venir : nœud mystère, un cercle avec « ? » (jamais de texte de récompense). */
+/** Forme retenue pour le nœud récompense (choix de Damien après comparaison, voir RewardShapes.kt). */
+val RewardShapeInUse = RewardShapeChoice.ARCH
+
+/** Couleurs du nœud récompense : gris verrouillé, bleu `#7FCFFF` obtenu (icône sombre). */
+fun rewardColors(state: NodeState): NodeColors =
+    if (state == NodeState.LOCKED) NodeColors(PbColors.ParcoursLocked, PbColors.ParcoursLockedEdge, PbColors.OnParcoursLocked)
+    else NodeColors(PbColors.RewardBlue, PbColors.RewardBlueEdge, PbColors.OnParcoursObtained)
+
+/** Récompense : une forme M3 Expressive avec l'icône cadeau ; mystère tant que la récompense n'est pas codée (jamais de texte de récompense). */
 @Composable
-fun MysteryNodeView(state: NodeState, scale: Float, modifier: Modifier = Modifier) {
-    val colors = levelColors(state)
-    ReliefNode(CircleShape, ParcoursDims.RewardNode * scale, colors.face, colors.edge, modifier) {
-        Text("?", fontFamily = HealthDigit, fontSize = 26.sp, color = colors.content)
+fun RewardNodeView(state: NodeState, scale: Float, modifier: Modifier = Modifier, shape: RewardShapeChoice = RewardShapeInUse) {
+    val colors = rewardColors(state)
+    val size = ParcoursDims.RewardNode * scale
+    ReliefNode(rewardShape(shape), size, colors.face, colors.edge, modifier) {
+        Icon(RewardIcon, null, Modifier.size(size * 0.5f), tint = colors.content)
     }
 }
 
@@ -142,7 +149,6 @@ fun MysteryNodeView(state: NodeState, scale: Float, modifier: Modifier = Modifie
 fun ParcoursNodeView(item: ParcoursItem, state: NodeState, fraction: Float, scale: Float, modifier: Modifier = Modifier) {
     when (item) {
         is ParcoursItem.Level -> LevelNodeView(item.level, state, fraction, scale, modifier)
-        is ParcoursItem.Badge -> BadgeNodeView(item.badge.kind, state, scale, modifier)
-        is ParcoursItem.Reward -> MysteryNodeView(state, scale, modifier)
+        is ParcoursItem.Reward -> RewardNodeView(state, scale, modifier)
     }
 }

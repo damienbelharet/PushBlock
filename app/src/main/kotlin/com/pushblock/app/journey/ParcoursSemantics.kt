@@ -37,22 +37,19 @@ object ParcoursText {
 
     fun title(item: ParcoursItem): String = when (item) {
         is ParcoursItem.Level -> "Niveau ${item.level}"
-        is ParcoursItem.Badge -> item.badge.title
-        is ParcoursItem.Reward -> "Récompense"
+        is ParcoursItem.Reward -> "Récompense mystère"
     }
 
     /** Deuxième ligne du libellé visible (jamais le texte d'une récompense : elle reste un mystère). */
     fun line(item: ParcoursItem, state: NodeState, xpState: XpState): String = when (item) {
         is ParcoursItem.Level ->
             if (state == NodeState.CURRENT) "${xp(xpState.progress.xpInto)} / ${xp(xpState.progress.xpSpan)} XP" else "${xp(XpCurve.xpForLevel(item.level))} XP"
-        is ParcoursItem.Badge -> "+${item.badge.xp} XP"
         is ParcoursItem.Reward -> "Niveau ${item.level}"
     }
 
     /** Nom du nœud pour TalkBack. */
     fun name(item: ParcoursItem): String = when (item) {
         is ParcoursItem.Level -> "Niveau ${item.level}"
-        is ParcoursItem.Badge -> "Badge ${item.badge.title}"
         is ParcoursItem.Reward -> "Récompense mystère, niveau ${item.level}"
     }
 
@@ -63,8 +60,6 @@ object ParcoursText {
             NodeState.OBTAINED -> "atteint" + (JourneyDates.spoken(xpState.levelDays[item.level])?.let { " le $it" } ?: "")
             NodeState.LOCKED -> "verrouillé"
         }
-        is ParcoursItem.Badge ->
-            if (state == NodeState.OBTAINED) "obtenu" + (JourneyDates.spoken(xpState.badgeDays[item.badge])?.let { " le $it" } ?: "") else "verrouillé"
         is ParcoursItem.Reward -> if (state == NodeState.OBTAINED) "débloquée" else "verrouillé"
     }
 
