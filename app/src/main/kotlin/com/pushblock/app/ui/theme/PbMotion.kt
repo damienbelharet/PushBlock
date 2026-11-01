@@ -101,9 +101,20 @@ object PbMotion {
     /** Pause barre pleine entre la fin d'un niveau et le départ du suivant à 0. */
     const val XpWrap = 450
 
-    /** Un tour de niveau (écran de fin) ; au-delà de 3 niveaux, les tours intermédiaires passent à [XpLevelTurnFast]. */
+    /**
+     * Un tour de niveau intermédiaire de l'écran de fin (barre pleine d'un niveau) et la pause barre pleine qui suit chaque bascule intermédiaire.
+     * Plusieurs niveaux : chaque tour dure min(durée normale, [XpTurnsBudget] / nombre de tours) ; le dernier tour garde sa durée normale.
+     */
     const val XpLevelTurn = 620
-    const val XpLevelTurnFast = 70
+    const val XpTurnPause = 150
+
+    /** Budget (ms) partagé par tous les tours qui précèdent le dernier : la durée totale croît avec le nombre de niveaux puis se plafonne. */
+    const val XpTurnsBudget = 3000
+
+    /** Écran de fin du défi libre : délai avant les « +5 min », départ des pompes / de la barre / des XP, délai avant les mentions (fondu [Fade]). */
+    const val ResultLead = 200
+    const val ResultStart = 400
+    const val ResultNoteGap = 100
 
     /** Anneaux, jauges et barres de métrique (départ à 0). */
     const val GaugeFill = 800

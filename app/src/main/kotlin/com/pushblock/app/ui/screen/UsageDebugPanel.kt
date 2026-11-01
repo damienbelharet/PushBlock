@@ -166,6 +166,11 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
             }
         }
         Text("7→8 niveau normal · 6→9 plusieurs · 9→10 changement de rang · 8→11 plusieurs + rang · 1→50 gros saut · 49→50 Gigachad", style = MaterialTheme.typography.bodySmall)
+        Text("Écran de fin du défi libre (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text("Ouvre l'écran avec des valeurs fabriquées, sans toucher à l'XP réelle, au dernier niveau vu ni à la mémoire d'XP vue.", style = MaterialTheme.typography.bodySmall)
+        com.pushblock.app.mouvement.ResultPreviewController.cases.forEach { c ->
+            Button(onClick = { com.pushblock.app.mouvement.ResultPreviewController.play(c) }, modifier = Modifier.fillMaxWidth()) { Text(c.label) }
+        }
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")
         }

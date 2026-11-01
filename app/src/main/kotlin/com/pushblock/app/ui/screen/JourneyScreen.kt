@@ -116,6 +116,7 @@ import com.pushblock.app.ui.components.rememberXpFillAt
 import com.pushblock.app.ui.theme.PbMotion
 import com.pushblock.app.ui.components.RankBadge
 import com.pushblock.app.ui.components.RankBarStyle
+import com.pushblock.app.ui.components.RankCardStyle
 import com.pushblock.app.ui.components.RankXpBar
 import com.pushblock.app.ui.components.XpBar
 import com.pushblock.app.ui.components.rememberXpFill
@@ -482,22 +483,25 @@ private fun LevelCard(level: Int, state: RowState, next: Boolean, xp: XpState, s
 @Composable
 internal fun ProgressCard(level: Int, xp: XpState, s: Float, fill: XpFillFrame) {
     val key = "progress:$level"
+    // Carte teintée par le rang (fond, titre, pourcentage, texte secondaire) ; au changement de rang elle fond avec la barre (même image d'XP).
+    val titleColor = RankCardStyle.titleAt(fill)
     Column(
-        Modifier.fillMaxWidth().heightIn(min = ParcoursDims.ProgressHeight * s).clip(RoundedCornerShape(ParcoursDims.BigRadius * s)).background(PbColors.XpContainer)
+        Modifier.fillMaxWidth().heightIn(min = ParcoursDims.ProgressHeight * s).clip(RoundedCornerShape(ParcoursDims.BigRadius * s))
+            .background(RankCardStyle.brush(RankCardStyle.backgroundAt(fill)))
             .padding(horizontal = 20.dp * s, vertical = 18.dp * s),
         verticalArrangement = Arrangement.spacedBy(10.dp * s),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             Text(
                 ParcoursText.progressTitle(fill.level), Modifier.weight(1f).testTag("parcours_title:$key"), fontFamily = HealthListValue, fontSize = 18.sp, lineHeight = 22.sp,
-                color = PbColors.OnXpContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Text("${fill.percent} %", fontFamily = HealthListValue, fontSize = 15.sp, lineHeight = 20.sp, color = PbColors.OnXpContainer, maxLines = 1)
+            Text("${fill.percent} %", fontFamily = HealthListValue, fontSize = 15.sp, lineHeight = 20.sp, color = titleColor, maxLines = 1)
         }
         RankXpBar(fill, ParcoursDims.ProgressBar * s, Color.Black.copy(alpha = 0.28f), Modifier.testTag("parcours_card_bar"))
         Text(
             "Encore ${ParcoursText.xpText(fill.remaining)} XP", Modifier.testTag("parcours_line:$key"), fontFamily = HealthBody, fontSize = 14.sp, lineHeight = 18.sp,
-            color = PbColors.OnXpContainer.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            color = RankCardStyle.secondaryAt(fill), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }

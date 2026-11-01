@@ -174,6 +174,96 @@ Pur et testable : `Count.value(from, to, t)` (entier interpolé), `CountFormat` 
 
 `docs/ref/mouvement/carte_rang/` (JVM, ×1,3) : `comparaison_x1_3.png` (5 rangs) et une capture par rang ; à gauche l'actuelle (fond #284777), à droite la variante teintée (fond = couleur du rang à 16 % sur le fond de l'appli, comme la puce de rareté ; titre et pourcentage = couleur du rang mélangée à 80 % de blanc, texte secondaire à 60 %). Contraste des textes mesuré sur les pixels (`docs/ref/tools/measure_carte_rang.py`, `contrastes.txt`) : **teintée ≥ 10,8:1 sur tous les rangs** (exigé 4,5), actuelle 5,25:1. Doomscroller : fond gris neutre (#C4C7C5 à 16 %). Gigachad : n'a PAS de carte de progression dans l'appli (le chemin s'arrête à la finale) ; cas hypothétique montré avec un dégradé du prisme à 16 %. `ProgressCard` est devenue `internal` (seule modification de code de production pour ces captures).
 
+## 16. Carte teintée appliquée, prisme, et PROPOSITION de la phase 2 (01/11/2026) — **en attente de validation, aucun code de la phase 2**
+
+### 16.1 Fait avant la phase 2
+- **Carte de progression teintée par le rang appliquée** (`ui/components/RankCardStyle.kt`, `ProgressCard`) : fond = couleur du rang à 16 % sur le fond de l'appli (prisme : 4 arrêts à 16 % en dégradé horizontal), titre et pourcentage = rang + 80 % de blanc, texte secondaire = 60 % ; Doomscroller gris neutre. Au changement de rang, la carte fond avec la barre (même image d'XP, `PbMotion.Color` 300 ms ; avec le prisme bascule à la moitié) et change de niveau au même instant que forme, nom et chiffres. Tests `RankCardStyleTest` : contraste ≥ 4,5:1 du titre et du texte secondaire sur le pire arrêt du fond, **pour chaque rang et pour chaque fondu entre deux rangs consécutifs (11 pas)** ; mesuré aussi sur les pixels de la vraie carte (`measure_carte_rang.py`) : **≥ 10,8:1 sur les 5 rangs** (ancienne carte 5,25:1).
+- **Prisme de Gigachad sur la longueur totale de la piste** : c'était DÉJÀ le cas pour toutes les barres d'XP (`XpBar` : dégradé 0 → largeur de la piste, la partie remplie n'en montre que la portion atteinte). Vérifié par `PrismBarTest` sur les pixels : à 30 % de remplissage la barre va du bleu `#A8C7FA` au violet `#CDB4FF` (jamais jusqu'à l'or `#F6C944`), couleur lue à 3, 15 et 27 % de la piste à ±12 de l'attendu ; capture `docs/ref/mouvement/prisme/prisme_piste_complete_30pct.png`. Si tu as vu un dégradé « comprimé » quelque part, dis-moi où (la seule autre barre en prisme est le rail de l'extrémité du niveau 50, dessiné sur la hauteur de son bloc).
+
+### 16.2 Ce que l'écran de fin affichera (défi libre)
+Titre « +5 min sur Instagram » ; ligne « 10 pompes · +20 XP » ; bloc XP = **forme du rang (40 dp, niveau dedans) + nom du rang + « Niveau 11 · 40 / 275 XP » + barre** (la forme est AJOUTÉE : l'écran actuel n'a pas de forme, or « rang si changement de rang » demande de la voir changer) ; mentions « XP réduite après 50 pompes » / « Plafond du jour atteint » ; bouton « Terminer ». Valeurs de départ : XP **avant** le défi, lue juste avant `completeFreeChallenge` (`rememberSaveable`). « +N XP » = **variation TOTALE de l'XP** du défi (pompes + objectif du jour + badges déclenchés par ce défi), pour que le nombre et la barre disent la même chose (`XpGain.xp` ne compte que les pompes) — voir Q8.
+
+### 16.3 Chronologie proposée (t = 0 à l'affichage de l'écran, tout est une fonction de t)
+
+| Instant (ms) | Quoi | Jeton |
+|---|---|---|
+| 0 | écran posé aux valeurs de DÉPART : « +0 min », « 0 pompes · +0 XP », barre et « 20 / 275 XP » à l'ancienne valeur, « Terminer » actif | — |
+| 200 | « +5 min sur Instagram » défile 0 → 5 | `ResultLead` 200, `CountUp` 700 (fin 900) |
+| 400 | départ simultané : pompes 0 → N (`CountUp` 700) ; barre, « +20 XP » et « 40 / 275 XP » (`XpFill` 900, `Decelerate`) ; fin 1 300 pour un gain simple | `ResultStart` 400, `XpFill`, `CountXp` |
+| fin du défilement des XP + 100 | mentions « XP réduite… » / « Plafond du jour atteint » en fondu | `ResultNoteGap` 100, `Fade` 200 |
+
+« +N XP » et « x / y XP » avancent avec la barre : gagné(t) = XP absolue(image de la barre) − XP absolue de départ, donc ils s'arrêtent pendant la pause d'un changement de niveau. Sans animations : tout à t = fin dès la première composition. Aucune vibration. Tout le reste de l'écran (Terminer, retour) fonctionne dès t = 0.
+
+**Changement de niveau** (même règle de cohérence qu'en phase 1 : un seul niveau décrit à chaque image) : la barre finit l'ancien niveau (`max(XpFill × part restante, XpFillMin 300)`), pause barre pleine `XpWrap` 450, puis **à l'instant de bascule** : forme, nom du rang, « Niveau N » (rebond `Pop`, `Bounce` 380 ms), chiffres « x / y XP » passent au nouveau niveau, la couleur de barre (et de la forme) fond sur `Color` 300 ms, et la barre repart de 0 jusqu'à la nouvelle valeur (`max(XpFill × part, 300)`).
+- **Plusieurs niveaux : BUDGET (remplace le seuil « accéléré au-delà de 3 », ajustement du 01/11/2026).** Pour n niveaux franchis la barre fait n tours avant le dernier : tour 0 = finir l'ancien niveau (`max(XpFill × part restante, XpFillMin)`) + pause `XpWrap` 450 ; tours 1 à n−1 = niveau intermédiaire plein `XpLevelTurn` 620 + pause `XpTurnPause` 150. **Chaque tour dure min(durée normale, `XpTurnsBudget` / n)**, avec `XpTurnsBudget` = **3 000 ms** ; le reste de la division est réparti (+1 ms sur les premiers tours) pour que la somme plafonnée vaille exactement le budget ; **le dernier tour (jusqu'à la nouvelle valeur) garde toujours sa durée normale**. La durée totale ne diminue donc jamais quand n augmente : elle croît puis se plafonne à `ResultStart` 400 + budget 3 000 + dernier tour. Aux tours raccourcis les couleurs de rang intermédiaires changent d'un coup (seule la dernière bascule fond sur 300 ms), comme sur l'écran « LEVEL UP ! » qui, lui, n'est pas touché. Code et test : `mouvement/XpTurns.kt`, `XpTurnsTest` (5 tests, dont « croissante puis plafonnée » pour 1 à 60 niveaux et toutes les durées de première / dernière course). La première version du budget perdait le reste de la division entière (3 696 ms à 7 niveaux au lieu de 3 700) : le test l'a trouvé, corrigé.
+
+| Niveaux franchis | Tours normaux (ms) | Tour plafonné à | Barre seule | Depuis l'affichage (+400) |
+|---|---|---|---|---|
+| 1 | 750 | 3 000 | 1 050 | **1 450** |
+| 2 | 750 + 770 | 1 500 | 1 820 | **2 220** |
+| 3 | 750 + 770 × 2 | 1 000 | 2 590 | **2 990** |
+| 4 | 750 + 770 × 3 | 750 | 3 300 | **3 700** |
+| 6 | 750 + 770 × 5 | 500 | 3 300 | **3 700** |
+| 10 | 750 + 770 × 9 | 300 | 3 300 | **3 700** |
+
+(Cas de référence : première course 300 ms = ancien niveau presque plein, dernière course 300 ms = départ proche du début du niveau ; le plafond est `400 + 3 000 + dernière course`, soit 3 700 à 4 300 ms selon la dernière course.)
+- **Fin de l'écran** « LEVEL UP ! » : inchangée, jouée au retour sur l'Accueil (hôte existant). La mémoire « dernière valeur vue » de l'Accueil n'est pas touchée (cet écran n'utilise pas `XpShownRepository`).
+
+Durées depuis t = 0 : gain simple 20 XP au niveau 11 : 1 300 ms (+ mention : 1 600) ; 9 → 10 : bascule à 1 150, fin 1 450 ; autres nombres de niveaux : tableau ci-dessus (budget).
+
+**Captures de l'état final, avant / après (Q9)** : `docs/ref/mouvement/fin_defi/avant_apres_{gain_simple,rang_9_10}_x{1_3,2_0}.png` (deux écrans de 448 × 997 dp côte à côte : à gauche l'écran actuel, à droite le prototype avec forme 40 dp, nom du rang, barre à la couleur du rang). Le prototype n'est qu'un test (`FinDefiCaptureTest`) : l'écran de l'appli n'est pas modifié ; seule la fonction de dessin a été extraite (`FreeChallengeResultContent`, sans changement visible) pour pouvoir capturer l'écran actuel.
+
+**Interactions** : « Terminer » (et le geste retour) actifs à tout moment ; un appui ailleurs sur l'écran pendant l'animation saute à l'état final (t = fin, pas de fermeture). **TalkBack** : l'annonce est calculée sur les valeurs FINALES (« Défi libre réussi : +5 minutes sur Instagram, 10 pompes, +20 XP. Niveau 11, 40 sur 275 XP. » ; avec rang : « Nouveau rang : Athlète ») ; les textes qui défilent sont muets pour TalkBack (description finale posée sur le conteneur), `progressBarRangeInfo` = valeur finale.
+
+### 16.4 Panneau développeur (sans toucher à l'XP réelle)
+Section « Écran de fin du défi libre (debug) » : 5 boutons qui ouvrent cet écran par-dessus le panneau (même mécanisme que « LEVEL UP ! » : état global lu par un hôte à la racine, jamais d'écriture) — **Gain simple** (niveau 11, 20 → 40 sur 275, +5 min Instagram, 10 pompes), **Changement de niveau** (7, 140 → 8, 25), **Changement de rang** (9, 200 → 10, 20), **Plusieurs niveaux** (5, 100 → 9, 30 : 4 niveaux, accéléré), **Plafond du jour atteint** (gain 0, « 0 min (plafond atteint) », mention « Plafond du jour atteint »).
+
+### 16.5 Tests et mesures prévus
+Chronologie pure à horloge figée (instants des 5 cas, bascule unique, jamais de retour, « +N XP » monotone et exact à la fin, exact aux deux bouts) ; cohérence niveau / forme / couleur / chiffres à chaque image clé (texte du nom, « Niveau N », « x / y », numéro de la forme, couleur de barre lue sur les pixels), comme `Phase1CaptureTest.coherence*` ; « Supprimer les animations » identique au pixel à l'état final ; TalkBack = valeurs finales à chaque image ; saut au toucher ; captures Roborazzi ×1,0 / 1,3 / 1,5 / 2,0 (début, milieu, fin) et `measure_mouvement.py` étendu (longueur et couleur de barre, valeurs des textes aux images clés) ; téléphone ×1,3 via le panneau, vidéo `screenrecord`.
+
+### 16.6 Questions
+- **Q8.** « +N XP » = variation totale de l'XP du défi (pompes + objectif + badges) plutôt que `XpGain.xp` (pompes seules) ? (oui : le nombre et la barre concordent ; les mentions de réduction restent celles de `XpGain`)
+- **Q9.** Ajouter la forme du rang (40 dp, niveau dedans) et le nom du rang dans le bloc XP de l'écran de fin ? (oui, sinon un changement de rang n'est visible que par la couleur de la barre)
+- **Q10.** Nouveau jeton `XpTurnPause` 150 ms entre deux bascules (1 à 3 niveaux) ; `ResultLead` 200, `ResultStart` 400, `ResultNoteGap` 100 : OK ? (oui)
+- **Q11.** Un appui « ailleurs » saute à l'état final sans fermer ; un second appui ne fait rien (seul « Terminer » / retour ferme) ? (oui)
+
+## 17. Phase 2 — écran de fin du défi libre (01/11/2026) — codée, en attente de la validation sur le téléphone
+
+**Décisions appliquées** : captures avant / après validées (forme 40 dp + nom + barre en couleur du rang) ; Q8 (« +N XP » = variation totale), Q10, Q11 oui ; budget des tours (3 000 ms) ; police.
+
+- **Police de l'écran de fin** : tout est en Google Sans Flex, mêmes familles que le Parcours et l'Accueil, **tailles et mise en page inchangées** : titre `HealthListValue` 32 sp / 38, sous-titre `HealthBody` 16 sp / 23 (`PbText.Subtitle` avec la famille), mention et « Niveau N · x / y XP » `HealthBody` 15 sp / 20 (`PbText.Label`), nom du rang `HealthListValue` 20 sp, « Terminer » `HealthBody` avec son style de bouton principal (couleurs, forme, hauteur inchangées : `PbPillButton` reçoit un paramètre optionnel `fontFamily`, nul par défaut = aucun autre écran touché). Testé : `ResultScreenTest.everyTextOfTheScreenUsesGoogleSansFlexLikeTheRestOfTheApp` lit la famille réellement appliquée à chaque texte.
+- **Chronologie** : `mouvement/ResultTimeline.kt` (pure, une fonction de t), tours sous budget `XpTurns`, jetons `ResultLead` 200 / `ResultStart` 400 / `ResultNoteGap` 100 / `XpTurnPause` 150 / `XpTurnsBudget` 3 000. À chaque bascule : forme, nom du rang, « Niveau N » (rebond 1 → 1,28 → 1, `Bounce` 380 ms), « x / y XP » et départ de la barre depuis 0 ensemble ; seule la dernière bascule fond la couleur (300 ms) ; « +N XP » = XP absolue de l'image de la barre − XP de départ (s'arrête pendant les pauses). Aucune vibration. La mémoire « dernière valeur vue » de l'Accueil n'est pas utilisée.
+- **Écran** : `ui/screen/FreeChallengeResultScreen.kt` (horloge d'images unique ; appui hors « Terminer » = saut à l'état final sans fermer ; « Supprimer les animations » = état final dès la première composition). Flux réel (`FreeChallengeFlow`) : XP d'avant lue juste avant `completeFreeChallenge` (`rememberSaveable`), XP d'arrivée figée à la première composition de l'écran (un crédit asynchrone ultérieur ne relance pas l'animation). Le blocage n'a toujours pas d'écran de fin (Q1).
+- **Panneau développeur** : section « Écran de fin du défi libre (debug) », 5 boutons (gain simple 11 : 20 → 40 / 275 ; niveau 7 : 140 → 8 : 25 ; rang 9 : 200 → 10 : 20 ; plusieurs niveaux 5 : 100 → 9 : 30 ; plafond atteint). Hôte `ResultPreviewHost` (debug uniquement) ; test : aucune écriture (XP, dernier niveau vu, mémoire d'XP vue).
+- **Tests** : `ResultTimelineTest` (11 : instants, bascule unique, XP monotone et exact aux deux bouts, cohérence à chaque image, budget, format français à chaque image, mention), `ResultScreenTest` (12 : police, TalkBack = valeurs finales à 7 instants, saut au toucher, « Terminer » dès t = 0, départ aux valeurs de départ, « Supprimer les animations » identique AU PIXEL à la fin normale, cohérence nom / niveau / portée / numéro de forme / couleur de barre à chaque image clé à ×1,3 et ×2,0 et pour 4 niveaux, aucune écriture des scénarios), `XpTurnsTest` (5). Captures `docs/ref/mouvement/fin_defi/{gain_simple,niveau_7_8,rang_9_10,niveaux_5_9,plafond}_{debut,milieu,fin}_x{1_0,1_3,1_5,2_0}.png` (60). Tableau `tableau_phase2.txt` (`docs/ref/tools/measure_fin_defi.py`) : **528 mesures, 0 hors tolérance** (longueur et couleur de barre lues sur les pixels ; nombres et nom du rang lus dans l'interface contre la chronologie pure ; l'image voisine t ± 16 ms est retenue et signalée).
+- **Piège trouvé** : `MainTestClock.advanceTimeBy(ms)` arrondit chaque avance à un nombre entier d'images de 16 ms : des avances répétées de 100 ms accumulent ≈ +130 ms après 11 pas (l'écran paraissait « en avance » sur la chronologie nominale). Les tests de cohérence utilisent maintenant `ignoreFrameDuration = true`. Les mesures de la phase 1 portaient la même erreur, absorbée par leurs fenêtres de tolérance (±150 ms autour des bascules).
+- **À faire pour clore** : installation et validation ×1,3 sur le téléphone via le panneau développeur, vidéo `screenrecord` (le téléphone n'était plus branché à ce stade : `adb devices` vide).
+
+### 17bis. Validation sur le téléphone, ×1,3 (01/11/2026) — `docs/ref/mouvement/telephone_phase2/`
+- Installation ; accessibilité 12 s après : `Bound services` = PushBlock DEV, `Crashed services` vide (aussi après toute la séance). Police du téléphone lue à 1,3 (jamais modifiée). Chaque tap précédé d'un contrôle de `mCurrentFocus`.
+- Les 5 cas du panneau développeur joués : **gain simple** (+5 min, 10 pompes, +20 XP, Niveau 11 · 40 / 275, captures 10_*), **changement de niveau** (7 → 8, +60 XP, Niveau 8 · 25 / 200, 20_*), **rang 9 → 10** (30_rang_fin, vidéo), **plusieurs niveaux 5 → 9** (40_niveaux_fin, vidéo), **plafond atteint** (« 0 min (plafond atteint) », « 10 pompes · +0 XP », mention « Plafond du jour atteint », barre immobile, 50_*). « Terminer » ferme chaque cas et ramène le panneau (11_, 60_).
+- **Vidéos** (lues image par image sur planches de vignettes) : `video_rang_9_10_x1_3.mp4` — « +N min » 0 → 12, pompes 0 → 20, « +N XP » 0 → 25, barre pleine « Civil · Niveau 9 · 225 / 225 » pendant la pause, puis tout bascule ensemble : « Athlète · Niveau 10 · 19 / 250 XP », forme cyan, barre cyan qui repart de 0, « +44 XP » (45 final) ; `video_niveaux_5_9_x1_3.mp4` — « PNJ · Niveau 5 » barre verte pleine, puis Civil 6, 7, 8, 9 à la suite (chaque niveau : forme, nom, « Niveau N · x / y », portée et barre cohérents), « +N XP » qui monte jusqu'à 580, rebond visible à chaque bascule, durée totale ≈ 3 700 ms comme dans le tableau du budget.
+- Limite : les captures d'écran ADB prennent ~0,5 à 1 s chacune ; les vignettes des vidéos (5 à 6 images par seconde) servent à juger la chronologie, pas à la mesurer (les mesures chiffrées restent celles du script sur les captures JVM). Aucune vibration ressentie ni attendue (aucun code d'haptique dans l'écran).
+
+## 18. Audit des polices (01/11/2026) — NON corrigé, à ta décision
+
+Comptes par fichier (lecture seule : `Text(` / références aux familles `Health*` / usages de `PbText.*` ou `MaterialTheme.typography`, dont la famille est `FontFamily.Default` = Roboto sur ce téléphone). `PushBlockTypography` et `PbText` définissent TOUS leurs styles avec `FontFamily.Default`. Indicatif (un `Text` peut recevoir sa famille autrement), mais la tendance est nette.
+
+| Fichier / écran | `Text(` | familles `Health*` | styles par défaut | Constat |
+|---|---|---|---|---|
+| Parcours (`JourneyScreen`), Badges, Progrès (détail, hub), Détail d'objectif | 34 / 12 / 17 / 5 / 7 | 32 / 15 / 17 / 10 / 2 | 0 | Google Sans Flex |
+| Tuiles, anneau, mini-graphiques, snackbar, arènes (composants) | — | oui | 0 | Google Sans Flex |
+| **Accueil (`HomeScreen`)** : « Temps restant », « Objectifs », boutons Défi libre / Joker, phrase, noms d'applis | 8 | **0** | 4 | **Roboto** (les tuiles et l'anneau, eux, sont en Google Sans Flex) |
+| **Cartes d'objectifs (`HomeModules`)**, `AlertCard`, `EditHomeScreen` | 4 / 4 / 9 | 0 / 0 / 0 | — | **Roboto** |
+| **Flux du défi libre (`FreeChallengeFlow`) hors écran de fin** : feuille de choix, choix de l'appli, repos entre séries | 16 (avant l'écran de fin) | 0 | 8 | **Roboto** |
+| **Écran de blocage et de défi (`BlockScreens`)** | 13 | 0 | 8 | **Roboto** |
+| **Onboarding (`PermissionsScreen`)** | 9 | 0 | 9 | **Roboto** |
+| **Réglages (`SettingsScreen`)** | 37 | 0 | 20 | **Roboto** |
+| **Boutons partagés (`PbPillButton`, `PbWideButton`, `PbCard`…)** | 4 | 0 | 4 | **Roboto** (sauf « Terminer » de l'écran de fin) |
+| `ComingSoonScreen`, `IconCheckScreen`, `MainShell` (libellés de la barre du bas) | 2 / 3 / 1 | 0 | — | **Roboto** |
+| Écrans développeur (`UsageDebugPanel`, `DeveloperToolsScreen`, `DetectorTestScreen`, `SessionHistoryScreen`) | 41 / 9 / 34 / 19 | 0 | — | Roboto (outils de test : sans importance visuelle) |
+| `LevelUpScreen` | 10 | via `flex()` propre | 0 | Google Sans Flex (axes du code de la maquette) |
+
 ## 10. Choix de Damien (01/11/2026)
 
 - **Q1** : rien pour le blocage (retour direct sur l'appli bloquée) ; la barre s'animera à la prochaine ouverture de PushBlock. X7 supprimé.

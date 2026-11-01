@@ -88,25 +88,30 @@ class CarteRangCaptureTest {
     private fun titleColor(rank: Rank) = Color(RankColors.mix(hue(rank), 0xFFFFFFFF, 0.80f))
     private fun secondaryColor(rank: Rank) = Color(RankColors.mix(hue(rank), 0xFFFFFFFF, 0.60f))
 
+    /** Copie fidèle de l'ANCIENNE carte (bleu XP fixe), conservée ici pour la comparaison depuis que la vraie carte est teintée (legacy = true). */
     @Composable
-    private fun TintedCard(c: Case, xp: XpState) {
+    private fun TintedCard(c: Case, xp: XpState, legacy: Boolean = false) {
         val fill = com.pushblock.app.mouvement.XpFillFrame.posed(xp)
+        val prefix = if (legacy) "cur" else "tint"
+        val titleCol = if (legacy) PbColors.OnXpContainer else titleColor(c.rank)
+        val secondCol = if (legacy) PbColors.OnXpContainer.copy(alpha = 0.8f) else secondaryColor(c.rank)
         Column(
-            Modifier.fillMaxWidth().heightIn(min = ParcoursDims.ProgressHeight * s).clip(RoundedCornerShape(ParcoursDims.BigRadius * s)).background(background(c.rank))
+            Modifier.fillMaxWidth().heightIn(min = ParcoursDims.ProgressHeight * s).clip(RoundedCornerShape(ParcoursDims.BigRadius * s))
+                .background(if (legacy) SolidColor(PbColors.XpContainer) else background(c.rank))
                 .padding(horizontal = 20.dp * s, vertical = 18.dp * s),
             verticalArrangement = Arrangement.spacedBy(10.dp * s),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 Text(
-                    ParcoursText.progressTitle(c.level), Modifier.weight(1f).testTag("tint_title:${c.rank.name}"), fontFamily = HealthListValue, fontSize = 18.sp, lineHeight = 22.sp,
-                    color = titleColor(c.rank), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    ParcoursText.progressTitle(c.level), Modifier.weight(1f).testTag("${prefix}_title:${c.rank.name}"), fontFamily = HealthListValue, fontSize = 18.sp, lineHeight = 22.sp,
+                    color = titleCol, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                Text("${fill.percent} %", Modifier.testTag("tint_percent:${c.rank.name}"), fontFamily = HealthListValue, fontSize = 15.sp, lineHeight = 20.sp, color = titleColor(c.rank), maxLines = 1)
+                Text("${fill.percent} %", Modifier.testTag("${prefix}_percent:${c.rank.name}"), fontFamily = HealthListValue, fontSize = 15.sp, lineHeight = 20.sp, color = titleCol, maxLines = 1)
             }
             RankXpBar(fill, ParcoursDims.ProgressBar * s, Color.Black.copy(alpha = 0.28f))
             Text(
-                "Encore ${ParcoursText.xpText(fill.remaining)} XP", Modifier.testTag("tint_remaining:${c.rank.name}"), fontFamily = HealthBody, fontSize = 14.sp, lineHeight = 18.sp,
-                color = secondaryColor(c.rank), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                "Encore ${ParcoursText.xpText(fill.remaining)} XP", Modifier.testTag("${prefix}_remaining:${c.rank.name}"), fontFamily = HealthBody, fontSize = 14.sp, lineHeight = 18.sp,
+                color = secondCol, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -117,14 +122,15 @@ class CarteRangCaptureTest {
                 PushBlockTheme {
                     Column(Modifier.fillMaxSize().background(PbColors.Background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text("Actuelle (bleu XP fixe)", Modifier.weight(1f), color = PbColors.TextSecondary, fontSize = 14.sp)
-                            Text("Teintée par le rang", Modifier.weight(1f), color = PbColors.TextSecondary, fontSize = 14.sp)
+                            Text("Ancienne (bleu XP fixe)", Modifier.weight(1f), color = PbColors.TextSecondary, fontSize = 14.sp)
+                            Text("Carte du Parcours (teintée par le rang, retenue)", Modifier.weight(1f), color = PbColors.TextSecondary, fontSize = 14.sp)
                         }
                         list.forEach { c ->
                             val xp = xpAt(c.level, c.into)
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Column(Modifier.weight(1f)) { TintedCard(c, xp, legacy = true) }
+                                // La vraie carte du Parcours (désormais teintée par le rang) : elle doit être identique à la copie « teintée » ci-dessus.
                                 Column(Modifier.weight(1f)) { ProgressCard(c.level, xp, s, com.pushblock.app.mouvement.XpFillFrame.posed(xp)) }
-                                Column(Modifier.weight(1f)) { TintedCard(c, xp) }
                             }
                             Text("${c.rank.title} · niveau ${c.level}", color = PbColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.width(300.dp))
                         }
@@ -138,13 +144,12 @@ class CarteRangCaptureTest {
         fun rect(tag: String) = rule.onAllNodes(SemanticsMatcher("tag $tag") { it.config.getOrNull(SemanticsProperties.TestTag) == tag }, useUnmergedTree = true)
             .fetchSemanticsNodes().first().boundsInRoot.let { "[${it.left.toInt()},${it.top.toInt()},${it.right.toInt()},${it.bottom.toInt()}]" }
         val items = list.flatMap { c ->
-            val cur = "parcours_title:progress:${c.level}"
+            // Gauche : ancienne carte (copie) ; droite : la VRAIE carte du Parcours (tags de l'appli), mesurée sur ses pixels.
             listOf(
-                """{"variant":"actuelle","rank":"${c.rank.name}","text":"titre","rect":${rect(cur)}}""",
-                """{"variant":"actuelle","rank":"${c.rank.name}","text":"reste","rect":${rect("parcours_line:progress:${c.level}")}}""",
-                """{"variant":"teintée","rank":"${c.rank.name}","text":"titre","rect":${rect("tint_title:${c.rank.name}")}}""",
-                """{"variant":"teintée","rank":"${c.rank.name}","text":"pourcentage","rect":${rect("tint_percent:${c.rank.name}")}}""",
-                """{"variant":"teintée","rank":"${c.rank.name}","text":"reste","rect":${rect("tint_remaining:${c.rank.name}")}}""",
+                """{"variant":"actuelle","rank":"${c.rank.name}","text":"titre","rect":${rect("cur_title:${c.rank.name}")}}""",
+                """{"variant":"actuelle","rank":"${c.rank.name}","text":"reste","rect":${rect("cur_remaining:${c.rank.name}")}}""",
+                """{"variant":"teintée","rank":"${c.rank.name}","text":"titre","rect":${rect("parcours_title:progress:${c.level}")}}""",
+                """{"variant":"teintée","rank":"${c.rank.name}","text":"reste","rect":${rect("parcours_line:progress:${c.level}")}}""",
             )
         }
         record("""{"file":"$name.png","items":[${items.joinToString(",")}]}""")

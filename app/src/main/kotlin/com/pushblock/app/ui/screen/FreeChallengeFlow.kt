@@ -45,6 +45,10 @@ import com.pushblock.app.block.ChallengeViewModel
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.block.FreeOption
 import com.pushblock.app.home.HomeLogic
+import androidx.compose.runtime.remember
+import com.pushblock.app.mouvement.ResultParams
+import com.pushblock.app.mouvement.ResultView
+import com.pushblock.app.mouvement.XpPos
 import com.pushblock.app.xp.XpReduction
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.settings.AppLabels
@@ -121,6 +125,8 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
     var stage by rememberSaveable { mutableIntStateOf(STAGE_RUN) }
     var gainedMs by rememberSaveable { mutableLongStateOf(0L) }
     var appliedPkg by rememberSaveable { mutableStateOf<String?>(null) }
+    var xpBeforeLevel by rememberSaveable { mutableIntStateOf(-1) }
+    var xpBeforeInto by rememberSaveable { mutableIntStateOf(0) }
 
     fun credit(pkg: String) {
         UsageTracker.applyFreeCredit(pkg, gainedMs)
@@ -150,6 +156,8 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
                 } else if (vm.setIndex < vm.sets - 1) {
                     stage = STAGE_REST // série suivante après le repos ; rien n'est compté avant la dernière
                 } else {
+                    // XP d'AVANT le défi : départ de la barre et des « +N XP » de l'écran de fin (lue juste avant le crédit).
+                    XpPos.of(XpRepository.state.value).let { xpBeforeLevel = it.level; xpBeforeInto = it.into }
                     gainedMs = UsageTracker.completeFreeChallenge(vm.required * vm.sets, vm.rewardMinutes)
                     val apps = UsageTracker.state.value.usage.keys.toList()
                     when {
@@ -171,7 +179,7 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
         }
         else -> {
             BackHandler { onClose() }
-            FreeChallengeResult(gainedMs, appliedPkg, vm.required * vm.sets, onClose)
+            FreeChallengeResult(gainedMs, appliedPkg, vm.required * vm.sets, if (xpBeforeLevel >= 1) XpPos(xpBeforeLevel, xpBeforeInto) else null, onClose)
         }
     }
 }
@@ -196,33 +204,20 @@ private fun SeriesRest(done: Int, sets: Int, onReady: () -> Unit) {
 
 /** Écran de fin sobre : « +12 min sur Instagram » et les pompes ajoutées au niveau. */
 @Composable
-private fun FreeChallengeResult(gainedMs: Long, pkg: String?, pushUps: Int, onDone: () -> Unit) {
+private fun FreeChallengeResult(gainedMs: Long, pkg: String?, pushUps: Int, xpBefore: XpPos?, onDone: () -> Unit) {
     val xp by XpRepository.state.collectAsStateWithLifecycle()
     val gain by XpRepository.lastGain.collectAsStateWithLifecycle()
-    val level = xp.progress
     val headline = when {
         gainedMs > 0L && pkg != null -> "+${gainedMs / 60_000L} min sur ${AppLabels.of(pkg)}"
         gainedMs <= 0L && FreeChallenge.remainingMs(UsageTracker.state.value.freeCreditMs) <= 0L -> "0 min (plafond atteint)"
         else -> "Défi libre réussi"
     }
-    Column(
-        Modifier.fillMaxSize().background(PbColors.Background).safeDrawingPadding().padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(headline, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, textAlign = TextAlign.Center)
-        Text(
-            gain?.let { "$pushUps pompes · +${it.xp} XP" } ?: "$pushUps pompes", style = PbText.Subtitle, color = PbColors.TextSecondary,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp),
-        )
-        when (gain?.reduced) {
-            XpReduction.TIER -> Text("XP réduite après 50 pompes", style = PbText.Label, color = PbColors.TextSecondary, textAlign = TextAlign.Center)
-            XpReduction.CAP -> Text("Plafond du jour atteint", style = PbText.Label, color = PbColors.TextSecondary, textAlign = TextAlign.Center)
-            null -> Unit
-        }
-        Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Niveau ${level.level} · ${level.xpInto} / ${level.xpSpan} XP", style = PbText.Label, color = PbColors.TextPrimary)
-            PbProgressBar(level.fraction, PbColors.XpAccent)
-        }
-        PbPillButton("Terminer", onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = 40.dp))
-    }
+    // Position d'XP d'arrivée figée à la première composition de l'écran ; départ = XP d'AVANT le défi (lue juste avant le crédit), sinon aucun défilement.
+    val to = remember { XpPos.of(xp) }
+    val from = xpBefore?.takeIf { it <= to } ?: to
+    val minutes = if (gainedMs > 0L && pkg != null) (gainedMs / 60_000L).toInt() else null
+    val view = ResultView(
+        ResultParams(from, to, minutes, pushUps, gain?.reduced != null), pkg?.let { AppLabels.of(it) }, headline, gain?.reduced,
+    )
+    FreeChallengeResultScreen(view, onDone)
 }

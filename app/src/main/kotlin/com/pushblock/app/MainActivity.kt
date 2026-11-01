@@ -224,6 +224,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     } // LevelUpHost
+                    // Scénarios de l'écran de fin du défi libre (panneau développeur, debug seulement) : par-dessus tout, jamais d'écriture.
+                    if (BuildConfig.DEBUG) com.pushblock.app.ui.screen.ResultPreviewHost()
                 }
             }
             }

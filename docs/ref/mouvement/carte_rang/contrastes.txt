@@ -2,53 +2,43 @@ Capture                        Variante  Rang          Texte            Fond    
 carte_doomscroller_x1_3.png    actuelle  DOOMSCROLLER  titre        #284777  #D3E3FD      7.16  oui
 carte_doomscroller_x1_3.png    actuelle  DOOMSCROLLER  reste        #284777  #B1C4E2      5.25  oui
 carte_doomscroller_x1_3.png    teintée   DOOMSCROLLER  titre        #2F2F30  #F3F3F3     12.05  oui
-carte_doomscroller_x1_3.png    teintée   DOOMSCROLLER  pourcentage  #2F2F30  #F3F3F3     12.05  oui
 carte_doomscroller_x1_3.png    teintée   DOOMSCROLLER  reste        #2F2F30  #E7E8E7     10.89  oui
 comparaison_x1_3.png           actuelle  DOOMSCROLLER  titre        #284777  #D3E3FD      7.16  oui
 comparaison_x1_3.png           actuelle  DOOMSCROLLER  reste        #284777  #B1C4E2      5.25  oui
 comparaison_x1_3.png           teintée   DOOMSCROLLER  titre        #2F2F30  #F3F3F3     12.05  oui
-comparaison_x1_3.png           teintée   DOOMSCROLLER  pourcentage  #2F2F30  #F3F3F3     12.05  oui
 comparaison_x1_3.png           teintée   DOOMSCROLLER  reste        #2F2F30  #E7E8E7     10.89  oui
 comparaison_x1_3.png           actuelle  PNJ           titre        #284777  #D3E3FD      7.16  oui
 comparaison_x1_3.png           actuelle  PNJ           reste        #284777  #B1C4E2      5.25  oui
 comparaison_x1_3.png           teintée   PNJ           titre        #26322A  #E8F7EC     12.05  oui
-comparaison_x1_3.png           teintée   PNJ           pourcentage  #26322A  #E8F7EC     12.05  oui
 comparaison_x1_3.png           teintée   PNJ           reste        #26322A  #D2EFD9     10.87  oui
 comparaison_x1_3.png           actuelle  ATHLETE       titre        #284777  #D3E3FD      7.16  oui
 comparaison_x1_3.png           actuelle  ATHLETE       reste        #284777  #B1C4E2      5.25  oui
 comparaison_x1_3.png           teintée   ATHLETE       titre        #213235  #E2F7FA     12.03  oui
-comparaison_x1_3.png           teintée   ATHLETE       pourcentage  #213235  #E2F7FA     12.03  oui
 comparaison_x1_3.png           teintée   ATHLETE       reste        #213235  #C5EFF5     10.84  oui
 comparaison_x1_3.png           actuelle  LEGENDE       titre        #284777  #D3E3FD      7.16  oui
 comparaison_x1_3.png           actuelle  LEGENDE       reste        #284777  #B1C4E2      5.25  oui
 comparaison_x1_3.png           teintée   LEGENDE       titre        #37301B  #FDF4D9     11.94  oui
-comparaison_x1_3.png           teintée   LEGENDE       pourcentage  #37301B  #FDF4D9     11.94  oui
 comparaison_x1_3.png           teintée   LEGENDE       reste        #37301B  #FBE9B4     10.88  oui
 comparaison_x1_3.png           actuelle  GIGACHAD      titre        #284777  #D3E3FD      7.16  oui
 comparaison_x1_3.png           actuelle  GIGACHAD      reste        #284777  #B1C4E2      5.25  oui
-comparaison_x1_3.png           teintée   GIGACHAD      titre        #2F2C39  #F5F0FF     12.20  oui
-comparaison_x1_3.png           teintée   GIGACHAD      pourcentage  #372E22  #F5F0FF     11.92  oui
-comparaison_x1_3.png           teintée   GIGACHAD      reste        #2E2C39  #EBE1FF     10.91  oui
+comparaison_x1_3.png           teintée   GIGACHAD      titre        #2E2C38  #F5F0FF     12.25  oui
+comparaison_x1_3.png           teintée   GIGACHAD      reste        #2E2C38  #EBE1FF     10.92  oui
 carte_athlete_x1_3.png         actuelle  ATHLETE       titre        #284777  #D3E3FD      7.16  oui
 carte_athlete_x1_3.png         actuelle  ATHLETE       reste        #284777  #B1C4E2      5.25  oui
 carte_athlete_x1_3.png         teintée   ATHLETE       titre        #213235  #E2F7FA     12.03  oui
-carte_athlete_x1_3.png         teintée   ATHLETE       pourcentage  #213235  #E2F7FA     12.03  oui
 carte_athlete_x1_3.png         teintée   ATHLETE       reste        #213235  #C5EFF5     10.84  oui
 carte_pnj_x1_3.png             actuelle  PNJ           titre        #284777  #D3E3FD      7.16  oui
 carte_pnj_x1_3.png             actuelle  PNJ           reste        #284777  #B1C4E2      5.25  oui
 carte_pnj_x1_3.png             teintée   PNJ           titre        #26322A  #E8F7EC     12.05  oui
-carte_pnj_x1_3.png             teintée   PNJ           pourcentage  #26322A  #E8F7EC     12.05  oui
 carte_pnj_x1_3.png             teintée   PNJ           reste        #26322A  #D2EFD9     10.87  oui
 carte_legende_x1_3.png         actuelle  LEGENDE       titre        #284777  #D3E3FD      7.16  oui
 carte_legende_x1_3.png         actuelle  LEGENDE       reste        #284777  #B1C4E2      5.25  oui
 carte_legende_x1_3.png         teintée   LEGENDE       titre        #37301B  #FDF4D9     11.94  oui
-carte_legende_x1_3.png         teintée   LEGENDE       pourcentage  #37301B  #FDF4D9     11.94  oui
 carte_legende_x1_3.png         teintée   LEGENDE       reste        #37301B  #FBE9B4     10.88  oui
 carte_gigachad_x1_3.png        actuelle  GIGACHAD      titre        #284777  #D3E3FD      7.16  oui
 carte_gigachad_x1_3.png        actuelle  GIGACHAD      reste        #284777  #B1C4E2      5.25  oui
-carte_gigachad_x1_3.png        teintée   GIGACHAD      titre        #2F2C39  #F5F0FF     12.20  oui
-carte_gigachad_x1_3.png        teintée   GIGACHAD      pourcentage  #372E22  #F5F0FF     11.92  oui
-carte_gigachad_x1_3.png        teintée   GIGACHAD      reste        #2E2C39  #EBE1FF     10.91  oui
+carte_gigachad_x1_3.png        teintée   GIGACHAD      titre        #2E2C38  #F5F0FF     12.25  oui
+carte_gigachad_x1_3.png        teintée   GIGACHAD      reste        #2E2C38  #EBE1FF     10.92  oui
 
 Pire contraste par rang (toutes captures confondues) :
   actuelle  ATHLETE        5.25:1 (>= 4,5)
@@ -58,7 +48,7 @@ Pire contraste par rang (toutes captures confondues) :
   actuelle  PNJ            5.25:1 (>= 4,5)
   teintée   ATHLETE       10.84:1 (>= 4,5)
   teintée   DOOMSCROLLER  10.89:1 (>= 4,5)
-  teintée   GIGACHAD      10.91:1 (>= 4,5)
+  teintée   GIGACHAD      10.92:1 (>= 4,5)
   teintée   LEGENDE       10.88:1 (>= 4,5)
   teintée   PNJ           10.87:1 (>= 4,5)
 
