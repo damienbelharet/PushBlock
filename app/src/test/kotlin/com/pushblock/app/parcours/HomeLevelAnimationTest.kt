@@ -131,6 +131,19 @@ class HomeLevelAnimationTest {
         assertEquals("mémoire écrite seulement après l'animation", XpPos(10, 20), XpShownRepository.entry(XpSurface.HOME))
     }
 
+    @Test fun resettingTheXpPutsEverySurfaceBackToLevel1At0_andItSurvivesARestart() {
+        seen(10, 50)
+        runBlocking { XpShownRepository.acknowledge(context, XpSurface.PARCOURS, XpPos(12, 7)) }
+        runBlocking { XpShownRepository.reset(context, XpPos(1, 0)) }
+        XpSurface.entries.forEach { assertEquals(it.name, XpPos(1, 0), XpShownRepository.entry(it)) }
+        XpShownRepository.resetForTest() // nouveau démarrage du processus : relu depuis le DataStore
+        runBlocking { XpShownRepository.ensureLoaded(context) }
+        XpSurface.entries.forEach { assertEquals(it.name, XpPos(1, 0), XpShownRepository.entry(it)) }
+        // XP à 0 au retour sur l'écran : rien à animer.
+        val f = frames(true, XpPos(1, 0), 500)
+        assertEquals(setOf(0), f.map { it.into }.toSet())
+    }
+
     @Test fun eachSurfaceHasItsOwnMemory() {
         seen(10, 50)
         assertEquals(null, XpShownRepository.entry(XpSurface.PARCOURS))

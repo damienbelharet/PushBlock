@@ -211,6 +211,7 @@ object XpRepository {
         if (!loaded) return
         val ctx = context.applicationContext
         LevelSeenRepository.reset(ctx, 1) // écrit (attendu) avant de publier l'XP remise à zéro : la remontée suivante sera montrée
+        XpShownRepository.reset(ctx, com.pushblock.app.mouvement.XpPos(1, 0)) // idem pour la dernière valeur d'XP vue : rien d'animé au retour
         synchronized(lock) {
             view = XpLedgerView(emptyList())
             startDay = today

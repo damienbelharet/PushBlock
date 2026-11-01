@@ -480,7 +480,7 @@ private fun LevelCard(level: Int, state: RowState, next: Boolean, xp: XpState, s
 
 /** Carte de progression : la seule « position actuelle », avec la barre d'XP et ce qu'il reste ; pas de carte séparée pour le niveau actuel. */
 @Composable
-private fun ProgressCard(level: Int, xp: XpState, s: Float, fill: XpFillFrame) {
+internal fun ProgressCard(level: Int, xp: XpState, s: Float, fill: XpFillFrame) {
     val key = "progress:$level"
     Column(
         Modifier.fillMaxWidth().heightIn(min = ParcoursDims.ProgressHeight * s).clip(RoundedCornerShape(ParcoursDims.BigRadius * s)).background(PbColors.XpContainer)

@@ -12,6 +12,7 @@ Kotlin, Jetpack Compose (Material 3), CameraX, ML Kit Pose + Face Detection, Dat
 - Ne commence pas l'étape suivante sans accord. Ne fais pas de git commit : Damien commite après avoir testé sur téléphone.
 - Un seul outil modifie le projet à la fois. Jamais deux builds Gradle en parallèle (PC de 7 Go de RAM).
 - Antigravity : quota hebdomadaire épuisé jusqu'au 04/11/2026, tout passe par Claude Code d'ici là.
+- **Mémoire (PC de 7 Go)** : `./gradlew --stop` AVANT chaque suite complète (démons Gradle ~1,3 Go + Kotlin ~1,4 Go + navigateur : deux suites ont été tuées en code 137 le 01/11/2026) ; démon Kotlin limité à 1 Go (`kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs` inchangé). Ne jamais écrire `pkill -f <motif>` dont le motif figure dans la commande elle-même (elle se tue).
 - Build : ./gradlew installDebug --max-workers=2 ; tests : ./gradlew testDebugUnitTest --max-workers=2 (322 tests au vert).
 - Logique de comptage = Kotlin pur, testable sans caméra. Les seuils sont dans PushUpConfig / FrontConfig, réglables dans l'écran de test.
 - Détection de l'app au premier plan : AccessibilityService UNIQUEMENT (pas de UsageStatsManager), sans packageNames dans la config XML, filtrage en code.
@@ -214,7 +215,7 @@ Valider UI-4 (onboarding, blocage, défi) puis UI-3 sur la version DEV du télé
 
 ## Notes outils
 - Pixel branché en USB (adb). CSV de session : bouton Enregistrer dans l'écran de test, partage via l'icône ou via le bouton Historique (files/sessions/, jamais écrasés ni supprimés automatiquement, nom horodaté + suffixe _2, _3… en cas de collision), ou adb exec-out run-as com.pushblock.app cat files/sessions/NOM.csv
-- Gradle : jvmargs 2g, workers.max=2, kotlin daemon 1536m (gradle.properties).
+- Gradle : jvmargs 2g, workers.max=2, kotlin daemon 1g (gradle.properties, depuis le 01/11/2026).
 
 ## Journal
 - 2026-10-30 — Claude Code / Sonnet 5.5 — UI-3 : notion d'exercice (Exercise, DayStats.otherReps), défi libre (barème et plafond 30 min/jour remis au vrai minuit, feuille de choix, sélecteur d'appli, crédit sans passer sous 0, écran de fin, « Défi » quand une appli est bloquée), total de pompes à vie persistant + niveaux, 8 badges avec déblocage unique et feuille de célébration + haptique, onglet Parcours (chemin en S, balises cookie / trèfle générées par RadialShape, feuille de détail), outils développeur du Parcours ; corrections UI-2 : tuile « Écran moy./jour » = temps d'écran total, boutons du bas des Réglages supprimés (bandeau Annuler + Valider), temps d'écran enregistré chaque minute (UsageTracker.heartbeat) — journey/*, geometry/RadialShape.kt, block/FreeChallenge.kt, ChallengeViewModel.kt, stats/StatsData.kt, StatsRepository.kt, usage/UsageTimer.kt, UsageStore.kt, UsageTracker.kt, service/MonitorForegroundService.kt, home/HomeLogic.kt, WeeklyGoals.kt, JourneyLevels.kt, ui/screen/JourneyScreen.kt, FreeChallengeFlow.kt, CelebrationHost.kt, HomeScreen.kt, MainShell.kt, SettingsScreen.kt, UsageDebugPanel.kt, MainActivity.kt, ui/components/JourneyNodes.kt, Shapes.kt, PbComponents.kt, ui/theme/Color.kt, FreeChallengeTest.kt, FreeCreditTest.kt, JourneyTest.kt, RadialShapeTest.kt, StatsDataTest.kt, WeeklyGoalsTest.kt, DESIGN.md, PROJECT_STATE.md — testDebugUnitTest : 313 tests, 0 échec (non vérifié sur téléphone : rendu du chemin et des balises, feuilles, flux caméra du défi libre, haptique)

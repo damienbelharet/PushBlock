@@ -163,6 +163,17 @@ Pur et testable : `Count.value(from, to, t)` (entier interpolé), `CountFormat` 
 - Mesures (`tableau_phase1.txt`) : **377 mesures, 0 hors tolérance** (±5), dont les frontières de rang (largeur du dégradé 40,0 dp, centre à 0,1 dp de la frontière, couleurs pures exactes). Limites : lignes sous le fondu du haut de la liste ignorées ; lignes voisines d'une frontière mesurées à part ; régression de la largeur du dégradé limitée à ±25 dp autour de la frontière (hors points et ombres) ; couleur d'un fondu comparée aussi aux images voisines.
 - Toujours en attente : téléphone (`adb devices` vide), installation, validation ×1,3, vidéos.
 
+## 14. Validation sur le téléphone, ×1,3 (01/11/2026) — captures et vidéos dans `docs/ref/mouvement/telephone/`
+
+- Installation, accessibilité après 12 s : `Bound services` = PushBlock DEV, `Crashed services` vide (aussi vérifié après toute la séance). Police du téléphone à 1,3 (lue, jamais modifiée).
+- Parcours 1 → 5 puis 5 → 6 via le panneau développeur (+50 XP, « XP = niveau suivant − 5 », +50 XP). **Accueil** (`video_accueil_5_6_x1_3.mp4`, 13 s ; captures 09-12) : « LEVEL UP ! » avec le badge figé dessous (niveau 5, vert) pendant tout l'écran ; après « Continuer », badge « 6 » bleu, barre repartie de 0. **Parcours** (`video_parcours_5_6_x1_3.mp4`, 10 s ; captures 13-14) : « PNJ · Niveau 5 · 125 / 125 XP » barre verte pleine, puis tout bascule ensemble vers « Civil · Niveau 6 · 42 / 150 » en bleu (fondu), barre qui repart de 0 jusqu'à 45 / 150. **Frontière de rang** sur le rail (capture 15) : dégradé bleu → vert entre la récompense 5 et l'arène Civil.
+- **Remise à 0** (« Réinitialiser l'XP », captures 17-21) : la mémoire « dernière valeur vue » repart aussi à (niveau 1, 0) : code ajouté (`XpShownRepository.reset`, appelé par `XpRepository.debugReset` avant la publication, test `resettingTheXp…`). Avant cette correction, la mémoire gardait (6, 45) et n'était remise à 0 qu'à la première visite (valeur au-dessus de l'actuelle → posée). Résultat sur téléphone : Accueil et Parcours montrent « Doomscroller · niveau 1 · 0 / 25 » dès les premières images (captures prises 300 et 250 ms après l'ouverture), rien d'animé, aucun « LEVEL UP ! ».
+- Suite complète après `./gradlew --stop` : **790 tests, 0 échec**.
+
+## 15. Carte de progression : variantes à choisir (non appliquées)
+
+`docs/ref/mouvement/carte_rang/` (JVM, ×1,3) : `comparaison_x1_3.png` (5 rangs) et une capture par rang ; à gauche l'actuelle (fond #284777), à droite la variante teintée (fond = couleur du rang à 16 % sur le fond de l'appli, comme la puce de rareté ; titre et pourcentage = couleur du rang mélangée à 80 % de blanc, texte secondaire à 60 %). Contraste des textes mesuré sur les pixels (`docs/ref/tools/measure_carte_rang.py`, `contrastes.txt`) : **teintée ≥ 10,8:1 sur tous les rangs** (exigé 4,5), actuelle 5,25:1. Doomscroller : fond gris neutre (#C4C7C5 à 16 %). Gigachad : n'a PAS de carte de progression dans l'appli (le chemin s'arrête à la finale) ; cas hypothétique montré avec un dégradé du prisme à 16 %. `ProgressCard` est devenue `internal` (seule modification de code de production pour ces captures).
+
 ## 10. Choix de Damien (01/11/2026)
 
 - **Q1** : rien pour le blocage (retour direct sur l'appli bloquée) ; la barre s'animera à la prochaine ouverture de PushBlock. X7 supprimé.

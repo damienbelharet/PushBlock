@@ -58,6 +58,16 @@ object XpShownRepository {
         }
     }
 
+    /** XP remise à zéro (outil développeur) : la dernière valeur vue de TOUTES les surfaces repart de [pos]. Renvoie une fois écrit, avant la publication de l'XP. */
+    suspend fun reset(context: Context, pos: XpPos) {
+        writeLock.withLock {
+            context.applicationContext.journeyDataStore.edit {
+                XpSurface.entries.forEach { s -> it[levelKey(s)] = pos.level; it[intoKey(s)] = pos.into }
+            }
+            _state.value = XpSurface.entries.associateWith { pos }
+        }
+    }
+
     /** Tests : attend la fin des écritures en cours. */
     internal suspend fun flush() { writeLock.withLock { } }
 
