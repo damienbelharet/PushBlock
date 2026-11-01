@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pushblock.app.journey.ParcoursText
-import com.pushblock.app.ui.screen.XpBar
+import com.pushblock.app.mouvement.XpFillFrame
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.xp.Rank
 import com.pushblock.app.xp.XpState
@@ -51,19 +51,21 @@ object LevelBadgeDims {
 
 /**
  * Badge de niveau de l'Accueil (phase 3) : forme du rang (couleur du rang, prisme pour Gigachad) avec le niveau dedans, ~32 dp, et une fine
- * barre d'XP bleue de 4 dp ([shownFraction] déjà animée), SOUS la forme ([barBelow], même largeur) ou à sa droite.
+ * barre d'XP de 4 dp en couleur du rang ([fill] : image courante du remplissage), SOUS la forme ([barBelow], même largeur) ou à sa droite.
  * Un seul élément TalkBack, rôle bouton. [onClick] ouvre le Parcours (l'appelant donne l'haptique).
  */
 @Composable
-fun LevelBadge(xp: XpState, shownFraction: Float, onClick: () -> Unit, modifier: Modifier = Modifier, barBelow: Boolean = true) {
-    val rank = Rank.of(xp.level)
+fun LevelBadge(xp: XpState, fill: XpFillFrame, onClick: () -> Unit, modifier: Modifier = Modifier, barBelow: Boolean = true) {
+    // Forme, numéro et barre décrivent le même niveau à chaque instant : celui de l'image [fill] (TalkBack lit l'état final, `xp`).
+    val rank = fill.shownRank
     val fontScale = LocalDensity.current.fontScale
     val shape = 32.dp * shapeScale(fontScale)
     val stacked = barBelow
     val p = xp.progress
+    val shownLevel = fill.level
     // Le numéro grandit avec la police mais reste plafonné à une part de la forme (≈ celle de l'en-tête du Parcours, 0,41 à ×1,0 → 0,54 à ×2,0).
     val density = LocalDensity.current
-    val digits = if (p.level >= 100) 3 else 2
+    val digits = if (shownLevel >= 100) 3 else 2
     val numberSize = with(density) {
         val wanted = (if (digits >= 3) 11.sp else 14.sp).toDp()
         // La couronne (Gigachad) n'a que sa bande basse pour le numéro : plafond un peu plus bas.
@@ -71,10 +73,10 @@ fun LevelBadge(xp: XpState, shownFraction: Float, onClick: () -> Unit, modifier:
     }
     val content: @Composable () -> Unit = {
         RankBadge(
-            rank, shape, rankColor(rank), Modifier.testTag("home_level_shape"), "${p.level}", numberSize,
+            rank, shape, rankColor(rank), Modifier.testTag("home_level_shape"), "$shownLevel", numberSize,
             numberColor = rankOnColor(rank), brush = rankBrush(rank),
         )
-        XpBar(shownFraction, 4.dp, PbColors.HeaderBarTrack, PbColors.XpAccent, Modifier.width(if (stacked) shape else LevelBadgeDims.BarLength).testTag("home_level_bar"))
+        RankXpBar(fill, 4.dp, PbColors.HeaderBarTrack, Modifier.width(if (stacked) shape else LevelBadgeDims.BarLength).testTag("home_level_bar"))
     }
     val semantics = Modifier
         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)

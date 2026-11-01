@@ -1,0 +1,1 @@
+×1.0 : récompense top=380 left=52 right=461 / badges top=380 left=487 right=1049 / côte à côte=true

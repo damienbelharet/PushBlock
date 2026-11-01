@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.mouvement.XpFillFrame
 import com.pushblock.app.ui.components.LevelBadgeDims
 import com.pushblock.app.ui.components.LocalMotionEnabled
 import com.pushblock.app.ui.components.levelBadgeSentence
@@ -77,7 +78,7 @@ class LevelBadgeTest {
                     PushBlockTheme {
                         Column(Modifier.fillMaxSize().background(PbColors.Background).padding(horizontal = 16.dp, vertical = 8.dp)) {
                             val xp = xpState.value
-                            HomeTopRow(streakState.intValue, xp, xp.progress.fraction, onDevTools = {}, onStreak = {}, onLevel = {}, barBelow = belowState.value, serieScale = serieState.floatValue)
+                            HomeTopRow(streakState.intValue, xp, XpFillFrame.posed(xp), onDevTools = {}, onStreak = {}, onLevel = {}, barBelow = belowState.value, serieScale = serieState.floatValue)
                         }
                     }
                 }
@@ -248,9 +249,9 @@ class LevelBadgeTest {
                     Column(Modifier.background(PbColors.Background).padding(horizontal = 16.dp, vertical = 8.dp)) {
                         val xp = xpAt(10, 175)
                         Text("barre à droite (actuelle)  ×$scale", color = PbColors.TextSecondary)
-                        HomeTopRow(1, xp, xp.progress.fraction, {}, {}, {}, barBelow = false)
+                        HomeTopRow(1, xp, XpFillFrame.posed(xp), {}, {}, {}, barBelow = false)
                         Text("barre dessous (nouvelle)  ×$scale", color = PbColors.TextSecondary)
-                        HomeTopRow(1, xp, xp.progress.fraction, {}, {}, {}, barBelow = true)
+                        HomeTopRow(1, xp, XpFillFrame.posed(xp), {}, {}, {}, barBelow = true)
                     }
                 }
             }
@@ -323,7 +324,7 @@ class LevelBadgeTest {
                         val xp = xpAt(10, 175)
                         for ((label, k) in listOf("actuelle (×1,00)" to 1f, "+15 % (×1,15)" to 1.15f, "+30 % (×1,30)" to 1.3f)) {
                             Text("$label  — police ×$scale", color = PbColors.TextSecondary)
-                            HomeTopRow(1, xp, xp.progress.fraction, {}, {}, {}, barBelow = true, serieScale = k)
+                            HomeTopRow(1, xp, XpFillFrame.posed(xp), {}, {}, {}, barBelow = true, serieScale = k)
                         }
                     }
                 }

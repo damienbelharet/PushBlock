@@ -87,6 +87,47 @@ object PbMotion {
     /** Durée d'un cycle de défilement des chevrons. */
     const val ChevronCycle = 1400
 
+    // ——— Chantier Mouvement : remplissages, chiffres, barres (docs/PLAN_mouvement.md §6, valeurs validées le 01/11/2026) ———
+
+    /** Remplissage d'une barre ou d'un rail : cubic-bezier(0.05, 0.7, 0.1, 1) (« emphasized decelerate » de M3). */
+    val Decelerate: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+    /** Barre d'XP : de la dernière valeur vue à la nouvelle. */
+    const val XpFill = 900
+
+    /** Durée minimale de la première partie d'un remplissage qui change de niveau (barre presque pleine au départ). */
+    const val XpFillMin = 300
+
+    /** Pause barre pleine entre la fin d'un niveau et le départ du suivant à 0. */
+    const val XpWrap = 450
+
+    /** Un tour de niveau (écran de fin) ; au-delà de 3 niveaux, les tours intermédiaires passent à [XpLevelTurnFast]. */
+    const val XpLevelTurn = 620
+    const val XpLevelTurnFast = 70
+
+    /** Anneaux, jauges et barres de métrique (départ à 0). */
+    const val GaugeFill = 800
+
+    /** Chiffres qui défilent : XP, et autres compteurs. */
+    const val CountXp = 900
+    const val CountUp = 700
+
+    /** Barres de graphiques et d'objectifs : montée, puis décalage entre barres (plafonné à [StaggerMax] au total). */
+    const val BarRise = 500
+    const val Stagger = 30
+    const val StaggerMax = 300
+
+    /** Rail du Parcours : par ligne parcourue, borné entre un minimum et un maximum. */
+    const val RailFillPerRow = 40
+    const val RailFillMin = 600
+    const val RailFillMax = 1400
+
+    /** Anneau du défi en direct. */
+    const val RingStep = 250
+
+    /** Point de pagination qui s'allonge. */
+    const val Dot = 200
+
     // ——— Évaluation (pure) ———
 
     /** Avancement 0..1 d'un segment commencé en [start] et long de [duration] ms, à l'instant [t], passé dans [easing] (courbes à dépassement permises). */

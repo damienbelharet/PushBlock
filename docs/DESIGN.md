@@ -141,6 +141,9 @@ Source unique des courbes et durées de mouvement, prévue pour être réutilis�
 
 Durées (ms) : `Scrim` 220 · `Fade` 200 · `PopTitle` 420 · `PopBadge` 480 · `PopUnlock` 520 · `Bounce` 380 · `Exit` 360 · `RingEntry` 900 · `RingFlash` 700 · `Color` 300 · `Halo` 400 · `ShapeFade` 450 · `Shake` 420 · `LockGone` 420 · `RankText` 420 · `Cta` 300 · `ChevronCycle` 1 400. « Supprimer les animations » (`LocalMotionEnabled` faux) : aucune animation, état final posé directement.
 
+### Chantier Mouvement — barres d'XP (docs/PLAN_mouvement.md, 01/11/2026)
+Toute barre d'XP prend la couleur du rang actuel : Doomscroller **blanc `#FFFFFF`** (la forme reste grise), PNJ `#8FD8A0`, Civil `#A8C7FA`, Athlète `#6FD8E8`, Machine `#CDB4FF`, Master `#FFB2BC`, Légende `#F6C944`, Gigachad prisme étalé sur la piste. Rail du Parcours : chaque tronçon dans la couleur de son rang. Jetons ajoutés : `Decelerate`, `XpFill` 900, `XpFillMin` 300, `XpWrap` 450, `XpLevelTurn` 620 / `XpLevelTurnFast` 70, `GaugeFill` 800, `CountXp` 900, `CountUp` 700, `BarRise` 500, `Stagger` 30 (max 300), `RailFillPerRow` 40 (600–1 400), `RingStep` 250, `Dot` 200. Barres et chiffres d'XP partent de la dernière valeur vue (persistée par surface) ; tout le reste part de 0 à chaque apparition.
+
 ### Montée de niveau (docs/PLAN_levelup.md, docs/ref/levelup/SPEC_mouvement_levelup.md)
 Chronologie pure `levelup/LevelUpTimeline.kt` (instants), cadre pur `levelup/LevelUpFrame.kt` (tout ce qui est dessiné à l'instant t) : l'écran ne garde aucun état d'animation, les tests figent l'horloge. Écarts assumés avec la maquette : chevrons sans coupure à chaque cycle, fondu de couleur de 300 ms sur tous les éléments d'accent (le halo 400 ms).
 

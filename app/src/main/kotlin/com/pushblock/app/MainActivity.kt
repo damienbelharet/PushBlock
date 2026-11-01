@@ -34,6 +34,7 @@ import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.home.HomeLayoutRepository
 import com.pushblock.app.home.StreakRecordRepository
 import com.pushblock.app.xp.ArenaSeenRepository
+import com.pushblock.app.xp.XpShownRepository
 import com.pushblock.app.xp.BadgeSeenRepository
 import com.pushblock.app.xp.XpRepository
 import kotlinx.coroutines.flow.first
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             HomeLayoutRepository.ensureLoaded(applicationContext)
             StreakRecordRepository.ensureLoaded(applicationContext)
+            XpShownRepository.ensureLoaded(applicationContext) // dernière valeur d'XP vue (départ des barres animées)
             ArenaSeenRepository.ensureLoaded(applicationContext)
             // Premier lancement de cette version : les arènes déjà atteintes sont marquées vues (pas d'animation en rafale).
             launch { ArenaSeenRepository.reconcile(applicationContext, XpRepository.state.first { it.ready }.level) }

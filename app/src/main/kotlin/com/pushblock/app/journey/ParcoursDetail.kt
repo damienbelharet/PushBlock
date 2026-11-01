@@ -1,5 +1,6 @@
 package com.pushblock.app.journey
 
+import com.pushblock.app.mouvement.XpPos
 import com.pushblock.app.xp.Rank
 import com.pushblock.app.xp.XpCurve
 import com.pushblock.app.xp.XpEntry
@@ -8,7 +9,7 @@ import com.pushblock.app.xp.XpSource
 import com.pushblock.app.xp.XpState
 
 /** Une ligne « libellé / valeur » de la section d'une feuille ; [total] = ligne de total (séparateur fin au-dessus, en gras). */
-data class DetailRow(val label: String, val value: String, val total: Boolean = false)
+data class DetailRow(val label: String, val value: String, val total: Boolean = false, val amount: Int? = null)
 
 /**
  * Contenu de la feuille de détail d'une ligne du Parcours : titre, sous-titre, lignes, et une section de lignes « libellé / valeur ».
@@ -25,6 +26,8 @@ data class ParcoursDetail(
     val arenaLocked: Boolean = false,
     val rank: Rank? = null,
     val barFraction: Float? = null,
+    /** Position d'XP de la barre (carte de progression) : la feuille la remplit de 0 à cette position à chaque ouverture, en couleur du rang. */
+    val barPos: XpPos? = null,
 )
 
 /** Textes des feuilles de détail (purs, testés). [dayEntries] : entrées du journal du jour (carte de progression). */
@@ -79,9 +82,10 @@ object ParcoursDetails {
             subtitle = "${ParcoursText.percent(xp)} % · ${ParcoursText.progressRemaining(xp).replaceFirstChar { it.lowercase() }}",
             lines = listOf("${ParcoursText.xpText(xp.progress.xpInto)} / ${ParcoursText.xpText(xp.progress.xpSpan)} XP"),
             sectionTitle = "XP du jour",
-            section = if (breakdown.isEmpty()) emptyList() else breakdown.map { (l, v) -> DetailRow(l, "+${ParcoursText.xpText(v)} XP") } +
-                DetailRow("Total", "+${ParcoursText.xpText(breakdown.sumOf { it.second })} XP", total = true),
+            section = if (breakdown.isEmpty()) emptyList() else breakdown.map { (l, v) -> DetailRow(l, "+${ParcoursText.xpText(v)} XP", amount = v) } +
+                DetailRow("Total", "+${ParcoursText.xpText(breakdown.sumOf { it.second })} XP", total = true, amount = breakdown.sumOf { it.second }),
             barFraction = xp.progress.fraction,
+            barPos = XpPos.of(xp),
         )
     }
 

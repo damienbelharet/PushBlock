@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.pushblock.app.ui.theme.PbMotion
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -58,44 +59,11 @@ fun rememberSystemMotionEnabled(): Boolean {
     return enabled
 }
 
-/** Courbe emphasized decelerate de M3 (entrée d'un remplissage). */
-val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-const val XP_FILL_MILLIS = 900
-
-/** Dernière valeur affichée d'une barre d'XP (durée de vie du processus) : le remplissage part de là, pas de zéro, quand le niveau n'a pas changé. */
-class ShownXpMemory {
-    var level = 0
-    var fraction = 0f
-}
-
-val ProcessShownXp = ShownXpMemory()
-
-/** Idem pour la barre du badge de niveau de l'Accueil. */
-val ProcessShownHomeXp = ShownXpMemory()
-
 /**
- * Part de barre d'XP à dessiner : anime depuis la valeur précédemment affichée vers [target] (depuis 0 la première fois ou après un changement de
- * niveau), ou la pose directement quand les animations sont coupées. Une seule valeur pour l'en-tête et l'anneau du niveau courant.
+ * Courbe de remplissage : le jeton de [PbMotion] (la dernière valeur vue d'une barre d'XP est maintenant persistée : `xp/XpShownRepository`,
+ * chronologie pure `mouvement/XpFill.kt`, composable `rememberXpFill`).
  */
-@Composable
-fun rememberShownFraction(target: Float, level: Int, memory: ShownXpMemory = ProcessShownXp): Float {
-    val motion = LocalMotionEnabled.current
-    val anim = remember { Animatable(if (motion) (if (memory.level == level) memory.fraction else 0f) else target) }
-    LaunchedEffect(target, level, motion) {
-        if (!motion) {
-            anim.snapTo(target)
-        } else {
-            if (target < anim.value) anim.snapTo(0f)
-            anim.animateTo(target, tween(XP_FILL_MILLIS, easing = EmphasizedDecelerate))
-        }
-        memory.level = level
-        memory.fraction = target
-    }
-    return anim.value
-}
-
-/** Dernière position affichée du remplissage du rail (durée de vie du processus). */
-val ProcessShownRail = ShownXpMemory()
+val EmphasizedDecelerate = PbMotion.Decelerate
 
 /**
  * Échelle du repère du joueur : arrivée avec un léger rebond (ressort, 0,6 → 1), puis respiration lente en boucle (1 ↔ 1,05). Posée à 1 quand les

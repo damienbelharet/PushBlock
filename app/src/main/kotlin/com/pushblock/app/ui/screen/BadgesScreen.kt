@@ -59,6 +59,7 @@ import com.pushblock.app.journey.BadgeText
 import com.pushblock.app.ui.components.BadgeDots
 import com.pushblock.app.ui.components.BadgeMedal
 import com.pushblock.app.ui.components.LocalMotionEnabled
+import com.pushblock.app.ui.components.XpBar
 import com.pushblock.app.ui.components.PbSheet
 import com.pushblock.app.ui.components.SheetBody
 import com.pushblock.app.ui.components.badgeColors

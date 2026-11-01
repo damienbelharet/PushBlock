@@ -72,6 +72,27 @@ object ParcoursRows {
     /** Position du remplissage du rail (en lignes : indice + part de la ligne du joueur, 0,5 = son centre). */
     fun railPosition(rows: List<ParcoursRow>, xp: XpState): Float = playerIndex(rows, xp) + 0.5f
 
+    /** Niveau auquel appartient une ligne (l'arène = premier niveau de son rang, la finale = dernier niveau du chemin). */
+    fun levelOf(row: ParcoursRow): Int = when (row) {
+        is ParcoursRow.Arena -> row.rank.fromLevel
+        ParcoursRow.Finale -> XpRules.LAST_PATH_LEVEL
+        is ParcoursRow.Level -> row.level
+        is ParcoursRow.Progress -> row.level
+        is ParcoursRow.Reward -> row.level
+    }
+
+    /** Rang (donc couleur du rail) d'une ligne : celui de son niveau ; la finale est Gigachad (prisme). */
+    fun rankOf(row: ParcoursRow): Rank = if (row == ParcoursRow.Finale) Rank.GIGACHAD else Rank.of(levelOf(row))
+
+    /**
+     * Position du remplissage du rail quand le joueur est au niveau [level] : le milieu de la dernière ligne de ce niveau (sa carte de
+     * progression s'il est le niveau actuel). Au-delà du chemin : la finale.
+     */
+    fun railPositionAt(rows: List<ParcoursRow>, level: Int): Float {
+        val l = level.coerceIn(1, XpRules.LAST_PATH_LEVEL)
+        return rows.indexOfLast { levelOf(it) == l }.coerceAtLeast(0) + 0.5f
+    }
+
     /** Le niveau juste au-dessus du joueur (« prochain niveau » : texte plus clair sur la maquette). */
     fun isNextLevel(row: ParcoursRow, xp: XpState): Boolean = row is ParcoursRow.Level && row.level == xp.level + 1
 

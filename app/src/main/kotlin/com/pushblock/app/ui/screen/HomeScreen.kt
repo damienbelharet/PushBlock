@@ -10,8 +10,11 @@ import androidx.compose.runtime.DisposableEffect
 import com.pushblock.app.home.ProtectionBanner
 import com.pushblock.app.ui.components.AlertCard
 import com.pushblock.app.ui.components.LevelBadge
-import com.pushblock.app.ui.components.ProcessShownHomeXp
-import com.pushblock.app.ui.components.rememberShownFraction
+import com.pushblock.app.mouvement.XpFillFrame
+import com.pushblock.app.ui.components.rememberXpFill
+import com.pushblock.app.levelup.LevelUpController
+import com.pushblock.app.xp.LevelSeenRepository
+import com.pushblock.app.xp.XpSurface
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.xp.XpState
 import androidx.compose.ui.layout.Layout
@@ -150,8 +153,14 @@ fun HomeScreen(
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val ui by vm.state.collectAsStateWithLifecycle()
     val xp by XpRepository.state.collectAsStateWithLifecycle()
-    // La barre part de la dernière valeur affichée sur l'Accueil (mémoire propre, distincte de celle de l'en-tête du Parcours).
-    val shownXp = rememberShownFraction(xp.progress.fraction, xp.level, ProcessShownHomeXp)
+    // La barre part de la dernière valeur vue sur l'Accueil (mémoire persistée, distincte de celle du Parcours), en couleur du rang.
+    // Tant qu'un « LEVEL UP ! » est à jouer ou affiché par-dessus (niveau actuel au-dessus du dernier niveau vu, ou chargement du « vu » en cours), la
+    // barre reste FIGÉE à l'ancienne valeur ; à la fermeture elle repart de 0 dans la couleur du nouveau rang. Mémoire écrite après cette animation.
+    val levelSeen by LevelSeenRepository.state.collectAsStateWithLifecycle()
+    val levelUpRequest by LevelUpController.request.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { LevelSeenRepository.ensureLoaded(context) }
+    val holdForLevelUp = levelSeen == null || levelSeen?.pending(xp.level) != null || levelUpRequest?.debug == false
+    val shownXp = rememberXpFill(XpSurface.HOME, xp, hold = holdForLevelUp)
     var perms by remember { mutableStateOf(PermissionChecker.read(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { perms = PermissionChecker.read(context) }
     // L'état du service d'accessibilité est aussi suivi en direct (retour des réglages, coupure pendant que l'Accueil est ouvert).
@@ -294,14 +303,14 @@ internal fun TopRow(onDevTools: () -> Unit) {
  */
 @Composable
 internal fun HomeTopRow(
-    streak: Int, xp: XpState, shownFraction: Float, onDevTools: () -> Unit, onStreak: () -> Unit, onLevel: () -> Unit,
+    streak: Int, xp: XpState, fill: XpFillFrame, onDevTools: () -> Unit, onStreak: () -> Unit, onLevel: () -> Unit,
     barBelow: Boolean = true, serieScale: Float = HomeTopRowDims.SerieScale,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val titleSp = MaterialTheme.typography.titleLarge.fontSize.value
     Layout(
         content = {
-            LevelBadge(xp, shownFraction, onClick = onLevel, barBelow = barBelow)
+            LevelBadge(xp, fill, onClick = onLevel, barBelow = barBelow)
             StreakFlameContent(streak, serieScale)
             StreakFlameTouch(streak, onStreak)
             AppTitle(onDevTools)

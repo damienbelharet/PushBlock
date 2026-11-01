@@ -57,4 +57,7 @@ object ParcoursDims {
 
     /** Fondu du haut de la liste, sous l'en-tête. */
     val TopFade = 28.dp
+
+    /** Largeur du dégradé du rail à une frontière de rang : 40 dp centrés sur la frontière (20 dp de chaque côté). */
+    val RailBlend = 40.dp
 }

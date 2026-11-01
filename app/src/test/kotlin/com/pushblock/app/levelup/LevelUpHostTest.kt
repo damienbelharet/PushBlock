@@ -182,6 +182,10 @@ class LevelUpHostTest {
         LevelUpController.entered()
         waitShown()
         assertEquals(LevelUpController.Request(7, 8, false, LevelUpController.request.value!!.id), LevelUpController.request.value)
+        // « Vu » est écrit dès l'état final (Q4), mais ASYNCHRONE : l'écran s'affiche d'abord, puis l'écriture DataStore (thread d'E/S) est attendue
+        // puis publiée. Sous charge (suite complète, 2 workers) elle peut finir après l'apparition de l'écran : on attend la publication au lieu de
+        // la lire à l'instant où l'écran apparaît (cause de l'échec « niveau vu 7 au lieu de 8 », voir docs/PLAN_mouvement.md).
+        rule.waitUntil(5000) { lastSeen() == 8 }
         assertEquals("sans animations : état final atteint, niveau vu", 8, lastSeen())
     }
 

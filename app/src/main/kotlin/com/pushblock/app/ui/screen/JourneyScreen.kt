@@ -71,6 +71,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -106,11 +108,20 @@ import com.pushblock.app.ui.components.RarityPill
 import com.pushblock.app.ui.components.rememberArenaReveal
 import com.pushblock.app.ui.components.PbSheet
 import com.pushblock.app.ui.components.SheetBody
-import com.pushblock.app.ui.components.ProcessShownRail
+import androidx.compose.ui.semantics.semantics
+import com.pushblock.app.mouvement.Count
+import com.pushblock.app.mouvement.XpFillFrame
+import com.pushblock.app.ui.components.rememberTimedProgress
+import com.pushblock.app.ui.components.rememberXpFillAt
+import com.pushblock.app.ui.theme.PbMotion
 import com.pushblock.app.ui.components.RankBadge
+import com.pushblock.app.ui.components.RankBarStyle
+import com.pushblock.app.ui.components.RankXpBar
+import com.pushblock.app.ui.components.XpBar
+import com.pushblock.app.ui.components.rememberXpFill
+import com.pushblock.app.xp.XpSurface
 import com.pushblock.app.ui.components.RewardIcon
 import com.pushblock.app.ui.components.rememberMarkerScale
-import com.pushblock.app.ui.components.rememberShownFraction
 import com.pushblock.app.ui.components.rankBrush
 import com.pushblock.app.ui.components.rankColor
 import com.pushblock.app.ui.components.rankOnColor
@@ -124,6 +135,7 @@ import com.pushblock.app.ui.theme.ParcoursDims
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.xp.ArenaSeen
 import com.pushblock.app.xp.ArenaSeenRepository
+import com.pushblock.app.xp.LevelRewards
 import com.pushblock.app.xp.Rank
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.xp.XpRules
@@ -159,8 +171,8 @@ fun ParcoursScreenContent(
         val s = maxWidth.value / ParcoursDims.REF_WIDTH
         val rows = remember(xp.level) { ParcoursRows.build(xp) }
         val player = ParcoursRows.playerIndex(rows, xp)
-        val shownFraction = rememberShownFraction(xp.progress.fraction, xp.level)
-        val shownRail = rememberShownFraction(ParcoursRows.railPosition(rows, xp), xp.level, ProcessShownRail)
+        // Barre, chiffres et rail partent de la dernière valeur vue sur le Parcours (mémoire persistée) et suivent une seule chronologie.
+        val fill = rememberXpFill(XpSurface.PARCOURS, xp, railOf = { level -> ParcoursRows.railPositionAt(rows, level) })
         val listState = rememberLazyListState()
         val scope = rememberCoroutineScope()
         val fontScale = LocalDensity.current.fontScale
@@ -168,7 +180,7 @@ fun ParcoursScreenContent(
         val rewardIndex = ParcoursRows.nextRewardIndex(rows, xp)
         Column(Modifier.fillMaxSize()) {
             ParcoursHeader(
-                xp, s, shownFraction, onGoToReward = rewardIndex?.let { i -> { scope.launch { listState.centerItem(i) } } }, onOpenBadges = onOpenBadges,
+                xp, s, fill, onGoToReward = rewardIndex?.let { i -> { scope.launch { listState.centerItem(i) } } }, onOpenBadges = onOpenBadges,
             )
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth().fadingTop(ParcoursDims.TopFade).testTag("parcours_list"), listState, reverseLayout = true,
@@ -176,7 +188,8 @@ fun ParcoursScreenContent(
             ) {
                 itemsIndexed(rows, key = { _, r -> r.key }) { index, row ->
                     ParcoursRowView(
-                        row, index, rows.size, xp, s, shapeScale(fontScale), shownFraction, shownRail, isPlayer = index == player, onSelect, arenaSeen, onArenaRevealed,
+                        row, index, rows.size, rows.getOrNull(index + 1)?.let(ParcoursRows::rankOf), rows.getOrNull(index - 1)?.let(ParcoursRows::rankOf),
+                        xp, s, shapeScale(fontScale), fill, isPlayer = index == player, onSelect, arenaSeen, onArenaRevealed,
                     )
                 }
             }
@@ -189,9 +202,10 @@ fun ParcoursScreenContent(
 /** En-tête fixe : forme du rang avec le niveau, nom du rang, « Niveau N », barre d'XP, « X / Y XP » et la puce de la prochaine récompense. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-fun ParcoursHeader(xp: XpState, s: Float, shown: Float, onGoToReward: (() -> Unit)?, modifier: Modifier = Modifier, onOpenBadges: () -> Unit = {}) {
+fun ParcoursHeader(xp: XpState, s: Float, fill: XpFillFrame, onGoToReward: (() -> Unit)?, modifier: Modifier = Modifier, onOpenBadges: () -> Unit = {}) {
     val p = xp.progress
-    val rank = Rank.of(xp.level)
+    // Forme, nom du rang, niveau, chiffres et couleur de barre décrivent TOUJOURS le même niveau, celui de l'image [fill] ; TalkBack lit l'état final.
+    val rank = fill.shownRank
     val scale = shapeScale(LocalDensity.current.fontScale)
     Column(modifier.fillMaxWidth().padding(start = 16.dp * s, end = 16.dp * s, top = 24.dp * s), verticalArrangement = Arrangement.spacedBy(18.dp * s)) {
         Row(
@@ -202,7 +216,7 @@ fun ParcoursHeader(xp: XpState, s: Float, shown: Float, onGoToReward: (() -> Uni
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp * s),
         ) {
             RankBadge(
-                rank, ParcoursDims.HeaderShape * s * scale, rankColor(rank), Modifier.testTag("parcours_header_shape"), "${p.level}", 26.sp,
+                rank, ParcoursDims.HeaderShape * s * scale, rankColor(rank), Modifier.testTag("parcours_header_shape"), "${fill.level}", 26.sp,
                 numberColor = rankOnColor(rank), brush = rankBrush(rank),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp * s)) {
@@ -211,18 +225,19 @@ fun ParcoursHeader(xp: XpState, s: Float, shown: Float, onGoToReward: (() -> Uni
                         rank.title, Modifier.weight(1f).testTag("parcours_header_name"), fontFamily = HealthListValue, fontSize = 26.sp, color = PbColors.TextPrimary,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    Text("Niveau ${p.level}", Modifier.testTag("parcours_header_level"), fontFamily = HealthBody, fontSize = 15.sp, color = PbColors.ParcoursTitleMuted, maxLines = 1)
+                    Text("Niveau ${fill.level}", Modifier.testTag("parcours_header_level"), fontFamily = HealthBody, fontSize = 15.sp, color = PbColors.ParcoursTitleMuted, maxLines = 1)
                 }
-                XpBar(shown, ParcoursDims.HeaderBar * s, PbColors.HeaderBarTrack, PbColors.XpAccent)
+                RankXpBar(fill, ParcoursDims.HeaderBar * s, PbColors.HeaderBarTrack, Modifier.testTag("parcours_header_bar"))
+                // Les chiffres défilent avec la barre (format français à chaque image) ; TalkBack lit la valeur finale (clearAndSetSemantics du parent).
                 Text(
-                    "${ParcoursText.xpText(p.xpInto)} / ${ParcoursText.xpText(p.xpSpan)} XP", Modifier.testTag("parcours_header_xp"), fontFamily = HealthBody,
+                    "${ParcoursText.xpText(fill.into)} / ${ParcoursText.xpText(fill.span)} XP", Modifier.testTag("parcours_header_xp"), fontFamily = HealthBody,
                     fontSize = 14.sp, color = PbColors.ParcoursTextMuted, maxLines = 2,
                 )
             }
         }
         // Les deux puces côte à côte sur une ligne (« Niveau 15 », « Badges 7 / 23 ») ; à partir de ×1,5 elles passent à la ligne proprement.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp * s), verticalArrangement = Arrangement.spacedBy(8.dp * s)) {
-            ParcoursText.rewardChip(xp)?.let { chip ->
+            LevelRewards.nextRewardLevel(fill.level)?.let { "Niveau $it" }?.let { chip ->
                 Row(
                     Modifier.heightIn(min = maxOf(ParcoursDims.Chip * s, 48.dp)).clip(RoundedCornerShape(50)).background(PbColors.CardReached)
                         .clickable(enabled = onGoToReward != null, interactionSource = remember { MutableInteractionSource() }, indication = null) { onGoToReward?.invoke() }
@@ -257,14 +272,6 @@ fun ParcoursHeader(xp: XpState, s: Float, shown: Float, onGoToReward: (() -> Uni
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp * s), tint = PbColors.ParcoursTitleMuted)
             }
         }
-    }
-}
-
-/** Barre d'XP : piste et remplissage arrondis, remplissage déjà animé (fraction 0..1). */
-@Composable
-fun XpBar(fraction: Float, height: Dp, track: Color, fill: Color, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50)).background(track)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(fill))
     }
 }
 
@@ -314,14 +321,18 @@ private fun CenterOnPlayer(state: LazyListState, target: Int, fontScale: Float) 
 
 @Composable
 private fun ParcoursRowView(
-    row: ParcoursRow, index: Int, count: Int, xp: XpState, s: Float, shape: Float, shownFraction: Float, shownRail: Float, isPlayer: Boolean,
+    row: ParcoursRow, index: Int, count: Int, railAbove: Rank?, railBelow: Rank?, xp: XpState, s: Float, shape: Float, xpFill: XpFillFrame, isPlayer: Boolean,
     onSelect: (ParcoursRow) -> Unit, arenaSeen: ArenaSeen, onArenaRevealed: (Rank) -> Unit,
 ) {
     val state = ParcoursRows.state(row, xp)
-    val fill = (shownRail - index).coerceIn(0f, 1f)
+    val fill = (xpFill.rail - index).coerceIn(0f, 1f)
+    // Chaque tronçon du rail prend la couleur de SON rang (docs/PLAN_mouvement.md §5) ; le remplissage s'arrête à la position exacte.
+    val railOwn = ParcoursRows.rankOf(row)
+    val railColors = RankBarStyle.colors(railOwn)
     val tap = rememberRowTap(state, onSelect)
     if (row is ParcoursRow.Finale) {
         FinaleRow(xp, s, shape, state, fill, isPlayer, tap, arenaSeen, onArenaRevealed)
+        // (la finale dessine son propre rail : extrémité prismatique une fois le niveau 50 atteint)
         return
     }
     val dot = when {
@@ -330,7 +341,7 @@ private fun ParcoursRowView(
         else -> Dot.NONE
     }
     val gap = ParcoursDims.RowGap * s
-    Box(Modifier.fillMaxWidth().drawBehind { drawRail(index, count, s, fill, dot) }) {
+    Box(Modifier.fillMaxWidth().drawBehind { drawRail(index, count, s, fill, dot, railColors, railAbove, railBelow, railOwn) }.testTag("parcours_rail:${row.key}")) {
         if (row is ParcoursRow.Arena) {
             Box(Modifier.tapShake(tap)) { ArenaBlock(row.rank, state, xp, s, shape, arenaSeen, onArenaRevealed, tap.onSelect, row) }
         } else {
@@ -340,13 +351,13 @@ private fun ParcoursRowView(
             ) {
                 when (row) {
                     is ParcoursRow.Level -> LevelCard(row.level, state, ParcoursRows.isNextLevel(row, xp), xp, s)
-                    is ParcoursRow.Progress -> ProgressCard(row.level, xp, s, shownFraction)
+                    is ParcoursRow.Progress -> ProgressCard(row.level, xp, s, xpFill)
                     is ParcoursRow.Reward -> RewardCard(row.level, state, xp, s)
                     else -> Unit
                 }
             }
         }
-        if (isPlayer) PlayerMarker(xp, s, shape, Modifier.align(Alignment.CenterStart))
+        if (isPlayer) PlayerMarker(xpFill.level, s, shape, Modifier.align(Alignment.CenterStart))
     }
 }
 
@@ -387,7 +398,7 @@ private fun Modifier.rowSemantics(row: ParcoursRow, state: RowState, xp: XpState
 
 /** Repère du joueur sur le rail : la forme de son rang (en couleur du rang) et son niveau ; arrive avec un rebond puis respire (coupé sans animations). */
 @Composable
-private fun PlayerMarker(xp: XpState, s: Float, shape: Float, modifier: Modifier) {
+private fun PlayerMarker(level: Int, s: Float, shape: Float, modifier: Modifier) {
     // Le repère reste à gauche des cartes (x = 80) même à la plus grande police : plafonné à ×1,3 (et 1,05 de respiration).
     val size = ParcoursDims.Marker * s * shape.coerceAtMost(1.3f)
     val scale = rememberMarkerScale()
@@ -395,15 +406,29 @@ private fun PlayerMarker(xp: XpState, s: Float, shape: Float, modifier: Modifier
     Box(
         modifier.offset(x = railCenter - size / 2).graphicsLayer { scaleX = scale; scaleY = scale }.testTag("parcours_marker").clearAndSetSemantics { },
     ) {
-        val rank = Rank.of(xp.level)
-        RankBadge(rank, size, rankColor(rank), number = "${xp.level}", numberSize = 20.sp, numberColor = rankOnColor(rank), brush = rankBrush(rank))
+        val rank = Rank.of(level)
+        RankBadge(rank, size, rankColor(rank), number = "$level", numberSize = 20.sp, numberColor = rankOnColor(rank), brush = rankBrush(rank))
     }
 }
 
 private enum class Dot { NONE, UPCOMING, REACHED }
 
 /** La tranche de rail de la ligne : piste, remplissage accent depuis le bas (part [fill] de la ligne) et point à hauteur du centre de la ligne. */
-private fun DrawScope.drawRail(index: Int, count: Int, s: Float, fill: Float, dot: Dot) {
+private fun DrawScope.drawRail(index: Int, count: Int, s: Float, fill: Float, dot: Dot, colors: List<Color>, above: Rank?, below: Rank?, own: Rank) {
+    val accent = colors.first()
+    // Aux frontières de rang : dégradé court (RailBlend, 40 dp au total) centré sur la frontière, donc 20 dp dans chaque ligne voisine ; au bord
+    // commun les deux lignes ont exactement la même couleur (mélange 50 / 50). La piste est d'un gris unique : rien à dégrader.
+    val h = size.height
+    val reach = (ParcoursDims.RailBlend.toPx() / 2f).coerceAtMost(h / 2f)
+    val mixTop = above?.takeIf { it != own }?.let { RankBarStyle.mix(accent, RankBarStyle.solid(it), 0.5f) }
+    val mixBottom = below?.takeIf { it != own }?.let { RankBarStyle.mix(accent, RankBarStyle.solid(it), 0.5f) }
+    val paint: Brush = when {
+        colors.size > 1 -> Brush.verticalGradient(colors, 0f, h) // prisme
+        mixTop == null && mixBottom == null -> SolidColor(accent)
+        else -> Brush.verticalGradient(
+            colorStops = arrayOf(0f to (mixTop ?: accent), reach / h to accent, 1f - reach / h to accent, 1f to (mixBottom ?: accent)), startY = 0f, endY = h,
+        )
+    }
     val x = ParcoursDims.RailLeft.toPx() * s
     val w = ParcoursDims.RailWidth.toPx() * s
     val r = w / 2f
@@ -413,14 +438,14 @@ private fun DrawScope.drawRail(index: Int, count: Int, s: Float, fill: Float, do
     if (fill > 0f) {
         val y = size.height * (1f - fill)
         val fillTop = if (fill < 1f || index == count - 1) CornerRadius(r) else CornerRadius.Zero
-        drawPath(Path().apply { addRoundRect(RoundRect(x, y, x + w, size.height, fillTop, fillTop, bottom, bottom)) }, PbColors.XpAccent)
+        drawPath(Path().apply { addRoundRect(RoundRect(x, y, x + w, size.height, fillTop, fillTop, bottom, bottom)) }, paint)
     }
     val c = Offset(x + r, size.height / 2f)
     when (dot) {
         Dot.UPCOMING -> drawCircle(PbColors.RailDotUpcoming, ParcoursDims.DotUpcoming.toPx() * s / 2f, c)
         Dot.REACHED -> {
             drawCircle(PbColors.Background, ParcoursDims.DotReached.toPx() * s / 2f, c)
-            drawCircle(PbColors.XpAccent, (ParcoursDims.DotReached - ParcoursDims.DotRing * 2).toPx() * s / 2f, c)
+            drawCircle(accent, (ParcoursDims.DotReached - ParcoursDims.DotRing * 2).toPx() * s / 2f, c)
         }
         Dot.NONE -> Unit
     }
@@ -455,7 +480,7 @@ private fun LevelCard(level: Int, state: RowState, next: Boolean, xp: XpState, s
 
 /** Carte de progression : la seule « position actuelle », avec la barre d'XP et ce qu'il reste ; pas de carte séparée pour le niveau actuel. */
 @Composable
-private fun ProgressCard(level: Int, xp: XpState, s: Float, shown: Float) {
+private fun ProgressCard(level: Int, xp: XpState, s: Float, fill: XpFillFrame) {
     val key = "progress:$level"
     Column(
         Modifier.fillMaxWidth().heightIn(min = ParcoursDims.ProgressHeight * s).clip(RoundedCornerShape(ParcoursDims.BigRadius * s)).background(PbColors.XpContainer)
@@ -464,14 +489,14 @@ private fun ProgressCard(level: Int, xp: XpState, s: Float, shown: Float) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             Text(
-                ParcoursText.progressTitle(level), Modifier.weight(1f).testTag("parcours_title:$key"), fontFamily = HealthListValue, fontSize = 18.sp, lineHeight = 22.sp,
+                ParcoursText.progressTitle(fill.level), Modifier.weight(1f).testTag("parcours_title:$key"), fontFamily = HealthListValue, fontSize = 18.sp, lineHeight = 22.sp,
                 color = PbColors.OnXpContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Text("${ParcoursText.percent(xp)} %", fontFamily = HealthListValue, fontSize = 15.sp, lineHeight = 20.sp, color = PbColors.OnXpContainer, maxLines = 1)
+            Text("${fill.percent} %", fontFamily = HealthListValue, fontSize = 15.sp, lineHeight = 20.sp, color = PbColors.OnXpContainer, maxLines = 1)
         }
-        XpBar(shown, ParcoursDims.ProgressBar * s, Color.Black.copy(alpha = 0.28f), PbColors.XpAccent)
+        RankXpBar(fill, ParcoursDims.ProgressBar * s, Color.Black.copy(alpha = 0.28f), Modifier.testTag("parcours_card_bar"))
         Text(
-            ParcoursText.progressRemaining(xp), Modifier.testTag("parcours_line:$key"), fontFamily = HealthBody, fontSize = 14.sp, lineHeight = 18.sp,
+            "Encore ${ParcoursText.xpText(fill.remaining)} XP", Modifier.testTag("parcours_line:$key"), fontFamily = HealthBody, fontSize = 14.sp, lineHeight = 18.sp,
             color = PbColors.OnXpContainer.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -578,7 +603,7 @@ private fun FinaleRow(
         // Extrémité du rail : anneau (le repère du joueur le remplace une fois le niveau atteint), collée en haut ; la piste continue vers le bas.
         val endSize = if (isPlayer) ParcoursDims.Marker * s * shape.coerceAtMost(1.3f) else ParcoursDims.RingEnd * s
         Box(Modifier.fillMaxWidth().height(endSize / 2 + 24.dp * s).testTag("parcours_finale_end").drawBehind { drawRailEnd(s, fill > 0f, endSize.toPx()) }) {
-            if (isPlayer) PlayerMarker(xp, s, shape, Modifier.align(Alignment.TopStart))
+            if (isPlayer) PlayerMarker(xp.level, s, shape, Modifier.align(Alignment.TopStart))
         }
     }
 }
@@ -591,11 +616,13 @@ private fun DrawScope.drawRailEnd(s: Float, reached: Boolean, endPx: Float) {
     val cy = endPx / 2f // l'extrémité (anneau ou repère) est collée en haut du bloc
     val down = CornerRadius.Zero
     val p = Path().apply { addRoundRect(RoundRect(x, cy, x + w, size.height, down, down, down, down)) }
-    drawPath(p, if (reached) PbColors.XpAccent else PbColors.RailTrack)
+    // Niveau 50 atteint : piste et anneau en prisme (couleurs de Gigachad), sinon gris.
+    if (reached) drawPath(p, Brush.verticalGradient(RankBarStyle.colors(Rank.GIGACHAD), cy, size.height)) else drawPath(p, SolidColor(PbColors.RailTrack))
     val ring = ParcoursDims.RingEnd.toPx() * s
     val border = ParcoursDims.RingBorder.toPx() * s
     val c = Offset(x + r, cy)
-    drawCircle(if (reached) PbColors.XpAccent else PbColors.RailDotUpcoming, ring / 2f, c)
+    if (reached) drawCircle(Brush.verticalGradient(RankBarStyle.colors(Rank.GIGACHAD), cy - ring / 2f, cy + ring / 2f), ring / 2f, c)
+    else drawCircle(PbColors.RailDotUpcoming, ring / 2f, c)
     drawCircle(PbColors.Background, ring / 2f - border, c)
 }
 
@@ -638,6 +665,9 @@ fun ParcoursDetailSheet(detail: ParcoursDetail, onDismiss: () -> Unit) {
 @Composable
 fun ParcoursDetailSheetContent(detail: ParcoursDetail, onClose: () -> Unit) {
     SheetBody(onClose) {
+        // Barre et chiffres de la carte de progression : de 0 à la valeur à CHAQUE ouverture (rien n'est mémorisé) ; TalkBack lit la valeur finale.
+        val sheetFill = detail.barPos?.let { rememberXpFillAt(null, it, true) }
+        val countP = rememberTimedProgress(PbMotion.CountXp, PbMotion.Decelerate)
         val rank = detail.arena
         if (rank != null) {
             // Feuille d'arène : le visuel de l'arène en petit (forme 64 dp avec halo, atténuée + cadenas si verrouillée), puis rareté, nom, phrase…
@@ -661,10 +691,15 @@ fun ParcoursDetailSheetContent(detail: ParcoursDetail, onClose: () -> Unit) {
         }
         Column(Modifier.fillMaxWidth().testTag("parcours_sheet"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(detail.title, Modifier.testTag("parcours_sheet_title"), fontFamily = HealthListValue, fontSize = 22.sp, color = PbColors.TextPrimary, maxLines = 3)
-            detail.subtitle?.let { Text(it, Modifier.testTag("parcours_sheet_subtitle"), fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.XpAccent, maxLines = 3) }
-            detail.barFraction?.let { XpBar(it, ParcoursDims.ProgressBar, PbColors.RailTrack, PbColors.XpAccent, Modifier.padding(vertical = 6.dp).testTag("parcours_sheet_bar")) }
+            detail.subtitle?.let {
+                val shown = if (sheetFill != null) "${sheetFill.percent} % · encore ${ParcoursText.xpText(sheetFill.remaining)} XP" else it
+                Text(shown, Modifier.testTag("parcours_sheet_subtitle").semantics { contentDescription = it }, fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.XpAccent, maxLines = 3)
+            }
+            if (sheetFill != null) RankXpBar(sheetFill, ParcoursDims.ProgressBar, PbColors.RailTrack, Modifier.padding(vertical = 6.dp).testTag("parcours_sheet_bar"))
+            else detail.barFraction?.let { XpBar(it, ParcoursDims.ProgressBar, PbColors.RailTrack, PbColors.XpAccent, Modifier.padding(vertical = 6.dp).testTag("parcours_sheet_bar")) }
             detail.lines.forEachIndexed { i, l ->
-                Text(l, Modifier.testTag("parcours_sheet_line:$i"), fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.TextSecondary, maxLines = 3)
+                val shown = if (sheetFill != null && i == 0) "${ParcoursText.xpText(sheetFill.into)} / ${ParcoursText.xpText(sheetFill.span)} XP" else l
+                Text(shown, Modifier.testTag("parcours_sheet_line:$i").semantics { contentDescription = l }, fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.TextSecondary, maxLines = 3)
             }
             detail.rank?.let { r ->
                 Row(Modifier.padding(top = 6.dp).testTag("parcours_sheet_rank"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -687,7 +722,8 @@ fun ParcoursDetailSheetContent(detail: ParcoursDetail, onClose: () -> Unit) {
                             fontWeight = if (row.total) FontWeight.Bold else null, color = if (row.total) PbColors.TextPrimary else PbColors.TextSecondary, maxLines = 3,
                         )
                         Text(
-                            row.value, fontFamily = HealthListValue, fontSize = 16.sp, fontWeight = if (row.total) FontWeight.Bold else null,
+                            row.amount?.let { "+${ParcoursText.xpText(Count.value(0, it, countP))} XP" } ?: row.value,
+                            Modifier.semantics { contentDescription = row.value }, fontFamily = HealthListValue, fontSize = 16.sp, fontWeight = if (row.total) FontWeight.Bold else null,
                             color = PbColors.XpAccent, maxLines = 2,
                         )
                     }
