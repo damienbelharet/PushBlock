@@ -189,6 +189,20 @@ object XpRepository {
         change(context) { v -> XpEngine.evaluate(v, contextFor(context, inputs), System.currentTimeMillis()) }
     }
 
+    /**
+     * Reconstruit l'XP depuis l'historique des statistiques ([XpRebuild], mêmes clés que le direct : sans effet sur ce qui est déjà au journal).
+     * **Aucun écran de montée de niveau** : le niveau résultant est marqué « vu » AVANT que l'état soit publié, même si la reconstruction
+     * fait monter le niveau (docs/PLAN_levelup.md §4.1).
+     */
+    fun rebuildFromHistory(context: Context, inputs: XpInputs, fromDay: Long) {
+        if (!loaded) return
+        val ctx = context.applicationContext
+        val rebuilt = XpRebuild.fromHistory(inputs.stats, fromDay, contextFor(ctx, inputs), clock())
+        val resulting = synchronized(lock) { XpState.from(view.entries + rebuilt.filter { !view.has(it.key) }.distinctBy { it.key }).level }
+        LevelSeenRepository.acknowledge(ctx, resulting)
+        change(ctx) { rebuilt }
+    }
+
     /** Entrées du journal d'un jour (détail de l'XP du jour). */
     fun entriesOfDay(day: Long): List<XpEntry> = synchronized(lock) { view.entries.filter { it.day == day } }
 
@@ -201,6 +215,7 @@ object XpRepository {
             startDay = today
             _state.value = XpState.from(emptyList())
         }
+        LevelSeenRepository.reset(ctx, 1) // la remontée suivante sera montrée
         io {
             store?.clear()
             ctx.journeyDataStore.edit { it[START_DAY] = today }

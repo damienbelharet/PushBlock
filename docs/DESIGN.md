@@ -124,6 +124,26 @@ Même langage, **sans curseur** : sections en cartes groupées (rayon 28 dp, fon
 - Badges (peu, pas de gadget) : Série de 3 / 7 / 30 jours sous les limites (série de l'Accueil) ; 100 / 500 / 1 000 pompes ; Premier défi libre ; Semaine sans joker (7 jours d'affilée sans joker). Date de déblocage persistée, déblocage unique (la date ne change jamais). Le premier calcul sur un historique existant est silencieux (date inconnue, aucune célébration).
 - Célébration : petite feuille du bas sobre (forme en grand, nom, une ligne, bouton « Continuer ») + retour haptique, affichée sur l'Accueil ; plusieurs déblocages = l'un après l'autre.
 
+## Mouvement — jetons (`ui/theme/PbMotion.kt`, 01/11/2026)
+
+Source unique des courbes et durées de mouvement, prévue pour être réutilisée par le futur chantier Mouvement (l'existant de `ui/components/Motion.kt` n'est pas migré). Valeurs du code de `docs/ref/levelup/maquette_levelup.dc.html`.
+
+| Courbe | cubic-bezier | Usage |
+|---|---|---|
+| `Pop` | 0,3 / 1,6 / 0,5 / 1 (dépasse) | rebonds, apparitions |
+| `PopSoft` | 0,3 / 1,5 / 0,5 / 1 (dépasse moins) | titre, entrée d'une nouvelle forme |
+| `Glide` | 0,2 / 0,8 / 0,2 / 1 | déplacements |
+| `In` | 0,42 / 0 / 1 / 1 (ease-in) | sorties |
+| `Out` | 0 / 0 / 0,58 / 1 (ease-out) | anneaux, disparitions |
+| `Linear` | — | défilement continu |
+| `Ease` | 0,25 / 0,1 / 0,25 / 1 | fondus sans courbe nommée |
+| `InOut` | 0,42 / 0 / 0,58 / 1 | va-et-vient (tremblement) |
+
+Durées (ms) : `Scrim` 220 · `Fade` 200 · `PopTitle` 420 · `PopBadge` 480 · `PopUnlock` 520 · `Bounce` 380 · `Exit` 360 · `RingEntry` 900 · `RingFlash` 700 · `Color` 300 · `Halo` 400 · `ShapeFade` 450 · `Shake` 420 · `LockGone` 420 · `RankText` 420 · `Cta` 300 · `ChevronCycle` 1 400. « Supprimer les animations » (`LocalMotionEnabled` faux) : aucune animation, état final posé directement.
+
+### Montée de niveau (docs/PLAN_levelup.md, docs/ref/levelup/SPEC_mouvement_levelup.md)
+Chronologie pure `levelup/LevelUpTimeline.kt` (instants), cadre pur `levelup/LevelUpFrame.kt` (tout ce qui est dessiné à l'instant t) : l'écran ne garde aucun état d'animation, les tests figent l'horloge. Écarts assumés avec la maquette : chevrons sans coupure à chaque cycle, fondu de couleur de 300 ms sur tous les éléments d'accent (le halo 400 ms).
+
 ## Onboarding, blocage et défi — UI-4
 
 - **Onboarding** : pages plein écran, icône dans un rond `#004A77` (devient vert `#0F5223` + coche une fois la permission accordée), titre 28 sp, texte secondaire, badge « Accordé » / « Pas encore autorisé », bouton large Filled 56 dp (`#C2E7FF` / `#001D35`) ; ordre : concept, accessibilité (avec aide « paramètres restreints »), caméra, notifications, récapitulatif (batterie facultative). Pas de permission « superposition ».

@@ -1,0 +1,43 @@
+Spec / PushBlock / écart (±5 %), échelle de police ×1,0, écran 448 × 997 dp
+
+Élément                                                                              Spec  PushBlock     Écart  État
+Titre : bord haut à t = 700 (44 % de 997 dp)                                       438.68     438.68      0.0 %  OK 
+Titre : échelle à l'arrivée                                                          0.92       0.92      0.0 %  OK 
+Titre : bord haut de la boîte à l'arrivée                                          150.00     150.00      0.0 %  OK 
+Titre : taille de police                                                            46.00      46.00      0.0 %  OK 
+Bande de chevrons du haut : y (encre)                                               98.00      98.00      0.0 %  OK 
+Bande de chevrons du bas : y (encre)                                               226.00     226.00      0.0 %  OK 
+Chevron : hauteur (encre)                                                           26.00      26.00      0.0 %  OK 
+Chevron : largeur du polygone (encre ; la boîte 30 dp compte 2 dp vides)            28.00      28.00      0.0 %  OK 
+Chevrons : pas (début de chevron à début du suivant)                                40.00      40.00      0.0 %  OK 
+Chevrons : opacité                                                                   0.55       0.55     -0.5 %  OK 
+Voile : composante bleue du pixel (alpha 0,82)                                      10.98      11.00      0.2 %  OK (limite : quantification 8 bits (écart de 1 niveau = ±9 % sur l'alpha))
+Badge : taille                                                                     200.00     200.00      0.0 %  OK 
+Badge : haut                                                                       300.00     300.00      0.0 %  OK 
+Badge : centré (centre x)                                                          224.00     224.00      0.0 %  OK 
+Chiffre : taille de police                                                          66.00      66.00      0.0 %  OK 
+Cadenas : taille                                                                    54.00      54.00      0.0 %  OK 
+Halo : alpha au centre                                                               0.28       0.28     -0.7 %  OK 
+Halo : rayon d'extinction (62 % de la distance au coin de 340 dp)                  149.06     148.88     -0.1 %  OK 
+Anneau d'entrée à l'échelle 1 : trait                                                3.00       3.00      0.0 %  OK 
+Anneau d'entrée à l'échelle 1 : diamètre extérieur                                 200.00     200.00      0.0 %  OK 
+Anneau d'entrée à l'échelle 1,7 : trait (3 dp × 1,7)                                 5.10       5.33      4.6 %  OK 
+Anneau d'entrée à l'échelle 1,7 : diamètre extérieur (200 × 1,7)                   340.00     340.00      0.0 %  OK 
+Texte de rang : haut de la pile                                                    560.00     560.00      0.0 %  OK 
+Puce : largeur de la boîte (texte + 2 × 16 dp)                                     145.33     145.33     -0.0 %  OK 
+Puce : hauteur de la boîte (texte + 2 × 8 dp)                                       40.00      40.00      0.0 %  OK 
+Puce : marge horizontale (boîte → texte)                                            16.00      16.00     -0.0 %  OK 
+Puce : marge verticale (boîte → texte)                                               8.00       8.00      0.0 %  OK 
+Puce : rayon des coins                                                              12.00      11.63     -3.1 %  OK (déduit de la 1re colonne remplie de la rangée du haut)
+Puce : taille de police                                                             15.00      15.00      0.0 %  OK 
+Pile : écart puce → nom                                                             12.00      12.00      0.0 %  OK 
+Nom du rang : taille de police                                                      40.00      40.00      0.0 %  OK 
+Pile : écart nom → phrase                                                           12.00      12.00      0.0 %  OK 
+Phrase : taille de police                                                           19.00      19.00      0.0 %  OK 
+Bouton : hauteur                                                                    56.00      56.00      0.0 %  OK 
+Bouton : marge gauche                                                               24.00      24.00      0.0 %  OK 
+Bouton : marge droite                                                               24.00      24.00      0.0 %  OK 
+Bouton : distance au bas de l'écran                                                 40.00      40.00      0.0 %  OK 
+Bouton : taille de police                                                           18.00      18.00      0.0 %  OK 
+
+38 lignes, 0 hors tolérance

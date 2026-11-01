@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Montée de niveau</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..900&amp;display=swap">
+<style>
+body{margin:0;background:#0b0b0c}
+a{color:#A8C7FA}a:hover{color:#D3E3FD}
+.pb{font-family:"Google Sans Flex","Google Sans",system-ui,sans-serif}
+.reduce *{animation:none!important;transition:none!important}
+.scn{font:inherit;font-size:15px;text-align:left;padding:12px 14px;border-radius:14px;border:0;background:#1E1F20;color:#E2E2E2;cursor:pointer;min-height:48px}
+.scn:hover{background:#262728}
+.scn.sel{background:#284777;color:#D3E3FD}
+.overlay{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 220ms ease}
+.overlay.on{opacity:1;pointer-events:auto}
+.title{position:absolute;left:50%;top:44%;transform:translateX(-50%) scale(.5);opacity:0;white-space:nowrap;font-weight:850;font-size:46px;letter-spacing:.16em;color:#fff;transition:top 420ms cubic-bezier(.2,.8,.2,1),transform 420ms cubic-bezier(.3,1.5,.5,1),opacity 200ms}
+.title.center{opacity:1;transform:translateX(-50%) scale(1)}
+.title.top{opacity:1;top:150px;transform:translateX(-50%) scale(.92)}
+.band{position:absolute;left:0;right:0;height:26px;overflow:hidden;opacity:0;transition:opacity 300ms}
+.band.on{opacity:.55}
+.track{display:flex;gap:10px;width:200%}
+.band.on .trackR{animation:slideR 1.4s linear infinite}
+.band.on .trackL{animation:slideL 1.4s linear infinite}
+@keyframes slideR{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+@keyframes slideL{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.badge{position:absolute;left:50%;top:300px;width:200px;height:200px;margin-left:-100px;transform:scale(0);opacity:0;transition:transform 480ms cubic-bezier(.3,1.6,.5,1),opacity 200ms}
+.badge.in{transform:scale(1);opacity:1}
+.halo{position:absolute;inset:-70px;border-radius:50%;pointer-events:none;transition:background 400ms}
+.ring{position:absolute;inset:0;border-radius:50%;border:3px solid;opacity:0}
+.badge.in .ring.entry{animation:ring 900ms ease-out 1}
+.ring.flash{animation:ring 700ms ease-out 1}
+@keyframes ring{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+.shapeWrap{position:absolute;inset:0}
+.shapeWrap.out{transform:scale(.3) rotate(-30deg);opacity:0;transition:transform 360ms ease-in,opacity 360ms ease-in}
+.shapeWrap.enter{animation:enter 480ms cubic-bezier(.3,1.5,.5,1)}
+.shapeWrap.unlock{animation:unlockPop 520ms cubic-bezier(.3,1.6,.5,1)}
+@keyframes enter{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes unlockPop{0%{transform:scale(1)}45%{transform:scale(1.16)}100%{transform:scale(1)}}
+.num{position:absolute;left:0;right:0;text-align:center;font-weight:500;color:#141617}
+.num.bA{animation:bA 380ms cubic-bezier(.3,1.6,.5,1)}
+.num.bB{animation:bB 380ms cubic-bezier(.3,1.6,.5,1)}
+@keyframes bA{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+@keyframes bB{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+.lock{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px}
+.lock.shake{animation:shake 420ms ease-in-out infinite}
+.lock.gone{animation:gone 420ms ease-out forwards}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+@keyframes gone{0%{transform:scale(1);opacity:1}100%{transform:translateY(-30px) scale(1.6) rotate(20deg);opacity:0}}
+.rankText{position:absolute;left:24px;right:24px;top:560px;display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;transform:translateY(14px);transition:opacity 420ms,transform 420ms}
+.rankText.on{opacity:1;transform:none}
+.cta{position:absolute;left:24px;right:24px;bottom:40px;height:56px;border:0;border-radius:28px;font:inherit;font-size:18px;font-weight:600;color:#131314;cursor:pointer;opacity:0;transform:translateY(20px);pointer-events:none;transition:opacity 300ms,transform 300ms}
+.cta.on{opacity:1;transform:none;pointer-events:auto}
+.toggle{display:flex;align-items:center;gap:10px;font-size:14px;color:#C6C6C6;cursor:pointer;min-height:44px}
+</style>
+</helmet>
+<div class="{{rootClass}}" style="width: 860px; height: 1077px; box-sizing: border-box; padding: 40px; display: flex; gap: 32px; background: #0b0b0c; color: #E2E2E2">
+
+  <div style="width: 300px; display: flex; flex-direction: column; gap: 10px">
+    <h1 style="margin: 0 0 4px; font-size: 24px; font-weight: 600">Montée de niveau</h1>
+    <p style="margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: #A9B1B0">Choisis un scénario. Touche l'écran pendant l'animation pour aller directement à la fin.</p>
+    <sc-for list="{{scenarios}}" as="s" hint-placeholder-count="6">
+      <button type="button" class="{{s.cls}}" onClick="{{s.pick}}">
+        <span style="display: block; font-weight: 600">{{s.label}}</span>
+        <span style="display: block; font-size: 13px; color: #A9B1B0; margin-top: 2px">{{s.sub}}</span>
+      </button>
+    </sc-for>
+    <label class="toggle" style="margin-top: 10px">
+      <input type="checkbox" checked="{{reduceOn}}" onChange="{{toggleReduce}}" style="width: 20px; height: 20px">
+      <span>« Supprimer les animations »</span>
+    </label>
+    <button type="button" class="scn" onClick="{{replay}}" style="margin-top: 6px; text-align: center">Rejouer</button>
+  </div>
+
+  <div class="pb" style="position: relative; width: 448px; height: 997px; border-radius: 32px; overflow: hidden; background: #131314; flex: none">
+
+    <div style="position: absolute; inset: 0; padding: 22px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 56px">
+        <div style="display: flex; align-items: center; gap: 30px">
+          <div style="width: 36px; height: 36px; border-radius: 50%; background: #A8C7FA"></div>
+          <div style="width: 26px; height: 26px; border-radius: 50% 50% 50% 0; background: #FFAD5C; transform: rotate(-45deg)"></div>
+        </div>
+        <div style="font-size: 26px; font-weight: 600">PushBlock</div>
+        <div style="width: 66px"></div>
+      </div>
+      <div style="display: flex; gap: 14px; height: 300px">
+        <div style="flex: 1; border-radius: 50%; border: 34px solid #2a2b2c"></div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+          <div style="flex: 1; border-radius: 22px; background: #5b2fa0"></div>
+          <div style="flex: 1; border-radius: 22px; background: #2f7a4c"></div>
+          <div style="flex: 1; border-radius: 22px; background: #3a6bd6"></div>
+        </div>
+      </div>
+      <div style="height: 64px; border-radius: 32px; background: #1E1F20"></div>
+      <div style="height: 150px; border-radius: 28px; background: #1E1F20"></div>
+      <div style="height: 110px; border-radius: 28px; background: #1E1F20"></div>
+      <div style="height: 110px; border-radius: 28px; background: #1E1F20"></div>
+    </div>
+
+    <div class="{{overlayCls}}" onClick="{{onOverlayTap}}" style="background: rgba(8, 8, 9, 0.82)">
+
+      <div class="{{bandCls}}" style="top: 98px">
+        <div class="track trackR">
+          <sc-for list="{{chevs}}" as="c" hint-placeholder-count="24">
+            <svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true" style="flex: none"><polygon points="0,0 15,0 28,13 15,26 0,26 13,13" fill="{{c.color}}"></polygon></svg>
+          </sc-for>
+        </div>
+      </div>
+      <div class="{{bandCls}}" style="top: 226px">
+        <div class="track trackL">
+          <sc-for list="{{chevs}}" as="c" hint-placeholder-count="24">
+            <svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true" style="flex: none"><polygon points="30,0 15,0 2,13 15,26 30,26 17,13" fill="{{c.color}}"></polygon></svg>
+          </sc-for>
+        </div>
+      </div>
+
+      <div class="{{titleCls}}">LEVEL <span style="{{upStyle}}">UP</span> !</div>
+
+      <div class="{{badgeCls}}">
+        <div class="halo" style="{{haloStyle}}"></div>
+        <div class="ring entry" style="{{ringStyle}}"></div>
+        <sc-if value="{{flashOn}}" hint-placeholder-val="{{ false }}">
+          <div class="ring flash" style="{{ringStyle}}"></div>
+        </sc-if>
+        <div class="{{shapeCls}}">
+          <svg width="200" height="200" viewBox="0 0 100 100" role="img" aria-label="{{shapeLabel}}">
+            <defs>
+              <linearGradient id="prism" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#A8C7FA"></stop>
+                <stop offset="0.35" stop-color="#CDB4FF"></stop>
+                <stop offset="0.68" stop-color="#FFB2BC"></stop>
+                <stop offset="1" stop-color="#F6C944"></stop>
+              </linearGradient>
+            </defs>
+            <path d="{{shapePath}}" fill="{{shapeFill}}" style="{{shapeStyle}}"></path>
+          </svg>
+          <sc-if value="{{numVisible}}" hint-placeholder-val="{{ true }}">
+            <div class="{{numCls}}" style="{{numStyle}}">{{level}}</div>
+          </sc-if>
+          <sc-if value="{{lockVisible}}" hint-placeholder-val="{{ false }}">
+            <svg class="{{lockCls}}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3zm3 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" fill="#EDEDED"></path></svg>
+          </sc-if>
+        </div>
+      </div>
+
+      <div class="{{rankTextCls}}">
+        <div style="{{chipStyle}}">{{rankRarity}}</div>
+        <div style="font-size: 40px; font-weight: 600; color: #E2E2E2">{{rankName}}</div>
+        <div style="{{phraseStyle}}">« {{rankPhrase}} »</div>
+      </div>
+
+      <button type="button" class="{{ctaCls}}" style="{{ctaStyle}}" onClick="{{onContinue}}">Continuer</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":1077}}'>
+var RANKS = [
+  { name: 'Doomscroller', rarity: 'COMMUN', color: '#C4C7C5', phrase: 'Le pouce chauffe, pas les bras.', shape: 'circle' },
+  { name: 'PNJ', rarity: 'PEU COMMUN', color: '#8FD8A0', phrase: "Tu existes, c'est un début.", shape: 'square' },
+  { name: 'Civil', rarity: 'RARE', color: '#A8C7FA', phrase: 'Une vie normale, enfin.', shape: 'clover' },
+  { name: 'Athlète', rarity: 'SUPER RARE', color: '#6FD8E8', phrase: 'Tu bouges plus que tu ne scrolles.', shape: 'flower' },
+  { name: 'Machine', rarity: 'ÉPIQUE', color: '#CDB4FF', phrase: "Rien ne t'arrête.", shape: 'cookie' },
+  { name: 'Master', rarity: 'MYTHIQUE', color: '#FFB2BC', phrase: 'Les autres prennent exemple.', shape: 'sun' },
+  { name: 'Légende', rarity: 'LÉGENDAIRE', color: '#F6C944', phrase: 'Ton pouce a pris sa retraite.', shape: 'burst' },
+  { name: 'Gigachad', rarity: 'ULTIME · NIVEAU MAX', color: 'prism', phrase: "L'algorithme te supplie de revenir.", shape: 'crown' }
+];
+var PRISM = ['#A8C7FA', '#CDB4FF', '#FFB2BC', '#F6C944'];
+
+function rankOf(l) {
+  if (l <= 2) return 0; if (l <= 5) return 1; if (l <= 9) return 2; if (l <= 19) return 3;
+  if (l <= 29) return 4; if (l <= 39) return 5; if (l <= 49) return 6; return 7;
+}
+function polar(n, amp) {
+  var R = 47 / (1 + amp), d = '';
+  for (var i = 0; i <= 360; i++) {
+    var t = i * Math.PI / 180, r = R * (1 + amp * Math.cos(n * t));
+    d += (i ? 'L' : 'M') + (50 + r * Math.cos(t)).toFixed(2) + ' ' + (50 + r * Math.sin(t)).toFixed(2);
+  }
+  return d + 'Z';
+}
+function star(n, ro, ri) {
+  var d = '';
+  for (var i = 0; i < n * 2; i++) {
+    var a = -Math.PI / 2 + i * Math.PI / n, r = i % 2 ? ri : ro;
+    d += (i ? 'L' : 'M') + (50 + r * Math.cos(a)).toFixed(2) + ' ' + (50 + r * Math.sin(a)).toFixed(2);
+  }
+  return d + 'Z';
+}
+var PATHS = {
+  circle: polar(1, 0),
+  square: 'M30 6H70Q94 6 94 30V70Q94 94 70 94H30Q6 94 6 70V30Q6 6 30 6Z',
+  clover: polar(4, 0.2),
+  flower: polar(6, 0.15),
+  cookie: polar(9, 0.07),
+  sun: star(8, 48, 33),
+  burst: polar(12, 0.1),
+  crown: 'M8 86V36Q8 27 15 32L29 45Q34 49 37 43L46 14Q50 5 54 14L63 43Q66 49 71 45L85 32Q92 27 92 36V86Q92 93 85 93H15Q8 93 8 86Z'
+};
+function rgba(hex, a) {
+  var h = hex.replace('#', '');
+  return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' + parseInt(h.slice(2, 4), 16) + ',' + parseInt(h.slice(4, 6), 16) + ',' + a + ')';
+}
+function base(rk) { return RANKS[rk].color === 'prism' ? '#CDB4FF' : RANKS[rk].color; }
+
+var SCENARIOS = [
+  { id: 'n', label: 'Niveau normal', sub: '7 → 8 · Civil', from: 7, to: 8 },
+  { id: 'm', label: 'Plusieurs niveaux', sub: '6 → 9 · niveau par niveau', from: 6, to: 9 },
+  { id: 'r', label: 'Changement de rang', sub: '9 → 10 · Civil → Athlète', from: 9, to: 10 },
+  { id: 'mr', label: 'Plusieurs + rang', sub: '8 → 11 · le rang au passage', from: 8, to: 11 },
+  { id: 'g', label: 'Gros saut', sub: '1 → 50 · accéléré', from: 1, to: 50 },
+  { id: 'z', label: 'Gigachad', sub: '49 → 50 · niveau max', from: 49, to: 50 }
+];
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.timers = [];
+    this.state = { sc: 'r', reduce: false, phase: 'idle', level: 9, shown: 2, color: 2, rankPhase: null, rankText: false, title: 'hidden', badge: false, band: false, cta: false, bump: 0, flash: 0 };
+  }
+  componentWillUnmount() { this.clear(); }
+  clear() { this.timers.forEach(function (t) { clearTimeout(t); }); this.timers = []; }
+  at(ms, patch) { var self = this; this.timers.push(setTimeout(function () { self.setState(patch); }, ms)); }
+  scenario() { var id = this.state.sc; return SCENARIOS.filter(function (s) { return s.id === id; })[0]; }
+  finalState(s) {
+    var rf = rankOf(s.to);
+    return { phase: 'done', level: s.to, shown: rf, color: rf, rankPhase: null, rankText: rf !== rankOf(s.from), title: 'top', badge: true, band: true, cta: true };
+  }
+  play(id) {
+    this.clear();
+    var s = SCENARIOS.filter(function (x) { return x.id === id; })[0];
+    var r0 = rankOf(s.from), rf = rankOf(s.to);
+    if (this.state.reduce) { this.setState(Object.assign({ sc: id }, this.finalState(s))); return; }
+    this.setState({ sc: id, phase: 'run', level: s.from, shown: r0, color: r0, rankPhase: null, rankText: false, title: 'hidden', badge: false, band: false, cta: false });
+    this.at(60, { title: 'center' });
+    this.at(800, { title: 'top', band: true, badge: true });
+    var t = 1450, fast = (s.to - s.from) > 3, bump = this.state.bump;
+    for (var l = s.from + 1; l <= s.to; l++) {
+      var r = rankOf(l), prev = rankOf(l - 1), last = l === s.to;
+      if (r !== prev && r === rf) {
+        this.at(t, { rankPhase: 'out' });
+        this.at(t + 380, { rankPhase: 'locked', shown: r, level: l });
+        this.at(t + 1150, { rankPhase: 'unlock', color: r, flash: l });
+        this.at(t + 1650, { rankPhase: null, rankText: true });
+        t += 2000;
+      } else {
+        bump++;
+        this.at(t, { level: l, shown: r, color: r, bump: bump });
+        t += (fast && !last) ? 70 : 620;
+      }
+    }
+    this.at(t + 150, { cta: true, phase: 'done' });
+  }
+  renderVals() {
+    var self = this, st = this.state, rk = RANKS[st.shown], prism = rk.color === 'prism';
+    var cRank = RANKS[st.color], cPrism = cRank.color === 'prism', c = base(st.color);
+    var locked = st.rankPhase === 'locked', unlocking = st.rankPhase === 'unlock';
+    var dim = prism ? 'url(#prism)' : rk.color;
+    var shapeCls = 'shapeWrap' + (st.rankPhase === 'out' ? ' out' : locked ? ' enter' : unlocking ? ' unlock' : '');
+    var chevs = [];
+    for (var i = 0; i < 24; i++) chevs.push({ color: cPrism ? PRISM[i % 4] : c });
+    var crown = rk.shape === 'crown', big = String(st.level).length > 2;
+    var tr = RANKS[st.color];
+    return {
+      rootClass: 'pb' + (st.reduce ? ' reduce' : ''),
+      scenarios: SCENARIOS.map(function (s) { return { label: s.label, sub: s.sub, cls: 'scn' + (s.id === st.sc && st.phase !== 'idle' ? ' sel' : ''), pick: function () { self.play(s.id); } }; }),
+      reduceOn: st.reduce,
+      toggleReduce: function () { self.setState({ reduce: !self.state.reduce }); },
+      replay: function () { self.play(self.state.sc); },
+      overlayCls: 'overlay' + (st.phase !== 'idle' ? ' on' : ''),
+      onOverlayTap: function () { if (self.state.phase === 'run') { self.clear(); self.setState(self.finalState(self.scenario())); } },
+      onContinue: function () { self.clear(); self.setState({ phase: 'idle', title: 'hidden', badge: false, band: false, cta: false, rankText: false }); },
+      titleCls: 'title' + (st.title === 'center' ? ' center' : st.title === 'top' ? ' top' : ''),
+      upStyle: cPrism ? 'background: linear-gradient(90deg,#A8C7FA,#CDB4FF,#FFB2BC,#F6C944); -webkit-background-clip: text; background-clip: text; color: transparent; transition: color 300ms' : 'color: ' + c + '; transition: color 300ms',
+      bandCls: 'band' + (st.band ? ' on' : ''),
+      chevs: chevs,
+      badgeCls: 'badge' + (st.badge ? ' in' : ''),
+      haloStyle: 'background: radial-gradient(circle, ' + rgba(c, locked ? 0.08 : 0.28) + ' 0%, ' + rgba(c, 0) + ' 62%)',
+      ringStyle: 'border-color: ' + c,
+      flashOn: unlocking,
+      shapeCls: shapeCls,
+      shapeLabel: rk.name + ', niveau ' + st.level,
+      shapePath: PATHS[rk.shape],
+      shapeFill: dim,
+      shapeStyle: 'transition: opacity 450ms; opacity: ' + (locked ? 0.35 : 1),
+      numVisible: !locked,
+      numCls: 'num ' + (st.bump % 2 ? 'bA' : 'bB'),
+      numStyle: 'top: ' + (crown ? 92 : 62) + 'px; font-size: ' + (crown ? 54 : big ? 54 : 66) + 'px; line-height: 76px',
+      level: st.level,
+      lockVisible: locked || unlocking,
+      lockCls: 'lock ' + (unlocking ? 'gone' : 'shake'),
+      rankTextCls: 'rankText' + (st.rankText ? ' on' : ''),
+      rankRarity: tr.rarity,
+      rankName: tr.name,
+      rankPhrase: tr.phrase,
+      chipStyle: (cPrism ? 'background: linear-gradient(90deg,#A8C7FA,#CDB4FF,#FFB2BC,#F6C944); color: #131314' : 'background: ' + rgba(c, 0.14) + '; color: ' + c) + '; padding: 8px 16px; border-radius: 12px; font-size: 15px; font-weight: 700; letter-spacing: .14em',
+      phraseStyle: 'font-size: 19px; text-align: center; color: ' + c,
+      ctaCls: 'cta' + (st.cta ? ' on' : ''),
+      ctaStyle: cPrism ? 'background: linear-gradient(90deg,#A8C7FA,#CDB4FF,#FFB2BC,#F6C944)' : 'background: ' + c
+    };
+  }
+}
+</script>
+</body>
+</html>

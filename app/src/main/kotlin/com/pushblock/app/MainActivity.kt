@@ -43,6 +43,8 @@ import com.pushblock.app.ui.screen.DetectorTestScreen
 import com.pushblock.app.ui.screen.BadgesScreen
 import com.pushblock.app.ui.screen.DeveloperToolsScreen
 import com.pushblock.app.ui.screen.IconCheckScreen
+import com.pushblock.app.ui.screen.LevelUpHost
+import com.pushblock.app.levelup.LevelUpController
 import com.pushblock.app.home.GoalKind
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.ui.screen.EditHomeScreen
@@ -96,6 +98,7 @@ class MainActivity : ComponentActivity() {
             launch { BadgeSeenRepository.reconcile(applicationContext, XpRepository.state.first { it.ready }.tierDays.keys) }
             UsageTracker.ensureLoaded(applicationContext)
             UsageTracker.refresh() // un minuit passé sans événement applique les réglages en attente
+            LevelUpController.entered() // retour au premier plan : instant où une montée de niveau (crédit de minuit, défi de blocage) est évaluée
             ProtectionMonitor.check(applicationContext)
             if (UsageTracker.state.value.serviceConnected && !MonitorForegroundService.running) {
                 MonitorForegroundService.start(applicationContext)
@@ -132,6 +135,10 @@ class MainActivity : ComponentActivity() {
                     }
                     // Release : les écrans développeur sont inaccessibles (même si un état sauvegardé les mentionnait).
                     val current = screen?.let { if (!BuildConfig.DEBUG && it in DEV_SCREENS) Screen.HOME else it }
+                    // Entrée sur l'Accueil (retour d'un défi, d'un détail…) : instant où une montée de niveau est évaluée.
+                    LaunchedEffect(current) { if (current == Screen.HOME) LevelUpController.entered() }
+                    // L'écran de montée de niveau se dessine par-dessus tout le contenu (jamais dans BlockActivity).
+                    LevelUpHost(onHome = current == Screen.HOME) {
                     if (current != null) {
                         val firstRun = current == Screen.PERMISSIONS && onboardingDone != true
                         if (current != Screen.PROGRESS_DETAIL) current.parent?.let { parent -> BackHandler(enabled = !firstRun) { screen = parent } }
@@ -214,6 +221,7 @@ class MainActivity : ComponentActivity() {
                             Screen.ICON_CHECK -> IconCheckScreen(onBack = { screen = Screen.DEV_TOOLS })
                         }
                     }
+                    } // LevelUpHost
                 }
             }
             }

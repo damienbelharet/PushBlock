@@ -15,7 +15,7 @@ import com.pushblock.app.R
  * balayage sur les captures Health (graisse de fût / capitale et largeur, voir docs/ref) : wght, ROND, opsz, wdth.
  */
 @OptIn(ExperimentalTextApi::class)
-private fun flex(wght: Int, rond: Int, opsz: Int, wdth: Int) = FontFamily(
+internal fun flex(wght: Int, rond: Int, opsz: Int, wdth: Int) = FontFamily(
     Font(
         R.font.google_sans_flex, FontWeight.Normal,
         variationSettings = FontVariation.Settings(

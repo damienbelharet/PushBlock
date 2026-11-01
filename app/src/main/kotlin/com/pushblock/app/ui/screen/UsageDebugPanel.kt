@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import com.pushblock.app.block.BlockConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.FreeChallenge
+import com.pushblock.app.levelup.LevelUpController
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.xp.AppEligibility
 import com.pushblock.app.xp.BadgeFamilies
@@ -152,12 +153,27 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         }
         OutlinedButton(onClick = { XpRepository.debugReset(context, StatsRepository.todayEpoch()) }) { Text("Réinitialiser l'XP (journal vidé, départ aujourd'hui)") }
         Button(onClick = { UsageTracker.resetFreeCredit() }) { Text("Remettre à 0 le temps gagné aujourd'hui (plafond)") }
+        Text("Montée de niveau (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text("Joue l'écran par-dessus celui-ci, sans toucher à l'XP réelle ni au dernier niveau vu.", style = MaterialTheme.typography.bodySmall)
+        LevelUpScenarios.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { s ->
+                    Button(onClick = { LevelUpController.play(s.from, s.to) }, modifier = Modifier.weight(1f)) { Text("${s.from} → ${s.to}") }
+                }
+            }
+        }
+        Text("7→8 niveau normal · 6→9 plusieurs · 9→10 changement de rang · 8→11 plusieurs + rang · 1→50 gros saut · 49→50 Gigachad", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")
         }
         if (showEvents) events.forEach { Text(it.line(), style = MaterialTheme.typography.bodySmall) }
     }
 }
+
+/** Les six scénarios de la maquette de montée de niveau. */
+data class LevelUpScenario(val from: Int, val to: Int)
+
+val LevelUpScenarios = listOf(7 to 8, 6 to 9, 9 to 10, 8 to 11, 1 to 50, 49 to 50).map { LevelUpScenario(it.first, it.second) }
 
 private fun mmss(ms: Long): String {
     val s = ms / 1000
