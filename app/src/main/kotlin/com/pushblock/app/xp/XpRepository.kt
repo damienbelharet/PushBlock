@@ -194,12 +194,12 @@ object XpRepository {
      * **Aucun écran de montée de niveau** : le niveau résultant est marqué « vu » AVANT que l'état soit publié, même si la reconstruction
      * fait monter le niveau (docs/PLAN_levelup.md §4.1).
      */
-    fun rebuildFromHistory(context: Context, inputs: XpInputs, fromDay: Long) {
+    suspend fun rebuildFromHistory(context: Context, inputs: XpInputs, fromDay: Long) {
         if (!loaded) return
         val ctx = context.applicationContext
         val rebuilt = XpRebuild.fromHistory(inputs.stats, fromDay, contextFor(ctx, inputs), clock())
         val resulting = synchronized(lock) { XpState.from(view.entries + rebuilt.filter { !view.has(it.key) }.distinctBy { it.key }).level }
-        LevelSeenRepository.acknowledge(ctx, resulting)
+        LevelSeenRepository.acknowledge(ctx, resulting) // ÉCRIT (attendu) avant que le nouvel état d'XP soit publié par change()
         change(ctx) { rebuilt }
     }
 
@@ -207,15 +207,15 @@ object XpRepository {
     fun entriesOfDay(day: Long): List<XpEntry> = synchronized(lock) { view.entries.filter { it.day == day } }
 
     /** Remet l'XP à zéro : journal vidé, nouveau jour de départ = [today] (outil développeur). */
-    fun debugReset(context: Context, today: Long) {
+    suspend fun debugReset(context: Context, today: Long) {
         if (!loaded) return
         val ctx = context.applicationContext
+        LevelSeenRepository.reset(ctx, 1) // écrit (attendu) avant de publier l'XP remise à zéro : la remontée suivante sera montrée
         synchronized(lock) {
             view = XpLedgerView(emptyList())
             startDay = today
             _state.value = XpState.from(emptyList())
         }
-        LevelSeenRepository.reset(ctx, 1) // la remontée suivante sera montrée
         io {
             store?.clear()
             ctx.journeyDataStore.edit { it[START_DAY] = today }

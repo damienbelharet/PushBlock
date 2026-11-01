@@ -83,6 +83,9 @@ class XpRepositoryMigrationTest {
 
     @Test fun cleanStartThenCreditsSurviveARestartWithoutBeingCreditedTwice() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // Le DataStore « journey » est un singleton de processus partagé par tous les tests d'un même JVM : on repart d'un stockage vide,
+        // sinon le jour de départ écrit par un autre test (ex. LevelUpRebuildTest, 103) fait échouer « départ propre = 500 ».
+        context.journeyDataStore.edit { it.clear() }
         // Un ancien Parcours est présent : compteur à vie, niveaux, badges.
         context.journeyDataStore.edit {
             it[stringPreferencesKey("lifetime")] = "POMPE=300"

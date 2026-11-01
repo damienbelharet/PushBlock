@@ -199,7 +199,7 @@ class LevelUpHostTest {
     }
 
     @Test fun anXpChangeWhileAlreadyOnTheHomeScreenDoesNotShowByItself() {
-        LevelSeenRepository.reset(context, 8) // rien en attente au démarrage (le démarrage est lui-même une entrée sur l'Accueil)
+        runBlocking { LevelSeenRepository.reset(context, 8) } // rien en attente au démarrage (le démarrage est lui-même une entrée sur l'Accueil)
         host()
         Thread.sleep(300); rule.waitForIdle()
         assertFalse("aucune entrée sur l'Accueil : rien", overlayShown())
@@ -221,11 +221,11 @@ class LevelUpHostTest {
     }
 
     @Test fun backGestureClosesItLikeContinue_andTheBackgroundIsHiddenFromTalkBackMeanwhile() {
-        LevelSeenRepository.reset(context, 8) // rien en attente au démarrage
+        runBlocking { LevelSeenRepository.reset(context, 8) } // rien en attente au démarrage
         host()
         rule.waitForIdle()
         rule.onNodeWithTag("bg").assertExists()
-        LevelSeenRepository.reset(context, 7) // le niveau 8 est maintenant « à montrer » à la prochaine entrée
+        runBlocking { LevelSeenRepository.reset(context, 7) } // le niveau 8 est maintenant « à montrer » à la prochaine entrée
         LevelUpController.entered(); waitShown()
         assertTrue("arrière-plan masqué à TalkBack", rule.onAllNodes(SemanticsMatcher("bg") { it.config.getOrNull(SemanticsProperties.TestTag) == "bg" }).fetchSemanticsNodes().isEmpty())
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }

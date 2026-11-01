@@ -15,7 +15,12 @@ import com.pushblock.app.xp.LevelUpTrigger
 import com.pushblock.app.xp.XpInputs
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.xp.Rank
+import com.pushblock.app.xp.journeyDataStore
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -135,6 +140,32 @@ class LevelUpHapticsTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class LevelUpRebuildTest {
+    /** Le DataStore « journey » est partagé par tous les tests du JVM : on le vide pour ne rien laisser derrière (jour de départ, dernier niveau vu). */
+    @After fun leaveNoTrace() = runBlocking {
+        XpRepository.flush(); LevelSeenRepository.flush()
+        ApplicationProvider.getApplicationContext<Context>().journeyDataStore.edit { it.clear() }
+        XpRepository.resetForTest(); LevelSeenRepository.resetForTest()
+    }
+
+    /** L'XP ne baisse jamais : une reconstruction n'enlève rien, et la rejouer ne crédite rien de plus. */
+    @Test fun rebuildFromHistoryNeverLowersTheXpAndIsIdempotent() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        XpRepository.resetForTest(); LevelSeenRepository.resetForTest()
+        XpRepository.ensureLoaded(context, today = 103, ledger = InMemoryXpLedger())
+        LevelSeenRepository.ensureLoaded(context)
+        val frozen = FrozenDay(0, emptyMap(), 50, true, setOf("ig"))
+        val stats = StatsData(mapOf(100L to DayStats(challenges = 1, freeChallenges = 1, freePushUps = 60, pushUps = 60, challengeLog = listOf(ChallengeEntry(1_000_000L, 60)), frozen = frozen)))
+        val inputs = XpInputs(stats, today = 103, thresholdsMs = emptyMap(), blockedNow = false, dailyGoal = 50)
+        XpRepository.rebuildFromHistory(context, inputs, fromDay = 100)
+        val first = XpRepository.state.value.totalXp
+        assertTrue(first > 0)
+        XpRepository.rebuildFromHistory(context, inputs, fromDay = 100)
+        assertEquals(first, XpRepository.state.value.totalXp)
+        XpRepository.rebuildFromHistory(context, XpInputs(StatsData(), 103, emptyMap(), false, 50), fromDay = 100)
+        assertTrue(XpRepository.state.value.totalXp >= first)
+        XpRepository.flush()
+    }
+
     @Test fun rebuildFromHistoryMarksTheResultingLevelAsSeenBeforeAnyScreen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         XpRepository.resetForTest(); LevelSeenRepository.resetForTest()
@@ -151,6 +182,9 @@ class LevelUpRebuildTest {
         assertTrue("la reconstruction doit faire monter le niveau (niveau $level)", level > 1)
         assertEquals(level, LevelSeenRepository.state.value?.lastSeen)
         assertNull(LevelSeenRepository.state.value?.pending(level)) // aucun écran
+        // Garantie de durabilité : AU RETOUR de rebuildFromHistory (sans aucun flush), la valeur est déjà dans le stockage. Un kill du
+        // processus juste après ne peut donc pas faire rejouer la montée.
+        assertEquals(level, context.journeyDataStore.data.first()[intPreferencesKey("level_seen")])
         XpRepository.flush()
     }
 }

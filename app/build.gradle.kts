@@ -70,7 +70,12 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       // Roborazzi sans son plugin Gradle : les captures sont toujours écrites (app/build/outputs/roborazzi), jamais comparées.
-      all { it.systemProperty("roborazzi.test.record", "true") }
+      all {
+        it.systemProperty("roborazzi.test.record", "true")
+        // PC de 7 Go : un seul processus de test à la fois, 1 Go de tas (réglage mémoire, voir PROJECT_STATE.md).
+        it.maxParallelForks = 1
+        it.maxHeapSize = "1g"
+      }
     }
   }
 

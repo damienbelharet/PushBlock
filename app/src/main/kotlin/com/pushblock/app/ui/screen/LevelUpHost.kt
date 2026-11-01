@@ -6,7 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,6 +39,7 @@ fun LevelUpHost(onHome: Boolean, content: @Composable () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val request by LevelUpController.request.collectAsStateWithLifecycle()
     val onHomeNow by rememberUpdatedState(onHome)
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         LevelUpController.entries.collectLatest {
             XpRepository.state.first { it.ready }
@@ -59,11 +64,15 @@ fun LevelUpHost(onHome: Boolean, content: @Composable () -> Unit) {
             key(r.id) {
                 LevelUpScreen(
                     r.from, r.to,
+                    // L'écran se ferme seulement une fois « vu » écrit (attendu, pas de lancement sans suite) ; NonCancellable : quitter l'écran
+                    // ne doit pas interrompre l'écriture.
                     onContinue = {
-                        if (!r.debug) LevelSeenRepository.acknowledge(context, r.to)
-                        LevelUpController.dismiss()
+                        scope.launch {
+                            if (!r.debug) withContext(NonCancellable) { LevelSeenRepository.acknowledge(context, r.to) }
+                            LevelUpController.dismiss()
+                        }
                     },
-                    onFinal = { if (!r.debug) LevelSeenRepository.acknowledge(context, r.to) },
+                    onFinal = { if (!r.debug) scope.launch { withContext(NonCancellable) { LevelSeenRepository.acknowledge(context, r.to) } } },
                 )
             }
         }

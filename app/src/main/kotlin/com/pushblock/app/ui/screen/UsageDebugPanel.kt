@@ -16,6 +16,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.pushblock.app.block.BlockConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.FreeChallenge
@@ -46,6 +48,7 @@ import java.util.Locale
 @Composable
 fun UsageDebugPanel(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val debugScope = rememberCoroutineScope()
     val state by UsageTracker.state.collectAsStateWithLifecycle()
     val events by UsageTracker.events.collectAsStateWithLifecycle()
     var showEvents by remember { mutableStateOf(false) }
@@ -151,7 +154,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Button(onClick = { XpRepository.debugUnlockNextBadge(context, StatsRepository.todayEpoch()) }, enabled = xp.tiersObtained < BadgeFamilies.totalTiers) {
             Text("Débloquer le prochain palier")
         }
-        OutlinedButton(onClick = { XpRepository.debugReset(context, StatsRepository.todayEpoch()) }) { Text("Réinitialiser l'XP (journal vidé, départ aujourd'hui)") }
+        OutlinedButton(onClick = { debugScope.launch { XpRepository.debugReset(context, StatsRepository.todayEpoch()) } }) { Text("Réinitialiser l'XP (journal vidé, départ aujourd'hui)") }
         Button(onClick = { UsageTracker.resetFreeCredit() }) { Text("Remettre à 0 le temps gagné aujourd'hui (plafond)") }
         Text("Montée de niveau (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
         Text("Joue l'écran par-dessus celui-ci, sans toucher à l'XP réelle ni au dernier niveau vu.", style = MaterialTheme.typography.bodySmall)
