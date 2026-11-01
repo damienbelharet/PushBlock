@@ -431,7 +431,7 @@ internal fun StreakFlameTouch(streak: Int, onClick: () -> Unit) {
 
 /** Carte « Temps restant » : une ligne par appli surveillée, barre colorée selon la limite ; bloquée = badge rouge. */
 @Composable
-private fun TimeLeftCard(apps: List<AppRow>) {
+internal fun TimeLeftCard(apps: List<AppRow>) {
     PbCard(Modifier.fillMaxWidth()) {
         Text("Temps restant", style = PbText.Label, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
         apps.forEach { app ->

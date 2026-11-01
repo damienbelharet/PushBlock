@@ -118,7 +118,14 @@ class TypographieCaptureTest {
             Triple(T(text, b, flags), family(style?.fontFamily), style?.fontFeatureSettings ?: "")
         }
         // Chevauchements : deux textes dont les boîtes se recouvrent de plus de 3 px dans les deux sens.
+        // Faux positifs écartés (triés à la main sur les captures, PLAN_typographie.md §9) :
+        //  - deux textes de FENÊTRES différentes (boîte de dialogue / feuille et écran derrière) : leurs boîtes sont dans le repère de leur propre fenêtre,
+        //    elles ne se superposent pas à l'écran ;
+        //  - un texte vide (la saisie d'un champ de texte vide, sous son texte indicatif « Rechercher ») : rien à lire, rien qui se chevauche.
+        val roots = nodes.map { it.root }
         for (i in items.indices) for (j in i + 1 until items.size) {
+            if (roots[i] !== roots[j]) continue
+            if (items[i].first.text.isBlank() || items[j].first.text.isBlank()) continue
             val a = items[i].first; val c = items[j].first
             val w = minOf(a.b.right, c.b.right) - maxOf(a.b.left, c.b.left); val h = minOf(a.b.bottom, c.b.bottom) - maxOf(a.b.top, c.b.top)
             // Chevauchement = les boîtes se recouvrent de plus de 3 px ET de plus de 25 % de la hauteur du plus petit (les interlignes qui se touchent ne comptent pas).

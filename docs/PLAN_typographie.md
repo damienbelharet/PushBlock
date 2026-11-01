@@ -99,4 +99,17 @@ Captures avant/après de ces boutons : avant = `docs/ref/typographie/apres/` du 
 | **Coupé : mot coupé au milieu** | 3 | ×2,0 : 3 | Réglages (« Objectif hebdomadaire », y compris dans la boîte d'info) ; Panneau développeur (« Simuler minuit ») |
 | **Points de suspension voulus** | 0 | — | — |
 
+**Tri des 12 cas à ×1,0 et ×1,3 (01/11/2026, vus un par un sur les captures `avant/reglages_info_x1_3.png` et `avant/reglages_choix_applis_x1_3.png`) : 12 faux positifs, aucun vrai problème.**
+
+| Cas | Verdict | Pourquoi |
+|---|---|---|
+| `reglages_info`, ×1,0 et ×1,3 (8 signalements) : « Réglages » ↔ « Réglages en brouillon », « Applis et limites » ↔ « Tes changements… » (dans les deux sens) | **Faux positif** | Le titre d'écran « Réglages » est en haut (y ≈ 60), la boîte de dialogue au milieu (y ≈ 850 à 1 230) : ils ne se touchent pas. Le détecteur comparait les boîtes de deux FENÊTRES (boîte de dialogue et écran derrière), chacune dans le repère de sa propre fenêtre, donc deux textes éloignés à l'écran « se recouvraient » dans leurs repères. |
+| `reglages_choix_applis`, ×1,0 et ×1,3 (4 signalements) : champ « Rechercher » | **Faux positif** | Un champ de texte vide expose un texte vide (la saisie) à la même place que son texte indicatif « Rechercher » : c'est le fonctionnement normal d'un champ, rien n'est superposé à l'œil. (La capture est blanche parce que le test pose l'écran seul, sans le fond de l'appli ; sur le téléphone le fond est celui du thème.) |
+
+**Détecteur corrigé** (`TypographieCaptureTest.analyze`) : les chevauchements ne sont cherchés qu'entre textes de la MÊME fenêtre (`SemanticsNode.root`) et jamais pour un texte vide. Effet sur l'inventaire APRÈS : 24 signalements en moins (ces mêmes cas aux 4 échelles, les cas ×1,5 et ×2,0 compris, qui sont les mêmes faux positifs), 27 restants, tous à ×1,5 ou ×2,0 (voir ci-dessous). Les chevauchements réels (tuiles de l'Accueil et de la Personnalisation) ne sont pas touchés. `inventaire_avant.tsv` n'est pas régénéré (c'est le témoin d'avant le chantier, avec l'ancien détecteur).
+
+**À ×1,0 et ×1,3 il ne reste donc AUCUN problème de texte** (inventaire APRÈS). **Pour le futur chantier « grandes polices » (×1,5 et ×2,0), restent notés** : chevauchement valeur ↔ libellé des tuiles (Accueil et Personnalisation : ×1,5 « 2 restants » ↔ « Jokers » ; ×2,0 aussi « 0 min », « 15 min », « 1 j », « 0 »), « Temps d'écran total » (carte du Progrès, lignes masquées ×1,5 et ×2,0), « Objectif hebdomadaire » (Réglages, mot coupé ×2,0), « Simuler minuit » (panneau développeur, mot coupé ×2,0), « Instagram Lite » (points de suspension voulus, ×2,0). Observation sur le téléphone à ×1,3 (pas détectée par l'outil) : sur la carte « Temps d'écran total » du Progrès, la 2e ligne du sous-titre (« dépassée de 33min ») touche le bord bas de la carte, sans marge visible ; idem pour « restantes » (Instagram) et « 120 pompes » (Pompes). Rien n'est coupé, mais la marge basse est nulle : à regarder dans le chantier « grandes polices ».
+
+**Effet de bord de l'étape 2 bis à noter** : dans « Modifier l'accueil » les deux puces ont maintenant la même largeur, donc « Ajouter une page » passe aussi sur 2 lignes à ×1,3 (elle tenait sur une ligne avant). Seul inconvénient : un peu plus de hauteur ; à toi de dire si tu préfères des puces à largeur de contenu.
+
 (Ces comptes sont lus dans `inventaire_avant.tsv` : colonne drapeaux.) Les chevauchements de tuiles à ×1,5 / ×2,0 viennent de l'interligne serré voulu de la tuile (valeur et libellé empilés), pas de la police.

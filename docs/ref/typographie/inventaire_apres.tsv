@@ -1095,46 +1095,46 @@ reglages	×2.0	GoogleSansFlex			Sert seulement à colorer le temps d'écran tota
 reglages	×2.0	GoogleSansFlex			Sert seulement à l'anneau de la semaine, ne bloque jamais.
 reglages	×2.0	GoogleSansFlex			Son
 reglages	×2.0	GoogleSansFlex		mot-coupé	Objectif hebdomadaire
+reglages_choix_applis	×1.0	GoogleSansFlex			
 reglages_choix_applis	×1.0	GoogleSansFlex			Applis surveillées
 reglages_choix_applis	×1.0	GoogleSansFlex			Ne rapporte pas d'XP de jour validé
+reglages_choix_applis	×1.0	GoogleSansFlex			Rechercher
 reglages_choix_applis	×1.0	GoogleSansFlex			Retour au brouillon
 reglages_choix_applis	×1.0	GoogleSansFlex			Une appli ajoutée est surveillée tout de suite (15 min par défaut) ; une appli retirée l'est encore jusqu'à minuit. Les choix restent dans le brouillon jusqu'à « Valider ».
 reglages_choix_applis	×1.0	GoogleSansFlex			com.instagram.android
 reglages_choix_applis	×1.0	GoogleSansFlex			com.instagram.android (non installée)
 reglages_choix_applis	×1.0	GoogleSansFlex			com.instagram.lite (non installée)
 reglages_choix_applis	×1.0	GoogleSansFlex			retrait demain (après validation)
-reglages_choix_applis	×1.0	GoogleSansFlex		chevauche:«Rechercher»	
-reglages_choix_applis	×1.0	GoogleSansFlex		chevauche:«»	Rechercher
+reglages_choix_applis	×1.3	GoogleSansFlex			
 reglages_choix_applis	×1.3	GoogleSansFlex			Applis surveillées
 reglages_choix_applis	×1.3	GoogleSansFlex			Ne rapporte pas d'XP de jour validé
+reglages_choix_applis	×1.3	GoogleSansFlex			Rechercher
 reglages_choix_applis	×1.3	GoogleSansFlex			Retour au brouillon
 reglages_choix_applis	×1.3	GoogleSansFlex			Une appli ajoutée est surveillée tout de suite (15 min par défaut) ; une appli retirée l'est encore jusqu'à minuit. Les choix restent dans le brouillon jusqu'à « Valider ».
 reglages_choix_applis	×1.3	GoogleSansFlex			com.instagram.android
 reglages_choix_applis	×1.3	GoogleSansFlex			com.instagram.android (non installée)
 reglages_choix_applis	×1.3	GoogleSansFlex			com.instagram.lite (non installée)
 reglages_choix_applis	×1.3	GoogleSansFlex			retrait demain (après validation)
-reglages_choix_applis	×1.3	GoogleSansFlex		chevauche:«Rechercher»	
-reglages_choix_applis	×1.3	GoogleSansFlex		chevauche:«»	Rechercher
+reglages_choix_applis	×1.5	GoogleSansFlex			
 reglages_choix_applis	×1.5	GoogleSansFlex			Applis surveillées
 reglages_choix_applis	×1.5	GoogleSansFlex			Ne rapporte pas d'XP de jour validé
+reglages_choix_applis	×1.5	GoogleSansFlex			Rechercher
 reglages_choix_applis	×1.5	GoogleSansFlex			Retour au brouillon
 reglages_choix_applis	×1.5	GoogleSansFlex			Une appli ajoutée est surveillée tout de suite (15 min par défaut) ; une appli retirée l'est encore jusqu'à minuit. Les choix restent dans le brouillon jusqu'à « Valider ».
 reglages_choix_applis	×1.5	GoogleSansFlex			com.instagram.android
 reglages_choix_applis	×1.5	GoogleSansFlex			com.instagram.android (non installée)
 reglages_choix_applis	×1.5	GoogleSansFlex			com.instagram.lite (non installée)
 reglages_choix_applis	×1.5	GoogleSansFlex			retrait demain (après validation)
-reglages_choix_applis	×1.5	GoogleSansFlex		chevauche:«Rechercher»	
-reglages_choix_applis	×1.5	GoogleSansFlex		chevauche:«»	Rechercher
+reglages_choix_applis	×2.0	GoogleSansFlex			
 reglages_choix_applis	×2.0	GoogleSansFlex			Applis surveillées
 reglages_choix_applis	×2.0	GoogleSansFlex			Ne rapporte pas d'XP de jour validé
+reglages_choix_applis	×2.0	GoogleSansFlex			Rechercher
 reglages_choix_applis	×2.0	GoogleSansFlex			Retour au brouillon
 reglages_choix_applis	×2.0	GoogleSansFlex			Une appli ajoutée est surveillée tout de suite (15 min par défaut) ; une appli retirée l'est encore jusqu'à minuit. Les choix restent dans le brouillon jusqu'à « Valider ».
 reglages_choix_applis	×2.0	GoogleSansFlex			com.instagram.android
 reglages_choix_applis	×2.0	GoogleSansFlex			com.instagram.android (non installée)
 reglages_choix_applis	×2.0	GoogleSansFlex			com.instagram.lite (non installée)
 reglages_choix_applis	×2.0	GoogleSansFlex			retrait demain (après validation)
-reglages_choix_applis	×2.0	GoogleSansFlex		chevauche:«Rechercher»	
-reglages_choix_applis	×2.0	GoogleSansFlex		chevauche:«»	Rechercher
 reglages_info	×1.0	GoogleSansFlex			10
 reglages_info	×1.0	GoogleSansFlex			15 min
 reglages_info	×1.0	GoogleSansFlex			15 min
@@ -1143,6 +1143,7 @@ reglages_info	×1.0	GoogleSansFlex			3 h
 reglages_info	×1.0	GoogleSansFlex			5 min
 reglages_info	×1.0	GoogleSansFlex			50 pompes
 reglages_info	×1.0	GoogleSansFlex			Accueil
+reglages_info	×1.0	GoogleSansFlex			Applis et limites
 reglages_info	×1.0	GoogleSansFlex			Auto · 350
 reglages_info	×1.0	GoogleSansFlex			Bip à chaque pompe
 reglages_info	×1.0	GoogleSansFlex			Choisir les applis (2)
@@ -1164,13 +1165,12 @@ reglages_info	×1.0	GoogleSansFlex			Parcours
 reglages_info	×1.0	GoogleSansFlex			Pompes par défi
 reglages_info	×1.0	GoogleSansFlex			Progrès
 reglages_info	×1.0	GoogleSansFlex			Réglages
+reglages_info	×1.0	GoogleSansFlex			Réglages
+reglages_info	×1.0	GoogleSansFlex			Réglages en brouillon
 reglages_info	×1.0	GoogleSansFlex			Sert seulement à colorer le temps d'écran total, ne bloque jamais.
 reglages_info	×1.0	GoogleSansFlex			Sert seulement à l'anneau de la semaine, ne bloque jamais.
 reglages_info	×1.0	GoogleSansFlex			Son
-reglages_info	×1.0	GoogleSansFlex		chevauche:«Applis et limites»	Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.
-reglages_info	×1.0	GoogleSansFlex		chevauche:«Réglages en brouillon»	Réglages
-reglages_info	×1.0	GoogleSansFlex		chevauche:«Réglages»	Réglages en brouillon
-reglages_info	×1.0	GoogleSansFlex		chevauche:«Tes changements ne s'app»	Applis et limites
+reglages_info	×1.0	GoogleSansFlex			Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.
 reglages_info	×1.3	GoogleSansFlex			10
 reglages_info	×1.3	GoogleSansFlex			15 min
 reglages_info	×1.3	GoogleSansFlex			15 min
@@ -1179,6 +1179,7 @@ reglages_info	×1.3	GoogleSansFlex			3 h
 reglages_info	×1.3	GoogleSansFlex			5 min
 reglages_info	×1.3	GoogleSansFlex			50 pompes
 reglages_info	×1.3	GoogleSansFlex			Accueil
+reglages_info	×1.3	GoogleSansFlex			Applis et limites
 reglages_info	×1.3	GoogleSansFlex			Auto · 350
 reglages_info	×1.3	GoogleSansFlex			Bip à chaque pompe
 reglages_info	×1.3	GoogleSansFlex			Choisir les applis (2)
@@ -1200,13 +1201,12 @@ reglages_info	×1.3	GoogleSansFlex			Parcours
 reglages_info	×1.3	GoogleSansFlex			Pompes par défi
 reglages_info	×1.3	GoogleSansFlex			Progrès
 reglages_info	×1.3	GoogleSansFlex			Réglages
+reglages_info	×1.3	GoogleSansFlex			Réglages
+reglages_info	×1.3	GoogleSansFlex			Réglages en brouillon
 reglages_info	×1.3	GoogleSansFlex			Sert seulement à colorer le temps d'écran total, ne bloque jamais.
 reglages_info	×1.3	GoogleSansFlex			Sert seulement à l'anneau de la semaine, ne bloque jamais.
 reglages_info	×1.3	GoogleSansFlex			Son
-reglages_info	×1.3	GoogleSansFlex		chevauche:«Applis et limites»	Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.
-reglages_info	×1.3	GoogleSansFlex		chevauche:«Réglages en brouillon»	Réglages
-reglages_info	×1.3	GoogleSansFlex		chevauche:«Réglages»	Réglages en brouillon
-reglages_info	×1.3	GoogleSansFlex		chevauche:«Tes changements ne s'app»	Applis et limites
+reglages_info	×1.3	GoogleSansFlex			Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.
 reglages_info	×1.5	GoogleSansFlex			10
 reglages_info	×1.5	GoogleSansFlex			15 min
 reglages_info	×1.5	GoogleSansFlex			15 min
@@ -1215,6 +1215,7 @@ reglages_info	×1.5	GoogleSansFlex			3 h
 reglages_info	×1.5	GoogleSansFlex			5 min
 reglages_info	×1.5	GoogleSansFlex			50 pompes
 reglages_info	×1.5	GoogleSansFlex			Accueil
+reglages_info	×1.5	GoogleSansFlex			Applis et limites
 reglages_info	×1.5	GoogleSansFlex			Auto · 350
 reglages_info	×1.5	GoogleSansFlex			Bip à chaque pompe
 reglages_info	×1.5	GoogleSansFlex			Choisir les applis (2)
@@ -1236,13 +1237,12 @@ reglages_info	×1.5	GoogleSansFlex			Parcours
 reglages_info	×1.5	GoogleSansFlex			Pompes par défi
 reglages_info	×1.5	GoogleSansFlex			Progrès
 reglages_info	×1.5	GoogleSansFlex			Réglages
+reglages_info	×1.5	GoogleSansFlex			Réglages
+reglages_info	×1.5	GoogleSansFlex			Réglages en brouillon
 reglages_info	×1.5	GoogleSansFlex			Sert seulement à colorer le temps d'écran total, ne bloque jamais.
 reglages_info	×1.5	GoogleSansFlex			Sert seulement à l'anneau de la semaine, ne bloque jamais.
 reglages_info	×1.5	GoogleSansFlex			Son
-reglages_info	×1.5	GoogleSansFlex		chevauche:«Applis et limites»	Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.
-reglages_info	×1.5	GoogleSansFlex		chevauche:«Réglages en brouillon»	Réglages
-reglages_info	×1.5	GoogleSansFlex		chevauche:«Réglages»	Réglages en brouillon
-reglages_info	×1.5	GoogleSansFlex		chevauche:«Tes changements ne s'app»	Applis et limites
+reglages_info	×1.5	GoogleSansFlex			Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.
 reglages_info	×2.0	GoogleSansFlex			10
 reglages_info	×2.0	GoogleSansFlex			15 min
 reglages_info	×2.0	GoogleSansFlex			15 min
@@ -1251,6 +1251,7 @@ reglages_info	×2.0	GoogleSansFlex			3 h
 reglages_info	×2.0	GoogleSansFlex			5 min
 reglages_info	×2.0	GoogleSansFlex			50 pompes
 reglages_info	×2.0	GoogleSansFlex			Accueil
+reglages_info	×2.0	GoogleSansFlex			Applis et limites
 reglages_info	×2.0	GoogleSansFlex			Auto · 350
 reglages_info	×2.0	GoogleSansFlex			Bip à chaque pompe
 reglages_info	×2.0	GoogleSansFlex			Choisir les applis (2)
@@ -1271,13 +1272,12 @@ reglages_info	×2.0	GoogleSansFlex			Parcours
 reglages_info	×2.0	GoogleSansFlex			Pompes par défi
 reglages_info	×2.0	GoogleSansFlex			Progrès
 reglages_info	×2.0	GoogleSansFlex			Réglages
+reglages_info	×2.0	GoogleSansFlex			Réglages
+reglages_info	×2.0	GoogleSansFlex			Réglages en brouillon
 reglages_info	×2.0	GoogleSansFlex			Sert seulement à colorer le temps d'écran total, ne bloque jamais.
 reglages_info	×2.0	GoogleSansFlex			Sert seulement à l'anneau de la semaine, ne bloque jamais.
 reglages_info	×2.0	GoogleSansFlex			Son
-reglages_info	×2.0	GoogleSansFlex		chevauche:«Applis et limites»	Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.
-reglages_info	×2.0	GoogleSansFlex		chevauche:«Réglages en brouillon»	Réglages
-reglages_info	×2.0	GoogleSansFlex		chevauche:«Réglages»	Réglages en brouillon
-reglages_info	×2.0	GoogleSansFlex		chevauche:«Tes changements ne s'app»	Applis et limites
+reglages_info	×2.0	GoogleSansFlex			Tes changements ne s'appliquent qu'après « Valider ». Ce qui te rend plus strict s'applique tout de suite ; ce qui assouplit attend minuit.
 reglages_info	×2.0	GoogleSansFlex		mot-coupé	Objectif hebdomadaire
 repos_entre_series	×1.0	GoogleSansFlex			Commencer la série 2
 repos_entre_series	×1.0	GoogleSansFlex			Série 1 sur 3 terminée
