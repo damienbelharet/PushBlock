@@ -18,3 +18,5 @@ keystore.properties
 *.jks
 *.keystore
 __pycache__/
+docs/ref/**/*.mp4
+docs/ref/**/*.mp4
