@@ -361,7 +361,7 @@ private fun ModeSelector(mode: ViewMode, onChange: (ViewMode) -> Unit) {
 private data class AppEntry(val pkg: String, val label: String, val installed: Boolean = true)
 
 @Composable
-private fun AppPickerScreen(state: SettingsState, checked: Set<String>, onToggle: (String, Boolean) -> Unit, onBack: () -> Unit) {
+internal fun AppPickerScreen(state: SettingsState, checked: Set<String>, onToggle: (String, Boolean) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     var query by remember { mutableStateOf("") }

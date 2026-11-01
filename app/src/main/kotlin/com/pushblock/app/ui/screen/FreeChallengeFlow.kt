@@ -88,7 +88,7 @@ fun FreeChallengeSheet(earnedTodayMs: Long, onPick: (FreeOption) -> Unit, onDism
 
 /** Feuille « Où mettre ton temps ? » : les applis surveillées et le temps restant de chacune (choix obligatoire). */
 @Composable
-private fun AppPickerSheet(apps: List<Pair<String, Long>>, onPick: (String) -> Unit) {
+internal fun AppPickerSheet(apps: List<Pair<String, Long>>, onPick: (String) -> Unit) {
     PbSheet(onDismiss = {}, dismissible = false) {
         Text("Où mettre ton temps ?", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
         apps.forEach { (pkg, remainingMs) ->
@@ -186,7 +186,7 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
 
 /** Repos entre deux séries : décompte indicatif de [REST_SECONDS] s, « Prêt » lance la série suivante quand tu veux. */
 @Composable
-private fun SeriesRest(done: Int, sets: Int, onReady: () -> Unit) {
+internal fun SeriesRest(done: Int, sets: Int, onReady: () -> Unit) {
     var left by rememberSaveable { mutableIntStateOf(REST_SECONDS) }
     LaunchedEffect(Unit) { while (left > 0) { delay(1_000L); left-- } }
     Column(
@@ -195,7 +195,7 @@ private fun SeriesRest(done: Int, sets: Int, onReady: () -> Unit) {
     ) {
         Text("Série $done sur $sets terminée", fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, textAlign = TextAlign.Center)
         Text(
-            if (left > 0) "Repos : ${HomeLogic.clock(left * 1_000L)}" else "Prêt quand tu veux", style = PbText.Subtitle,
+            if (left > 0) "Repos : ${HomeLogic.clock(left * 1_000L)}" else "Prêt quand tu veux", style = PbText.Subtitle.copy(fontFeatureSettings = com.pushblock.app.ui.theme.TNUM),
             color = PbColors.TextSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp),
         )
         PbPillButton("Commencer la série ${done + 1}", onClick = onReady, modifier = Modifier.fillMaxWidth().padding(top = 40.dp))

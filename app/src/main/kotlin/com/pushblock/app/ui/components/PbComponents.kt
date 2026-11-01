@@ -104,8 +104,6 @@ fun PbPillButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     dimmed: Boolean = false,
-    /** Famille du libellé (null = la police par défaut du bouton, inchangée pour tous les écrans existants). */
-    fontFamily: androidx.compose.ui.text.font.FontFamily? = null,
 ) {
     val shape = RoundedCornerShape(PbDims.PillRadius)
     val color = if (filled) PbColors.OnButtonFill else PbColors.TextPrimary
@@ -124,7 +122,7 @@ fun PbPillButton(
                 Icon(icon, null, Modifier.size(18.dp), tint = color)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, style = if (fontFamily != null) PbText.Label.copy(fontFamily = fontFamily) else PbText.Label, color = color, maxLines = 1, softWrap = false)
+            Text(text, style = PbText.Label, color = color, maxLines = 1, softWrap = false)
         }
     }
 }

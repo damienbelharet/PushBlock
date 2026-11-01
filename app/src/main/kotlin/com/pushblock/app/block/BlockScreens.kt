@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import com.pushblock.app.ui.theme.TNUM
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -152,7 +153,7 @@ internal fun EmergencyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         text = { Text("Tu auras quelques minutes sans blocage, puis le blocage reviendra. Ton temps du jour n'est pas remis à zéro.") },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = secondsLeft == 0) {
-                Text(if (secondsLeft > 0) "Confirmer (${secondsLeft}s)" else "Confirmer")
+                Text(if (secondsLeft > 0) "Confirmer (${secondsLeft}s)" else "Confirmer", style = com.pushblock.app.ui.theme.tnumStyle())
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
@@ -267,9 +268,9 @@ private fun ChallengeRing(count: Int, required: Int, faceMode: Boolean, modifier
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "$count", color = Color.White, fontSize = 128.sp, lineHeight = 128.sp, fontWeight = FontWeight.Bold,
-                style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 16f)),
+                style = PbText.BigNumber.copy(shadow = Shadow(Color.Black, blurRadius = 16f), fontFeatureSettings = TNUM),
             )
-            Text("sur $required", color = PbColors.TextSecondary, style = PbText.Subtitle.copy(fontSize = 20.sp), fontWeight = FontWeight.Medium)
+            Text("sur $required", color = PbColors.TextSecondary, style = PbText.Subtitle.copy(fontSize = 20.sp, fontFeatureSettings = TNUM), fontWeight = FontWeight.Medium)
         }
     }
 }

@@ -51,7 +51,7 @@ class Phase2CaptureTest {
                 PushBlockTheme { FreeChallengeResultScreen(c.view, {}) }
             }
         }
-        val slug = listOf("gain_simple", "niveau_7_8", "rang_9_10", "niveaux_5_9", "plafond")[index]
+        val slug = listOf("gain_simple", "niveau_7_8", "rang_9_10", "niveaux_5_9", "plafond_minutes", "plafond_xp")[index]
         var now = 0L
         // Début, milieu (juste après la bascule quand il y en a une, sinon à mi-course), fin.
         val mid = if (tl.flips.isNotEmpty()) tl.flips.first() + 150L else (tl.barEnd + 400L) / 2
@@ -88,6 +88,10 @@ class Phase2CaptureTest {
     @Test fun cap_x1_3() = run(4, 1.3f)
     @Test fun cap_x1_5() = run(4, 1.5f)
     @Test fun cap_x2_0() = run(4, 2.0f)
+    @Test fun capxp_x1_0() = run(5, 1.0f)
+    @Test fun capxp_x1_3() = run(5, 1.3f)
+    @Test fun capxp_x1_5() = run(5, 1.5f)
+    @Test fun capxp_x2_0() = run(5, 2.0f)
 
     companion object {
         private val records = mutableListOf<String>()

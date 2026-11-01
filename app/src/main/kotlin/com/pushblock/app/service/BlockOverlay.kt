@@ -13,6 +13,8 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
+import com.pushblock.app.R
 import com.pushblock.app.block.BlockUiState
 import com.pushblock.app.usage.UsageTracker
 
@@ -74,13 +76,11 @@ class BlockOverlay(
         appName?.let { root.addView(text(it, 22f).apply { setPadding(0, dp(8), 0, 0) }) }
         challengeLabel?.let { root.addView(text(it, 18f).apply { setPadding(0, dp(8), 0, 0) }) }
         root.addView(text("Fais $required pompes pour continuer.", 20f).apply { setPadding(0, dp(24), 0, dp(24)) })
-        root.addView(Button(context).apply {
-            text = "Commencer le défi"
+        root.addView(button("Commencer le défi").apply {
             setOnClickListener { onStartChallenge() }
         })
         val left = UsageTracker.state.value.emergencyLeft
-        root.addView(Button(context).apply {
-            text = "Joker ($left restants)"
+        root.addView(button("Joker ($left restants)").apply {
             isEnabled = left > 0
             setOnClickListener { renderConfirm() }
         })
@@ -93,10 +93,9 @@ class BlockOverlay(
         root.addView(text("Joker", 28f, bold = true))
         root.addView(text("Tu auras quelques minutes sans blocage, puis le blocage reviendra. Ton temps du jour n'est pas remis à zéro.", 18f)
             .apply { setPadding(0, dp(24), 0, dp(24)) })
-        val confirm = Button(context).apply { isEnabled = false; setOnClickListener { onEmergency() } }
+        val confirm = button().apply { isEnabled = false; fontFeatureSettings = "tnum"; setOnClickListener { onEmergency() } }
         root.addView(confirm)
-        root.addView(Button(context).apply {
-            text = "Annuler"
+        root.addView(button("Annuler").apply {
             setOnClickListener { renderMain() }
         })
         var remaining = CONFIRM_DELAY_S
@@ -129,8 +128,16 @@ class BlockOverlay(
         setTextColor(Color.WHITE)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         gravity = Gravity.CENTER
-        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        flex(if (bold) 700 else 400)
     }
+
+    /** Google Sans Flex embarquée (même fichier que l'appli Compose) : graisse et ROND 100 par les axes de la vue. */
+    private fun TextView.flex(wght: Int) {
+        ResourcesCompat.getFont(context, R.font.google_sans_flex)?.let { typeface = it }
+        fontVariationSettings = "'wght' ${wght + 40}, 'ROND' 100, 'opsz' 14, 'wdth' 100"
+    }
+
+    private fun button(label: String? = null) = Button(context).apply { label?.let { text = it }; flex(500) }
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), context.resources.displayMetrics).toInt()
 

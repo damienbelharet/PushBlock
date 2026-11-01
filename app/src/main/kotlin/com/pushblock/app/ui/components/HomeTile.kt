@@ -65,6 +65,7 @@ import com.pushblock.app.home.TileUiState
 import com.pushblock.app.ui.theme.HealthLabel
 import com.pushblock.app.ui.theme.HealthValue
 import com.pushblock.app.ui.theme.PbTiles
+import com.pushblock.app.ui.theme.TNUM
 import com.pushblock.app.ui.theme.TilePalette
 
 fun TileTone.palette(): TilePalette = when (this) {
@@ -203,7 +204,7 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
 private fun TileText(text: String, color: Color, size: TextUnit, family: FontFamily, baseline: Dp) {
     BasicText(
         text, Modifier.fillMaxWidth().paddingFrom(FirstBaseline, before = baseline),
-        style = TextStyle(fontFamily = family, color = color),
+        style = TextStyle(fontFamily = family, color = color, fontFeatureSettings = TNUM),
         overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = size * 0.4f, maxFontSize = size, stepSize = 0.25.sp),
     )

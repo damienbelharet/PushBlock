@@ -75,6 +75,12 @@ android {
         // PC de 7 Go : un seul processus de test à la fois, 1 Go de tas (réglage mémoire, voir PROJECT_STATE.md).
         it.maxParallelForks = 1
         it.maxHeapSize = "1g"
+        // Police Google Sans Flex partout (une fonte variable de 3,9 Mo par graisse chargée) : la mémoire NATIVE des Typeface n'est rendue qu'au passage
+        // du ramasse-miettes ou à la mort du processus ; le processus de test montait à 2,5 Go et était tué (code 137, puis plantage du PC).
+        // forkEvery = 40 : le processus de test redémarre toutes les 40 classes et rend toute sa mémoire native.
+        it.forkEvery = 40
+        // Ramasse-miettes série : pas de fils GC parallèles ni de régions G1, empreinte minimale sur 7 Go (un seul cœur utile de toute façon).
+        it.jvmArgs("-XX:+UseSerialGC")
       }
     }
   }

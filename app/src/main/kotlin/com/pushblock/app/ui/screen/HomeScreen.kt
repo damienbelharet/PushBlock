@@ -118,6 +118,7 @@ import com.pushblock.app.ui.components.PbProgressBar
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbDims
 import com.pushblock.app.ui.theme.PbText
+import com.pushblock.app.ui.theme.tnumStyle
 import com.pushblock.app.usage.UsageTracker
 
 /** Appuis sur le titre pour ouvrir les outils développeur (comme les options développeur Android). */
@@ -407,7 +408,7 @@ internal fun StreakFlameContent(streak: Int, serieScale: Float = HomeTopRowDims.
     val fontScale = LocalDensity.current.fontScale
     Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HomeTopRowDims.flameToNumber(fontScale, serieScale))) {
         Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(HomeTopRowDims.flameIcon(fontScale, serieScale)).testTag("home_streak_icon"), tint = if (streak > 0) PbColors.StreakFlame else PbColors.StreakFlameOff)
-        Text("$streak", Modifier.testTag("home_streak_count"), color = PbColors.StreakText, fontSize = with(LocalDensity.current) { (HomeTopRowDims.NumberSp.sp.toPx() * serieScale).toSp() }, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+        Text("$streak", Modifier.testTag("home_streak_count"), style = tnumStyle(), color = PbColors.StreakText, fontSize = with(LocalDensity.current) { (HomeTopRowDims.NumberSp.sp.toPx() * serieScale).toSp() }, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 
@@ -436,18 +437,18 @@ private fun TimeLeftCard(apps: List<AppRow>) {
                     Text(app.label, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
                     if (app.jokerActive) {
                         Text(
-                            "Joker · ${HomeLogic.clock(app.jokerLeftMs)}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                            "Joker · ${HomeLogic.clock(app.jokerLeftMs)}", style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                             color = PbColors.AccentBlue, maxLines = 1, softWrap = false,
                         )
                     } else if (app.blocked) {
                         PbBadge("Bloquée — défi requis", BadgeKind.ERROR)
                     } else {
                         Text(
-                            "${HomeLogic.minutesCeil(app.remainingMs)} min", fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                            "${HomeLogic.minutesCeil(app.remainingMs)} min", style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                             color = PbColors.TextPrimary, maxLines = 1, softWrap = false,
                         )
                         Text(
-                            " / ${app.thresholdMs / 60_000L} min", fontSize = 14.sp, color = PbColors.TextSecondary,
+                            " / ${app.thresholdMs / 60_000L} min", style = tnumStyle(), fontSize = 14.sp, color = PbColors.TextSecondary,
                             maxLines = 1, softWrap = false,
                         )
                     }

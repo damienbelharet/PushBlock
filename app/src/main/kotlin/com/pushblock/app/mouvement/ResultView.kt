@@ -45,7 +45,9 @@ object ResultPreviewController {
         Case("Changement de niveau", view(XpPos(7, 140), XpPos(8, 25), 5, 10)),
         Case("Changement de rang 9 → 10", view(XpPos(9, 200), XpPos(10, 20), 12, 20)),
         Case("Plusieurs niveaux 5 → 9", view(XpPos(5, 100), XpPos(9, 30), 20, 30)),
-        Case("Plafond du jour atteint", view(XpPos(11, 20), XpPos(11, 20), null, 10, XpReduction.CAP, "0 min (plafond atteint)")),
+        // Les deux limites réelles, séparées : 30 min gagnées par jour (FreeChallenge.DAILY_CAP_MS) et 250 XP par jour (XpRules).
+        Case("Plafond de minutes", view(XpPos(11, 20), XpPos(11, 40), null, 10, null, "0 min (plafond atteint)")),
+        Case("Plafond d'XP", view(XpPos(11, 20), XpPos(11, 20), 5, 10, XpReduction.CAP)),
     )
 
     private val _request = MutableStateFlow<Request?>(null)

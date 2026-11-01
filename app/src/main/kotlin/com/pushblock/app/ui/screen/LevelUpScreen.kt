@@ -71,7 +71,6 @@ import com.pushblock.app.ui.components.RankBadge
 import com.pushblock.app.ui.components.RankShapes
 import com.pushblock.app.ui.components.rankBrush
 import com.pushblock.app.ui.components.rankColor
-import com.pushblock.app.ui.theme.flex
 import com.pushblock.app.xp.Rank
 import com.pushblock.app.xp.RankColors
 
@@ -201,7 +200,7 @@ fun LevelUpContent(
         // Titre : une seule ligne, taille ramenée pour tenir dans la largeur moins 24 dp de chaque côté.
         val measurer = rememberTextMeasurer()
         val baseTitlePx = with(density) { 46.sp.toPx() }
-        val titleFamily = remember { flex(850, 0, 46, 100) }
+        val titleFamily = com.pushblock.app.ui.theme.LevelUpTitleFont
         val availPx = with(density) { (maxWidth - (LevelUpLayout.SIDE_MARGIN * 2).dp).toPx() }
         val titleFit = remember(availPx, baseTitlePx) {
             val style = TextStyle(fontFamily = titleFamily, fontSize = with(density) { baseTitlePx.toSp() }, letterSpacing = 0.16.em)
@@ -320,7 +319,7 @@ internal fun LevelUpBadge(modifier: Modifier, frame: LevelUpFrame) {
         }
         val crown = rank == Rank.GIGACHAD
         val digits = frame.numberLevel.toString().length
-        val numberFamily = remember { flex(500, 0, 48, 100) }
+        val numberFamily = com.pushblock.app.ui.theme.LevelUpNumberFont
         val numberSize = with(density) {
             val wanted = (if (digits >= 3 || crown) 54.sp else 66.sp).toPx()
             // Même règle que le badge de l'Accueil : plafond relatif à la forme (couronne : bande basse ; 3 chiffres : plus serré).
@@ -343,7 +342,7 @@ internal fun LevelUpBadge(modifier: Modifier, frame: LevelUpFrame) {
                         "${frame.numberLevel}", Modifier.testTag("lu_number").offset(y = size * (RankShapes.numberCenter(rank) - 0.5f)).graphicsLayer {
                             scaleX = frame.numberScale; scaleY = frame.numberScale
                         },
-                        fontFamily = numberFamily, fontSize = numberSize, color = LevelUpStyle.NumberInk, maxLines = 1, softWrap = false,
+                        style = com.pushblock.app.ui.theme.tnumStyle(), fontFamily = numberFamily, fontSize = numberSize, color = LevelUpStyle.NumberInk, maxLines = 1, softWrap = false,
                     )
                 }
             }
@@ -366,9 +365,9 @@ internal fun LevelUpBadge(modifier: Modifier, frame: LevelUpFrame) {
 /** Pile rareté + nom + phrase du nouveau rang (peut passer sur plusieurs lignes, rien n'est coupé). */
 @Composable
 private fun RankText(modifier: Modifier, frame: LevelUpFrame, rank: Rank) {
-    val chipFamily = remember { flex(700, 0, 15, 100) }
-    val nameFamily = remember { flex(600, 0, 40, 100) }
-    val phraseFamily = remember { flex(400, 0, 19, 100) }
+    val chipFamily = com.pushblock.app.ui.theme.LevelUpChipFont
+    val nameFamily = com.pushblock.app.ui.theme.LevelUpNameFont
+    val phraseFamily = com.pushblock.app.ui.theme.LevelUpPhraseFont
     val base = LevelUpStyle.base(rank)
     val chipBg = if (rank.isPrism) LevelUpStyle.rankBrush(rank) else SolidColor(base.copy(alpha = 0.14f))
     Column(
@@ -391,7 +390,7 @@ private fun RankText(modifier: Modifier, frame: LevelUpFrame, rank: Rank) {
 /** Bouton « Continuer » : pilule de 56 dp dans la couleur du rang (prisme pour Gigachad). */
 @Composable
 private fun Box56(modifier: Modifier, frame: LevelUpFrame, brush: Brush, onContinue: () -> Unit) {
-    val family = remember { flex(600, 0, 18, 100) }
+    val family = com.pushblock.app.ui.theme.LevelUpButtonFont
     // Le bouton prend le focus (donc celui de TalkBack) quand il devient utilisable : à la fin de l'animation, ou tout de suite si on la saute.
     val focus = remember { FocusRequester() }
     LaunchedEffect(frame.ctaActive) {

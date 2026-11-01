@@ -42,10 +42,11 @@ import com.pushblock.app.ui.components.rankBrush
 import com.pushblock.app.ui.components.rankColor
 import com.pushblock.app.ui.components.rankOnColor
 import com.pushblock.app.ui.components.shapeScale
-import com.pushblock.app.ui.theme.HealthBody
 import com.pushblock.app.ui.theme.HealthListValue
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbText
+import com.pushblock.app.ui.theme.TNUM
+import com.pushblock.app.ui.theme.tnumStyle
 
 /**
  * Écran de fin du défi libre (docs/PLAN_mouvement.md §16) : « +5 min sur Instagram », « 10 pompes · +20 XP », bloc XP (forme du rang 40 dp, nom, « Niveau N · x / y XP »,
@@ -83,17 +84,17 @@ fun FreeChallengeResultScreen(view: ResultView, onDone: () -> Unit, modifier: Mo
     ) {
         Text(
             ResultText.headline(view, f.minutes), Modifier.testTag("result_headline").semantics { contentDescription = finalHeadline },
-            fontFamily = HealthListValue, fontSize = 32.sp, lineHeight = 38.sp, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
+            style = tnumStyle(), fontFamily = HealthListValue, fontSize = 32.sp, lineHeight = 38.sp, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
         )
         Text(
             ResultText.summary(f.pushUps, f.xpGained), Modifier.padding(top = 12.dp).testTag("result_summary").semantics { contentDescription = finalSummary },
-            style = PbText.Subtitle.copy(fontFamily = HealthBody), color = PbColors.TextSecondary, textAlign = TextAlign.Center,
+            style = PbText.Subtitle.copy(fontFeatureSettings = TNUM), color = PbColors.TextSecondary, textAlign = TextAlign.Center,
         )
         view.reduced?.let { reduced ->
             // La place est réservée dès le départ (aucun saut de mise en page) ; la mention apparaît en fondu après le défilement des XP.
             Text(
                 ResultText.note(reduced), Modifier.testTag("result_note").graphicsLayer { alpha = f.noteAlpha },
-                style = PbText.Label.copy(fontFamily = HealthBody), color = PbColors.TextSecondary, textAlign = TextAlign.Center,
+                style = PbText.Label, color = PbColors.TextSecondary, textAlign = TextAlign.Center,
             )
         }
         Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -112,7 +113,7 @@ fun FreeChallengeResultScreen(view: ResultView, onDone: () -> Unit, modifier: Mo
                         Modifier.testTag("result_level").graphicsLayer {
                             scaleX = f.levelScale; scaleY = f.levelScale; transformOrigin = TransformOrigin(0f, 0.5f)
                         }.semantics { contentDescription = finalLevelLine },
-                        style = PbText.Label.copy(fontFamily = HealthBody), color = PbColors.TextSecondary,
+                        style = PbText.Label.copy(fontFeatureSettings = TNUM), color = PbColors.TextSecondary,
                     )
                 }
             }
@@ -121,6 +122,6 @@ fun FreeChallengeResultScreen(view: ResultView, onDone: () -> Unit, modifier: Mo
                 Modifier.testTag("result_bar").semantics { progressBarRangeInfo = ProgressBarRangeInfo(final.fill.into.toFloat(), 0f..final.fill.span.toFloat()) },
             )
         }
-        PbPillButton("Terminer", onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = 40.dp).testTag("result_done"), fontFamily = HealthBody)
+        PbPillButton("Terminer", onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = 40.dp).testTag("result_done"))
     }
 }

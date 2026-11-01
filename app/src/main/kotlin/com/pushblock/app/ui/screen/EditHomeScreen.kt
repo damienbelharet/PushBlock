@@ -217,7 +217,7 @@ private fun OutlineChip(label: String, enabled: Boolean, onClick: () -> Unit) {
 
 /** Choix du type de la nouvelle page. */
 @Composable
-private fun PageTypeDialog(onPick: (PageType) -> Unit, onDismiss: () -> Unit) {
+internal fun PageTypeDialog(onPick: (PageType) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = PbColors.Card,

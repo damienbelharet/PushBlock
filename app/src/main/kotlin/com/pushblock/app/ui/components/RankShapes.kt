@@ -94,7 +94,8 @@ fun RankBadge(
     Box(modifier.size(size).then(fill), contentAlignment = Alignment.Center) {
         if (number != null) {
             Text(
-                number, Modifier.offset(y = size * (RankShapes.numberCenter(rank) - 0.5f)), fontFamily = numberFamily, fontSize = numberSize,
+                number, Modifier.offset(y = size * (RankShapes.numberCenter(rank) - 0.5f)), style = com.pushblock.app.ui.theme.tnumStyle(),
+                fontFamily = numberFamily, fontSize = numberSize,
                 color = numberColor,
             )
         }

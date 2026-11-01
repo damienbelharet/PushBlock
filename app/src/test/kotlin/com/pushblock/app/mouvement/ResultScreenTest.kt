@@ -28,7 +28,7 @@ import com.pushblock.app.ui.components.LocalMotionEnabled
 import com.pushblock.app.ui.components.RankBarStyle
 import com.pushblock.app.ui.screen.FreeChallengeResultScreen
 import com.pushblock.app.ui.screen.ResultPreviewHost
-import com.pushblock.app.ui.theme.HealthBody
+import com.pushblock.app.ui.theme.PbFontBody
 import com.pushblock.app.ui.theme.HealthListValue
 import com.pushblock.app.ui.theme.PushBlockTheme
 import com.pushblock.app.xp.LevelSeenRepository
@@ -82,16 +82,17 @@ class ResultScreenTest {
     @Test fun everyTextOfTheScreenUsesGoogleSansFlexLikeTheRestOfTheApp() {
         show(ResultView(rankCase.params.copy(note = true), "Instagram", null, XpReduction.TIER))
         rule.mainClock.advanceTimeBy(5000)
+        // Titre et nom du rang : familles du Parcours ; le reste : la famille de toute l'appli (typographie Material / PbText).
         assertEquals(HealthListValue, family("result_headline"))
-        assertEquals(HealthBody, family("result_summary"))
-        assertEquals(HealthBody, family("result_level"))
+        assertEquals(PbFontBody, family("result_summary"))
+        assertEquals(PbFontBody, family("result_level"))
         assertEquals(HealthListValue, family("result_rank"))
-        assertEquals(HealthBody, family("result_note"))
+        assertEquals(PbFontBody, family("result_note"))
         // « Terminer » : même famille, son style de bouton principal (couleurs, forme) est inchangé.
         val button = rule.onAllNodes(SemanticsMatcher("Terminer") { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Terminer" } == true }, useUnmergedTree = true).fetchSemanticsNodes().first()
         val results = mutableListOf<TextLayoutResult>()
         button.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
-        assertEquals(HealthBody, results.first().layoutInput.style.fontFamily)
+        assertEquals(PbFontBody, results.first().layoutInput.style.fontFamily)
     }
 
     @Test fun talkBackReadsTheFinalValuesAtEveryMomentOfTheAnimation() {
@@ -139,6 +140,21 @@ class ResultScreenTest {
         assertEquals("+5 min sur Instagram", text("result_headline"))
         assertEquals("10 pompes · +20 XP", text("result_summary"))
         assertEquals("Niveau 11 · 40 / 275 XP", text("result_level"))
+    }
+
+    /** Le panneau développeur reflète les deux limites réelles : minutes (30 min/jour) et XP (250 XP/jour), séparément. */
+    @Test fun previewHasTwoSeparateCapCases() {
+        val labels = ResultPreviewController.cases.map { it.label }
+        assertTrue(labels.toString(), "Plafond de minutes" in labels && "Plafond d'XP" in labels && "Plafond du jour atteint" !in labels)
+        val minutes = ResultPreviewController.cases.first { it.label == "Plafond de minutes" }.view
+        assertEquals("0 min (plafond atteint)", ResultText.headline(minutes, 0)); assertEquals(null, minutes.reduced)
+        val tl = ResultTimeline(minutes.params).finalFrame()
+        assertEquals("XP normale : +20", 20, tl.xpGained)
+        val xp = ResultPreviewController.cases.first { it.label == "Plafond d'XP" }.view
+        val f = ResultTimeline(xp.params).finalFrame()
+        assertEquals("+5 min sur Instagram", ResultText.headline(xp, f.minutes))
+        assertEquals("10 pompes · +0 XP", ResultText.summary(f.pushUps, f.xpGained))
+        assertEquals("Plafond du jour atteint", ResultText.note(xp.reduced!!))
     }
 
     @Test fun capReachedShowsTheStaticHeadlineAndTheNoteAfterThe() {

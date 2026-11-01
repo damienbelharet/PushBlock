@@ -41,6 +41,7 @@ import com.pushblock.app.ui.theme.HEALTH_CURVED_BOTTOM_AXES
 import com.pushblock.app.ui.theme.HEALTH_CURVED_TOP_AXES
 import com.pushblock.app.ui.theme.HealthDigit
 import com.pushblock.app.ui.theme.PbColors
+import com.pushblock.app.ui.theme.TNUM
 import kotlin.math.PI
 import kotlin.math.min
 
@@ -98,7 +99,7 @@ fun RingGauge(
             "${ring.value}",
             Modifier.paddingFrom(FirstBaseline, before = diameter * (0.5f + DIGIT_CAP_RATIO / 2f * shrink)),
             style = TextStyle(
-                fontFamily = HealthDigit, fontSize = size, color = PbColors.RingDigit,
+                fontFamily = HealthDigit, fontSize = size, color = PbColors.RingDigit, fontFeatureSettings = TNUM,
             ),
             maxLines = 1, softWrap = false,
         )
@@ -160,6 +161,7 @@ private class CurvedLabels(
         textAlign = Paint.Align.LEFT
         typeface = this@CurvedLabels.typeface
         fontVariationSettings = axes
+        fontFeatureSettings = TNUM // « sur 50 » : un objectif qui change ne déplace pas le texte courbé
     }
 
     /** Réduit la taille tant que le texte dépasse 80 % du demi-cercle de rayon [r] (ex. « sur 1500 » dans un petit anneau). */

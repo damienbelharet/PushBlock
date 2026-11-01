@@ -129,6 +129,7 @@ import com.pushblock.app.ui.components.rankOnColor
 import com.pushblock.app.ui.components.rankPhraseColor
 import com.pushblock.app.ui.components.shapeScale
 import com.pushblock.app.ui.theme.HealthBody
+import com.pushblock.app.ui.theme.tnumStyle
 import com.pushblock.app.ui.theme.HealthDigit
 import com.pushblock.app.ui.theme.HealthListValue
 import com.pushblock.app.ui.theme.HealthPeriod
@@ -231,7 +232,7 @@ fun ParcoursHeader(xp: XpState, s: Float, fill: XpFillFrame, onGoToReward: (() -
                 RankXpBar(fill, ParcoursDims.HeaderBar * s, PbColors.HeaderBarTrack, Modifier.testTag("parcours_header_bar"))
                 // Les chiffres défilent avec la barre (format français à chaque image) ; TalkBack lit la valeur finale (clearAndSetSemantics du parent).
                 Text(
-                    "${ParcoursText.xpText(fill.into)} / ${ParcoursText.xpText(fill.span)} XP", Modifier.testTag("parcours_header_xp"), fontFamily = HealthBody,
+                    "${ParcoursText.xpText(fill.into)} / ${ParcoursText.xpText(fill.span)} XP", Modifier.testTag("parcours_header_xp"), style = tnumStyle(), fontFamily = HealthBody,
                     fontSize = 14.sp, color = PbColors.ParcoursTextMuted, maxLines = 2,
                 )
             }
@@ -496,11 +497,11 @@ internal fun ProgressCard(level: Int, xp: XpState, s: Float, fill: XpFillFrame) 
                 ParcoursText.progressTitle(fill.level), Modifier.weight(1f).testTag("parcours_title:$key"), fontFamily = HealthListValue, fontSize = 18.sp, lineHeight = 22.sp,
                 color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Text("${fill.percent} %", fontFamily = HealthListValue, fontSize = 15.sp, lineHeight = 20.sp, color = titleColor, maxLines = 1)
+            Text("${fill.percent} %", style = tnumStyle(), fontFamily = HealthListValue, fontSize = 15.sp, lineHeight = 20.sp, color = titleColor, maxLines = 1)
         }
         RankXpBar(fill, ParcoursDims.ProgressBar * s, Color.Black.copy(alpha = 0.28f), Modifier.testTag("parcours_card_bar"))
         Text(
-            "Encore ${ParcoursText.xpText(fill.remaining)} XP", Modifier.testTag("parcours_line:$key"), fontFamily = HealthBody, fontSize = 14.sp, lineHeight = 18.sp,
+            "Encore ${ParcoursText.xpText(fill.remaining)} XP", Modifier.testTag("parcours_line:$key"), style = tnumStyle(), fontFamily = HealthBody, fontSize = 14.sp, lineHeight = 18.sp,
             color = RankCardStyle.secondaryAt(fill), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -697,13 +698,13 @@ fun ParcoursDetailSheetContent(detail: ParcoursDetail, onClose: () -> Unit) {
             Text(detail.title, Modifier.testTag("parcours_sheet_title"), fontFamily = HealthListValue, fontSize = 22.sp, color = PbColors.TextPrimary, maxLines = 3)
             detail.subtitle?.let {
                 val shown = if (sheetFill != null) "${sheetFill.percent} % · encore ${ParcoursText.xpText(sheetFill.remaining)} XP" else it
-                Text(shown, Modifier.testTag("parcours_sheet_subtitle").semantics { contentDescription = it }, fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.XpAccent, maxLines = 3)
+                Text(shown, Modifier.testTag("parcours_sheet_subtitle").semantics { contentDescription = it }, style = tnumStyle(), fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.XpAccent, maxLines = 3)
             }
             if (sheetFill != null) RankXpBar(sheetFill, ParcoursDims.ProgressBar, PbColors.RailTrack, Modifier.padding(vertical = 6.dp).testTag("parcours_sheet_bar"))
             else detail.barFraction?.let { XpBar(it, ParcoursDims.ProgressBar, PbColors.RailTrack, PbColors.XpAccent, Modifier.padding(vertical = 6.dp).testTag("parcours_sheet_bar")) }
             detail.lines.forEachIndexed { i, l ->
                 val shown = if (sheetFill != null && i == 0) "${ParcoursText.xpText(sheetFill.into)} / ${ParcoursText.xpText(sheetFill.span)} XP" else l
-                Text(shown, Modifier.testTag("parcours_sheet_line:$i").semantics { contentDescription = l }, fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.TextSecondary, maxLines = 3)
+                Text(shown, Modifier.testTag("parcours_sheet_line:$i").semantics { contentDescription = l }, style = tnumStyle(), fontFamily = HealthBody, fontSize = 16.sp, color = PbColors.TextSecondary, maxLines = 3)
             }
             detail.rank?.let { r ->
                 Row(Modifier.padding(top = 6.dp).testTag("parcours_sheet_rank"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -727,7 +728,7 @@ fun ParcoursDetailSheetContent(detail: ParcoursDetail, onClose: () -> Unit) {
                         )
                         Text(
                             row.amount?.let { "+${ParcoursText.xpText(Count.value(0, it, countP))} XP" } ?: row.value,
-                            Modifier.semantics { contentDescription = row.value }, fontFamily = HealthListValue, fontSize = 16.sp, fontWeight = if (row.total) FontWeight.Bold else null,
+                            Modifier.semantics { contentDescription = row.value }, style = tnumStyle(), fontFamily = HealthListValue, fontSize = 16.sp, fontWeight = if (row.total) FontWeight.Bold else null,
                             color = PbColors.XpAccent, maxLines = 2,
                         )
                     }

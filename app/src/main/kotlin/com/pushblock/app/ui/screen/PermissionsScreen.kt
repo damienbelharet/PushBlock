@@ -170,7 +170,7 @@ fun OnboardingScreen(done: Boolean, onDone: () -> Unit, onClose: (() -> Unit)?) 
 }
 
 @Composable
-private fun StepPage(
+internal fun StepPage(
     step: OnboardingStep, camera: Boolean, notifications: Boolean, accessibility: Boolean, battery: Boolean,
     onRestrictedHelp: () -> Unit,
 ) {
