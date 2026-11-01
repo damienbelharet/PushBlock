@@ -128,6 +128,7 @@ accueil	×2.0	GoogleSansFlex			3 défis libres cette semaine
 accueil	×2.0	GoogleSansFlex			3 jours sans joker
 accueil	×2.0	GoogleSansFlex			7 jours sous tes limites
 accueil	×2.0	GoogleSansFlex			Accueil
+accueil	×2.0	GoogleSansFlex			Défi libre
 accueil	×2.0	GoogleSansFlex			Encore 3 défis
 accueil	×2.0	GoogleSansFlex			Instagram
 accueil	×2.0	GoogleSansFlex			Joker (2)
@@ -138,10 +139,9 @@ accueil	×2.0	GoogleSansFlex			Protection désactivée
 accueil	×2.0	GoogleSansFlex			PushBlock
 accueil	×2.0	GoogleSansFlex			PushBlock ne bloque plus tes applis
 accueil	×2.0	GoogleSansFlex			Réactiver
+accueil	×2.0	GoogleSansFlex			Réglages
 accueil	×2.0	GoogleSansFlex			Temps restant
-accueil	×2.0	GoogleSansFlex		lignes-masquées	Défi libre
-accueil	×2.0	GoogleSansFlex		lignes-masquées	Instagram Lite
-accueil	×2.0	GoogleSansFlex		mot-coupé	Réglages
+accueil	×2.0	GoogleSansFlex		points-de-suspension,lignes-masquées	Instagram Lite
 accueil	×2.0	GoogleSansFlex	tnum		 / 15 min
 accueil	×2.0	GoogleSansFlex	tnum		 / 15 min
 accueil	×2.0	GoogleSansFlex	tnum		0
@@ -239,10 +239,10 @@ barre_du_bas_progres	×2.0	GoogleSansFlex			Pompes
 barre_du_bas_progres	×2.0	GoogleSansFlex			Progrès
 barre_du_bas_progres	×2.0	GoogleSansFlex			PushBlock
 barre_du_bas_progres	×2.0	GoogleSansFlex			Record : 1 j
+barre_du_bas_progres	×2.0	GoogleSansFlex			Réglages
 barre_du_bas_progres	×2.0	GoogleSansFlex			Série
 barre_du_bas_progres	×2.0	GoogleSansFlex			Temps d'écran
 barre_du_bas_progres	×2.0	GoogleSansFlex		lignes-masquées	Temps d'écran total
-barre_du_bas_progres	×2.0	GoogleSansFlex		mot-coupé	Réglages
 blocage	×1.0	GoogleSansFlex			20 pompes
 blocage	×1.0	GoogleSansFlex			Défi 2 sur 4
 blocage	×1.0	GoogleSansFlex			Faire le défi
@@ -875,7 +875,7 @@ personnalisation_accueil	×1.3	GoogleSansFlex			Ajouter une page
 personnalisation_accueil	×1.3	GoogleSansFlex			Grandes
 personnalisation_accueil	×1.3	GoogleSansFlex			Modifier l'accueil
 personnalisation_accueil	×1.3	GoogleSansFlex			Petites
-personnalisation_accueil	×1.3	GoogleSansFlex		lignes-masquées	Supprimer la page
+personnalisation_accueil	×1.3	GoogleSansFlex			Supprimer la page
 personnalisation_accueil	×1.3	GoogleSansFlex	tnum		0
 personnalisation_accueil	×1.3	GoogleSansFlex	tnum		0
 personnalisation_accueil	×1.3	GoogleSansFlex	tnum		0
@@ -906,7 +906,7 @@ personnalisation_accueil	×1.5	GoogleSansFlex			Ajouter une page
 personnalisation_accueil	×1.5	GoogleSansFlex			Grandes
 personnalisation_accueil	×1.5	GoogleSansFlex			Modifier l'accueil
 personnalisation_accueil	×1.5	GoogleSansFlex			Petites
-personnalisation_accueil	×1.5	GoogleSansFlex		lignes-masquées	Supprimer la page
+personnalisation_accueil	×1.5	GoogleSansFlex			Supprimer la page
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		0
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		0
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		0
@@ -937,7 +937,7 @@ personnalisation_accueil	×2.0	GoogleSansFlex			Ajouter une page
 personnalisation_accueil	×2.0	GoogleSansFlex			Grandes
 personnalisation_accueil	×2.0	GoogleSansFlex			Modifier l'accueil
 personnalisation_accueil	×2.0	GoogleSansFlex			Petites
-personnalisation_accueil	×2.0	GoogleSansFlex		lignes-masquées	Supprimer la page
+personnalisation_accueil	×2.0	GoogleSansFlex			Supprimer la page
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
@@ -1090,11 +1090,11 @@ reglages	×2.0	GoogleSansFlex			Parcours
 reglages	×2.0	GoogleSansFlex			Pompes par défi
 reglages	×2.0	GoogleSansFlex			Progrès
 reglages	×2.0	GoogleSansFlex			Réglages
+reglages	×2.0	GoogleSansFlex			Réglages
 reglages	×2.0	GoogleSansFlex			Sert seulement à colorer le temps d'écran total, ne bloque jamais.
 reglages	×2.0	GoogleSansFlex			Sert seulement à l'anneau de la semaine, ne bloque jamais.
 reglages	×2.0	GoogleSansFlex			Son
 reglages	×2.0	GoogleSansFlex		mot-coupé	Objectif hebdomadaire
-reglages	×2.0	GoogleSansFlex		mot-coupé	Réglages
 reglages_choix_applis	×1.0	GoogleSansFlex			Applis surveillées
 reglages_choix_applis	×1.0	GoogleSansFlex			Ne rapporte pas d'XP de jour validé
 reglages_choix_applis	×1.0	GoogleSansFlex			Retour au brouillon
@@ -1270,6 +1270,7 @@ reglages_info	×2.0	GoogleSansFlex			PROFIL
 reglages_info	×2.0	GoogleSansFlex			Parcours
 reglages_info	×2.0	GoogleSansFlex			Pompes par défi
 reglages_info	×2.0	GoogleSansFlex			Progrès
+reglages_info	×2.0	GoogleSansFlex			Réglages
 reglages_info	×2.0	GoogleSansFlex			Sert seulement à colorer le temps d'écran total, ne bloque jamais.
 reglages_info	×2.0	GoogleSansFlex			Sert seulement à l'anneau de la semaine, ne bloque jamais.
 reglages_info	×2.0	GoogleSansFlex			Son
@@ -1278,7 +1279,6 @@ reglages_info	×2.0	GoogleSansFlex		chevauche:«Réglages en brouillon»	Réglag
 reglages_info	×2.0	GoogleSansFlex		chevauche:«Réglages»	Réglages en brouillon
 reglages_info	×2.0	GoogleSansFlex		chevauche:«Tes changements ne s'app»	Applis et limites
 reglages_info	×2.0	GoogleSansFlex		mot-coupé	Objectif hebdomadaire
-reglages_info	×2.0	GoogleSansFlex		mot-coupé	Réglages
 repos_entre_series	×1.0	GoogleSansFlex			Commencer la série 2
 repos_entre_series	×1.0	GoogleSansFlex			Série 1 sur 3 terminée
 repos_entre_series	×1.0	GoogleSansFlex	tnum		Repos : 0:59

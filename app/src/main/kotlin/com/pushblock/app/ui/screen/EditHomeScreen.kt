@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -131,9 +133,10 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
                 }
                 Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { PageIndicator(ui.pages.size, pager.currentPage) }
 
-                Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlineChip("Ajouter une page", layout.canAddPage) { choosingType = true }
-                    OutlineChip("Supprimer la page", layout.canRemovePage && layout.pages.getOrNull(page)?.isBlank == true) {
+                // Hauteur intrinsèque + moitié de largeur chacun : si un libellé passe sur 2 lignes, les deux boutons grandissent ensemble.
+                Row(Modifier.fillMaxWidth().padding(top = 20.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlineChip("Ajouter une page", layout.canAddPage, Modifier.weight(1f).fillMaxHeight()) { choosingType = true }
+                    OutlineChip("Supprimer la page", layout.canRemovePage && layout.pages.getOrNull(page)?.isBlank == true, Modifier.weight(1f).fillMaxHeight()) {
                         edit { it.removePage(page) }
                     }
                 }
@@ -205,14 +208,17 @@ private const val PLACED_ALPHA = 0.42f
 
 /** Puce à contour (style « Expanded view » de Health) ; grisée quand elle n'a pas d'effet. */
 @Composable
-private fun OutlineChip(label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun OutlineChip(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, PbColors.Outline, RoundedCornerShape(12.dp))
+        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, PbColors.Outline, RoundedCornerShape(12.dp))
             .alpha(if (enabled) 1f else 0.4f)
             .semantics { if (!enabled) contentDescription = "$label, indisponible" }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, fontSize = 15.sp, color = PbColors.TextPrimary, maxLines = 1) }
+    ) {
+        // Un bouton n'est jamais coupé : le libellé passe sur 2 lignes centrées et le bouton grandit.
+        Text(label, fontSize = 15.sp, color = PbColors.TextPrimary, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp))
+    }
 }
 
 /** Choix du type de la nouvelle page. */

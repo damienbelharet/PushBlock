@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -109,7 +110,8 @@ fun PbPillButton(
     val color = if (filled) PbColors.OnButtonFill else PbColors.TextPrimary
     Box(
         modifier
-            .height(PbDims.PillHeight)
+            // Un bouton n'est jamais coupé : 48 dp au minimum, il grandit si le libellé passe sur 2 lignes.
+            .heightIn(min = PbDims.PillHeight)
             .alpha(if (enabled && !dimmed) 1f else 0.38f)
             .clip(shape)
             .then(if (filled) Modifier.background(PbColors.ButtonFill) else Modifier.border(BorderStroke(1.dp, PbColors.Outline), shape))
@@ -122,7 +124,7 @@ fun PbPillButton(
                 Icon(icon, null, Modifier.size(18.dp), tint = color)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, style = PbText.Label, color = color, maxLines = 1, softWrap = false)
+            Text(text, style = PbText.Label, color = color, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(vertical = 4.dp))
         }
     }
 }

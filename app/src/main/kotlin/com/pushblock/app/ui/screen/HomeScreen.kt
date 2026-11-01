@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -255,17 +257,18 @@ fun HomeScreen(
                 onRing = { onOpenProgressDetail(ProgressMetricKey.PUSHUPS, if (it == HomeRing.DAILY) Span.DAY else Span.WEEK) },
             )
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Hauteur intrinsèque : si un libellé passe sur 2 lignes, les deux boutons grandissent ensemble.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 PbPillButton(
                     if (blockedPkg != null) "Défi" else "Défi libre",
                     onClick = { startChallenge() },
-                    modifier = Modifier.weight(1f), icon = Icons.Filled.Add,
+                    modifier = Modifier.weight(1f).fillMaxHeight(), icon = Icons.Filled.Add,
                 )
                 val jokerReady = jokerTarget != null && usage.emergencyLeft > 0
                 PbPillButton(
                     "Joker (${usage.emergencyLeft})",
                     onClick = { askJoker() },
-                    modifier = Modifier.weight(1f), filled = jokerReady,
+                    modifier = Modifier.weight(1f).fillMaxHeight(), filled = jokerReady,
                     dimmed = !jokerReady,
                     icon = Icons.Filled.Style,
                 )
@@ -434,7 +437,8 @@ private fun TimeLeftCard(apps: List<AppRow>) {
         apps.forEach { app ->
             Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(app.label, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
+                    // Nom d'appli : points de suspension acceptés ; le texte sémantique (TalkBack) reste le nom complet.
+                    Text(app.label, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if (app.jokerActive) {
                         Text(
                             "Joker · ${HomeLogic.clock(app.jokerLeftMs)}", style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,

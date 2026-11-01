@@ -72,3 +72,31 @@ Comptes tirés du code (`Text(` / familles `Health*` / familles par défaut). «
 - **Q1.** Rendre `internal` les composables privés (choix de l'appli, repos, personnalisation, dialogues) pour les capturer ? (oui, changement de visibilité seulement)
 - **Q2.** Surcouche du plan B (`BlockOverlay`, vues classiques) : la passer aussi en Google Sans Flex (via `ResourcesCompat.getFont` + variations, sans ROND garanti) ou la laisser en police système, puisqu'elle ne sert qu'en secours ? (la laisser)
 - **Q3.** `Monospace` du détecteur de test : garder ? (oui)
+
+## 7. Étape 2 faite (01/11/2026, commit 9e9f6b4)
+
+- Famille d'appli `PbFontBody` / `PbFontDisplay` (`ui/theme/Type.kt`, une `Font` par graisse 100-900, ROND 100), Roboto supprimé ; 1 292 textes de l'inventaire APRÈS, tous en Google Sans Flex. `tnum` sur les nombres animés : écart de largeur entre chiffres 12-39 px sans, **0 px avec** (`tnum_pixels.tsv`, 6 familles × 4 échelles, mesuré sur les pixels). Familles « LEVEL UP ! » désormais de niveau supérieur (`LevelUp*Font`), plus recréées à chaque composition.
+- Mémoire des tests (PC de 7 Go) : le test `tnum` faisait 480 captures plein cadre (pic > 6 Go) ; il en fait maintenant une par style et échelle (pic 907 Mo). `forkEvery = 40`, `maxHeapSize = 1g`, `-XX:+UseSerialGC`, `--max-workers=1`. Suite complète : 875 tests, 0 échec, pic du processus de test 2 001 Mo.
+
+## 8. Décisions sur les 7 textes qui ne tenaient plus (étape 2 bis)
+
+| Texte | Décision | Réalisé |
+|---|---|---|
+| « Réglages » (barre du bas, ×2,0) | plafonner l'échelle de police des libellés | `NAV_LABEL_MAX_FONT_SCALE` = **1,85** (`MainShell.kt`) : mesuré (`barre_du_bas_largeurs.tsv`, test `TabLabelCapMeasureTest`) « Réglages » en semi-gras = 98,0 dp à ×1,80 et 104,7 dp à ×1,90 ; 1,95 ne suffisait pas encore pour l'onglet actif (capture Réglages) ; 1,85 tient dans l'onglet. Les autres libellés sont plus courts. `maxLines = 1`. |
+| « Supprimer la page » (×1,3) et « Défi libre » (×2,0) | un bouton n'est jamais coupé : 2 lignes centrées, le bouton grandit | `PbPillButton` : hauteur min 48 dp, `maxLines = 2`, texte centré ; `OutlineChip` (Personnalisation) idem, les deux puces ont la même largeur (poids 1) et la même hauteur ; les deux boutons « Défi libre » / « Joker » de l'Accueil grandissent ensemble (hauteur intrinsèque). Plus aucun signalement pour ces textes. |
+| « Instagram Lite » (Accueil, ×2,0) | points de suspension acceptés | `overflow = Ellipsis` ; le texte sémantique de l'élément (lu par TalkBack) reste « Instagram Lite » en entier : l'inventaire (colonne texte) le relève à ×2,0 avec le drapeau « points-de-suspension ». |
+
+Captures avant/après de ces boutons : avant = `docs/ref/typographie/apres/` du commit 9e9f6b4 (`git show 9e9f6b4:docs/ref/typographie/apres/<écran>_x1_3.png`), après = `docs/ref/typographie/apres/<écran>_x{1_3,2_0}.png` (`personnalisation_accueil`, `accueil`, `reglages`, `barre_du_bas_progres`) et planches `docs/ref/typographie/planches/`.
+
+## 9. Les 52 problèmes d'avant le chantier (inventaire AVANT, rien corrigé)
+
+52 cas (écran × échelle × texte) = 45 + 4 + 3, soit 59 signalements dans `inventaire_avant.tsv` (un cas peut cumuler plusieurs drapeaux de chevauchement). Aucun n'est un « débordement » (plus large que sa boîte) ni un texte hors écran ; aucun point de suspension voulu n'était présent avant.
+
+| Type | Textes | Échelles | Écrans |
+|---|---|---|---|
+| **Chevauchement** (boîtes de deux textes qui se recouvrent) | 45 | ×1,0 : 6 · ×1,3 : 6 · ×1,5 : 10 · ×2,0 : 23 | Accueil et Personnalisation (tuiles : valeur ↔ libellé, à ×1,5 « 2 restants » ↔ « Jokers », à ×2,0 aussi « 0 min » ↔ « Écran du jour », « 15 min » ↔ « Instagram », « 1 j » ↔ « Série » / « Meilleure série », « 0 » ↔ « Défis du jour ») ; boîte d'info des Réglages (toutes échelles : « Réglages » ↔ « Réglages en brouillon », « Applis et limites » ↔ « Tes changements… » : arrière-plan visible sous la boîte, vraisemblablement faux positif) ; sélecteur d'applis des Réglages (toutes échelles : champ « Rechercher » et son libellé) |
+| **Coupé : lignes masquées** (`maxLines` plus petit que le texte) | 4 | ×1,5 : 2 · ×2,0 : 2 | Progrès (barre du bas : « Temps d'écran total ») ; Personnalisation (« Supprimer la page », corrigé depuis par l'étape 2 bis) |
+| **Coupé : mot coupé au milieu** | 3 | ×2,0 : 3 | Réglages (« Objectif hebdomadaire », y compris dans la boîte d'info) ; Panneau développeur (« Simuler minuit ») |
+| **Points de suspension voulus** | 0 | — | — |
+
+(Ces comptes sont lus dans `inventaire_avant.tsv` : colonne drapeaux.) Les chevauchements de tuiles à ×1,5 / ×2,0 viennent de l'interligne serré voulu de la tuile (valeur et libellé empilés), pas de la police.

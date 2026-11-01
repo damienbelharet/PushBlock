@@ -10,7 +10,9 @@ Inspiration : la nouvelle appli Google Health / Fitbit (Material 3 Expressive). 
 - **Toujours sombre.** Pas de thème clair.
 - **Minimaliste** : peu d'informations par écran, beaucoup d'espace. Ne rien ajouter « pour remplir ». Une phrase-résumé en haut de chaque onglet, puis l'essentiel.
 - **Tout en français.** « Urgence » s'appelle désormais **« Joker »** partout (UI, notifications, stats).
-- Police : celle du système (Google Sans sur Pixel). Ne pas embarquer de police.
+- Police : **Google Sans Flex partout** (SIL OFL 1.1, police variable EMBARQUÉE `res/font/google_sans_flex.ttf`, hors ligne, aucune police téléchargeable). Famille d'appli `PbFontBody` (opsz 14) / `PbFontDisplay` (opsz 24) dans `ui/theme/Type.kt` : une `Font` par graisse 100-900 (axe wght = graisse + 40), ROND 100, wdth 100 ; utilisée par les 12 styles Material et les 4 de `PbText`. Plus aucun `FontFamily.Default` (Roboto) : un test de source l'impose. Exceptions : `Monospace` de l'écran de test du détecteur, surcouche du plan B (vues classiques, `Typeface` Google Sans Flex via `ResourcesCompat`). Les familles `Health*` (axes ajustés sur les captures Health) et `LevelUp*` (maquette) restent des objets de niveau supérieur : une `FontFamily` ne se crée JAMAIS dans un composable (3,9 Mo de mémoire native par fonte chargée).
+- **Chiffres qui changent : `tnum`** (`fontFeatureSettings = "tnum"`, constante `TNUM`, `tnumStyle()`) sur tous les nombres animés (XP, minutes, pompes, compteurs, pourcentages, minuteur du joker) : tous les chiffres ont la même largeur, rien ne bouge autour. Vérifié sur les pixels (écart 0 px entre « 0 » et « 9 », aux 4 échelles).
+- Un bouton n'est jamais coupé : `PbPillButton` et les puces de contour grandissent en hauteur et passent sur 2 lignes centrées. Libellés de la barre du bas : échelle de police plafonnée à 1,85 (`NAV_LABEL_MAX_FONT_SCALE`). Noms d'applis : points de suspension acceptés, nom complet conservé pour TalkBack.
 - Compose + Material 3. Bord à bord (edge-to-edge), transitions animées entre onglets, retours haptiques légers sur les actions importantes.
 
 ## Couleurs (tokens)

@@ -63,6 +63,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -145,6 +147,9 @@ fun MainShell(
     }
 }
 
+/** Plafond de l'échelle de police des libellés de la barre du bas (mesuré : docs/ref/typographie/barre_du_bas_largeurs.tsv). */
+internal const val NAV_LABEL_MAX_FONT_SCALE = 1.85f
+
 /** Barre du bas : ~80 dp, fond carte ; onglet actif = icône dans une pilule 60×32 dp + libellé bleu semi-gras. */
 @Composable
 private fun PbNavigationBar(selected: Tab, onSelect: (Tab) -> Unit) {
@@ -172,13 +177,18 @@ private fun PbNavigationBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     ) {
                         Icon(if (active) t.icon else t.iconOutlined, null, Modifier.size(24.dp), tint = if (active) PbColors.OnButtonFill else PbColors.TextSecondary)
                     }
-                    Text(
-                        t.label,
-                        modifier = Modifier.padding(top = 4.dp),
-                        fontSize = 12.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (active) PbColors.AccentBlue else PbColors.TextSecondary,
-                    )
+                    // Échelle de police plafonnée (même mécanisme que l'anneau et les tuiles) : un onglet ne fait que 1/4 de la largeur.
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, NAV_LABEL_MAX_FONT_SCALE))) {
+                        Text(
+                            t.label,
+                            modifier = Modifier.padding(top = 4.dp),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (active) PbColors.AccentBlue else PbColors.TextSecondary,
+                        )
+                    }
                 }
             }
         }
