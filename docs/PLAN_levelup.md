@@ -5,7 +5,7 @@ Mêmes interdits que les plans précédents : pas de `font_scale` / `wm density`
 
 ## État
 
-- [x] Lecture : `PROJECT_STATE.md`, `PLAN_parcours.md`, `SPEC_mouvement_levelup.md`, code de `maquette_levelup.dc.html` (qui fait foi), code existant (`Motion.kt`, `Ranks.kt`, `RankShapes.kt`, `MainActivity.kt`, `MainShell.kt`, `XpRepository.kt`, `XpRebuild.kt`, `ArenaSeenRepository.kt`, `UsageDebugPanel.kt`, `BlockActivity.kt`, `LevelBadgeTest.kt`)
+- [x] Lecture : `STATE.md`, `PLAN_parcours.md`, `SPEC_mouvement_levelup.md`, code de `maquette_levelup.dc.html` (qui fait foi), code existant (`Motion.kt`, `Ranks.kt`, `RankShapes.kt`, `MainActivity.kt`, `MainShell.kt`, `XpRepository.kt`, `XpRebuild.kt`, `ArenaSeenRepository.kt`, `UsageDebugPanel.kt`, `BlockActivity.kt`, `LevelBadgeTest.kt`)
 - [x] Ce plan — **validé le 01/11/2026**, Q1 à Q7 = oui ; le code de la maquette fait foi sur la spec (`SPEC_mouvement_levelup.md` corrigée) ; précisions ×2,0 : titre sur UNE ligne qui rétrécit (largeur − 24 dp de chaque côté), chiffre = règle du badge de l'Accueil (plafond relatif, encre réelle, marge ≥ 6 %, couronne du niveau 50 comprise), texte de rang sur plusieurs lignes, le bouton ne le recouvre jamais (le bloc du badge remonte)
 - [x] Phase A — jetons `PbMotion`, DESIGN.md, chronologie pure + tests (aucun écran) — **faite** (bilan §10)
 - [x] Phase B — écran `LevelUpScreen`, captures ×1,0 / 1,3 / 1,5 / 2,0, script de mesure, tableau Spec / PushBlock / écart — **faite, 695 tests au vert, en attente de validation** (bilan §11)
@@ -103,7 +103,7 @@ Jamais pendant `Screen.CHALLENGE`, `PERMISSIONS` (onboarding) ni les écrans dé
 ## 6. Fichiers
 
 Nouveaux : `ui/theme/PbMotion.kt`, `levelup/LevelUpTimeline.kt`, `levelup/LevelUpFrame.kt`, `levelup/LevelUpLayout.kt`, `levelup/LevelUpController.kt`, `levelup/LevelUpSpeech.kt` (annonce TalkBack, pure), `xp/LevelSeen.kt`, `xp/LevelSeenRepository.kt`, `ui/screen/LevelUpScreen.kt`, `ui/screen/LevelUpHost.kt`, `docs/ref/tools/measure_levelup.py`.
-Modifiés : `MainActivity.kt` (hôte, déclencheurs), `XpRepository.kt` (`rebuildFromHistory`, ramener le dernier vu après `debugReset`), `UsageDebugPanel.kt`, `docs/DESIGN.md`, `docs/PROJECT_STATE.md`, `docs/PLAN_parcours.md` (renvoi du §6 vers ce plan).
+Modifiés : `MainActivity.kt` (hôte, déclencheurs), `XpRepository.kt` (`rebuildFromHistory`, ramener le dernier vu après `debugReset`), `UsageDebugPanel.kt`, `docs/DESIGN.md`, `docs/STATE.md`, `docs/PLAN_parcours.md` (renvoi du §6 vers ce plan).
 Aucune nouvelle dépendance.
 
 ## 7. Vérifications
@@ -127,7 +127,7 @@ Aucune nouvelle dépendance.
 
 - **A** : `PbMotion` + DESIGN.md + chronologie et cadre purs + leurs tests. Arrêt avec le compte rendu et les valeurs des 6 scénarios (instants).
 - **B** : `LevelUpScreen`, mise en page, règles de grande police, captures aux 4 échelles, script et tableau Spec / PushBlock / écart, test de non-chevauchement. Arrêt (je te montre les images clés).
-- **C** : dernier niveau vu, hôte et moments d'affichage, haptique, TalkBack, panneau développeur, `rebuildFromHistory`, installation, validation ×1,3 sur le téléphone, mise à jour de `PROJECT_STATE.md`. Arrêt.
+- **C** : dernier niveau vu, hôte et moments d'affichage, haptique, TalkBack, panneau développeur, `rebuildFromHistory`, installation, validation ×1,3 sur le téléphone, mise à jour de `STATE.md`. Arrêt.
 
 ## 10. Bilan de la phase A (01/11/2026)
 

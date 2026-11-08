@@ -4,7 +4,7 @@ Branche ui-5c. Pas de commit. **Aucun code d'application avant ta validation de 
 
 ## État
 
-- [x] Lecture : PROJECT_STATE, DESIGN (« Mouvement — jetons »), PLAN_levelup, code de tous les écrans listés ci-dessous.
+- [x] Lecture : STATE, DESIGN (« Mouvement — jetons »), PLAN_levelup, code de tous les écrans listés ci-dessous.
 - [x] Inventaire (ce document) + captures Doomscroller (§1).
 - [x] **Validation de Damien le 01/11/2026** — choix en §10. Phase 1 démarrée.
 - Règle Gradle (ajoutée le 01/11/2026) : une seule session lance Gradle. Avant chaque exécution de tests : `pgrep -af gradle` ; si un autre test tourne, je m'arrête.
@@ -135,7 +135,7 @@ Pur et testable : `Count.value(from, to, t)` (entier interpolé), `CountFormat` 
 - **Phase 2 — Fin de défi.** Chronologie / cadre purs, X6 (et X7 selon Q1), chiffres qui défilent, tour par niveau, accélération, saut au toucher. Vidéos : sans montée, avec montée de niveau, avec montée de rang, 3+ niveaux (via le panneau développeur, sans XP réelle).
 - **Phase 3 — Accueil.** G1 à G5.
 - **Phase 4 — Progrès.** G6 à G8.
-- **Phase 5 — Badges, défi, reste.** G9, G10, migration des animations existantes vers les jetons, mise à jour de DESIGN.md / PROJECT_STATE.md, relecture : plus aucune durée ni courbe en dur (test qui échoue si `tween(` avec un nombre littéral ou `spring(` apparaît hors `PbMotion`).
+- **Phase 5 — Badges, défi, reste.** G9, G10, migration des animations existantes vers les jetons, mise à jour de DESIGN.md / STATE.md, relecture : plus aucune durée ni courbe en dur (test qui échoue si `tween(` avec un nombre littéral ou `spring(` apparaît hors `PbMotion`).
 
 ## 11. Bilan de la phase 1 (01/11/2026) — en attente de validation
 

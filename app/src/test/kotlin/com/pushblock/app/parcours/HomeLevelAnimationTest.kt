@@ -34,7 +34,7 @@ class HomeLevelAnimationTest {
     @get:Rule val rule = createComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
-    // Le DataStore « journey » est un singleton de processus : on le vide avant et après (voir PROJECT_STATE.md).
+    // Le DataStore « journey » est un singleton de processus : on le vide avant et après (voir STATE.md).
     @Before fun clean() = runBlocking { context.journeyDataStore.edit { it.clear() }; XpShownRepository.resetForTest(); XpShownRepository.ensureLoaded(context) }
     @After fun cleanAfter() = runBlocking { XpShownRepository.flush(); context.journeyDataStore.edit { it.clear() }; XpShownRepository.resetForTest() }
 

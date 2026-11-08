@@ -15,7 +15,7 @@ Mêmes interdits que `PLAN_progress.md` et `PLAN_objectifs.md` : pas de `font_sc
 - **Nouveau changement de conception (31/10/2026, « voie à rail », maquette D3 bleu)** : le **chemin en S, les nœuds cookie du chemin, l'arche et le dégradé de fond sont ABANDONNÉS** (la 2a″ ci-dessus reste faite mais ne sert plus que de source de pièces réutilisables, voir §3quater.7). Le moteur d'XP, les récompenses tous les 5 niveaux, les tests de logique et ce qui reste valable sont conservés.
 - [x] **Phase 2a‴ — écran Parcours « voie à rail »** — **faite : 573 tests au vert, installée, captures du téléphone à ×1,3 dans `docs/ref/parcours/3q_0*.png`, mesurée, en attente de ta validation**, bilan §3quater.11 (§3quater) : **remplace la 2a″ côté écran** ; rail vertical, cartes tonales, repère de rang, huit rangs et leurs formes, en-tête à nom de rang, couleur d'XP « bleu Google »
 - [x] Phase 2b — collection de badges à paliers (§1ter, §4) + feuille de détail enrichie des lignes (progression, XP, haptique, tremblement des lignes verrouillées) + puce « Badges · N / 23 » de l'en-tête branchée (**inchangée**) — **faite**
-- [x] Phase 3 — badge de niveau de l'Accueil (§5) : forme du rang + barre d'XP bleue — **faite et validée** (voir PROJECT_STATE.md, UI-5c)
+- [x] Phase 3 — badge de niveau de l'Accueil (§5) : forme du rang + barre d'XP bleue — **faite et validée** (voir STATE.md, UI-5c)
 - [x] Phase 4 — montée de niveau — **faite et validée sur téléphone le 01/11/2026** (animation, défi réel, non-rejeu, vibrations, retour, TalkBack). Le §6 ci-dessous (cadeau animé, ligne récompense) est **remplacé** par `docs/PLAN_levelup.md`.
 - [x] **Chantier Parcours terminé (phases 1 à 4).** XP du téléphone réinitialisée le 01/11/2026 (bouton « Réinitialiser l'XP » du panneau développeur) : XP 0, niveau 1 (0 / 25), rang Doomscroller sur l'Accueil et dans le Parcours, dernier niveau vu = 1, aucun écran de montée de niveau au retour sur l'Accueil. Captures ×1,3 : `docs/ref/levelup/captures/reset_accueil_x1_3.png` et `reset_parcours_x1_3.png`.
 
@@ -662,7 +662,7 @@ Captures JVM 1,0 / 1,3 / 1,5 / 2,0 (rien ne se coupe, 2 colonnes dès ×1,5), Ta
 
 La finale est **au-dessus de la fin du rail** (rien ne l'encadre à gauche) : couronne, halo, pilule, nom, ligne, phrase **et** carte « Récompense finale » (largeur des autres cartes) sont centrés sur l'axe de l'**écran** ; les arènes restent centrées sur la colonne des cartes. **48 dp de vide** entre la carte et l'anneau de fin de rail ; halo 432 dp (+ 20 %) et plus intense (0,24) ; en haut de la liste, ≥ 32 dp entre le bas de l'en-tête et le haut visible du halo (calcul : `FinaleTopClearance` − fondu + 70 % du rayon du halo − demi-couronne). Tests : axe écran de la finale, axe colonne des arènes, 48 dp, 32 dp à ×1,0 / 1,3 / 2,0. Captures : `docs/ref/parcours/7_01_finale_verrouillee.png`, `7_02_finale_verrouillee_rail.png`, `7_03_finale_atteinte.png`. XP de test remise à 1 300 XP (niveau 10, 175 / 250, 7 paliers).
 
-## 5. Phase 3 — badge de niveau de l'Accueil (proposition du 31/10/2026 ; VALIDÉE puis BRANCHÉE avec la disposition Liftoff : badge à gauche, titre centré, flamme sans fond à droite, tuile Niveau supprimée — voir PROJECT_STATE.md, UI-5c)
+## 5. Phase 3 — badge de niveau de l'Accueil (proposition du 31/10/2026 ; VALIDÉE puis BRANCHÉE avec la disposition Liftoff : badge à gauche, titre centré, flamme sans fond à droite, tuile Niveau supprimée — voir STATE.md, UI-5c)
 
 ### 5.0 Corrections du 31/10/2026 (retour de Damien sur la première livraison) — EN ATTENTE DE VALIDATION
 Référence ajoutée : `docs/ref/liftoff/06_rangee_haut.png` (1344 px de large : avatar + « Lv.40 » + barre, puis flamme + nombre comme élément séparé, puis monnaie et cloche). Ces six points remplacent, là où ils diffèrent, la disposition décrite en 5.2 (badge à gauche / titre centré / flamme à droite).
@@ -679,7 +679,7 @@ Référence ajoutée : `docs/ref/liftoff/06_rangee_haut.png` (1344 px de large :
 **Phases (un arrêt avec captures et tableau à chacune)** :
 - **A** — script de mesure de la référence + tableau de départ ; flamme à gauche (indépendante, espace mesuré) ; deux variantes de la barre ; captures de comparaison ×1,0 / 1,3 / 1,5 / 2,0 ; sémantique TalkBack. Arrêt : Damien choisit la variante.
 - **B** — variante retenue (par défaut « dessous ») installée ; Progrès sans chip flamme ; captures téléphone ×1,3 de l'Accueil et du Progrès (avant / après). Arrêt.
-- **C** — mesure d'encre réelle (test + script), test d'animation, tableau final ; mise à jour de `PROJECT_STATE.md`. Arrêt.
+- **C** — mesure d'encre réelle (test + script), test d'animation, tableau final ; mise à jour de `STATE.md`. Arrêt.
 
 #### Ajustements du 31/10/2026 (validation du plan)
 1. La barre d'XP n'est PAS comparée à Liftoff (la leur est longue, épaisse, contourée ; la nôtre fait 4 dp, décidé). Elle est vérifiée contre la spec : 4 dp d'épaisseur ; en variante « dessous », longueur = largeur de la forme. Seuls l'espace badge → flamme, la taille de la flamme et celle du nombre sont comparés à la référence.
@@ -807,4 +807,4 @@ Questions ouvertes de la voie à rail : voir §3quater.10. Questions précédent
 
 ## 9. Documents à mettre à jour (à chaque phase)
 
-`docs/DESIGN.md` (sections Parcours et Niveaux et badges, tuile Niveau de l'Accueil), `docs/PROJECT_STATE.md` (état, nombre de tests), ce plan (cases et réponses).
+`docs/DESIGN.md` (sections Parcours et Niveaux et badges, tuile Niveau de l'Accueil), `docs/STATE.md` (état, nombre de tests), ce plan (cases et réponses).

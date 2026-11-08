@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(sed -i:*)",
+      "Bash(perl -i:*)",
+      "Bash(python3 -c:*)"
+    ]
+  }
+}

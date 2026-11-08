@@ -48,7 +48,7 @@ android {
     }
     release {
       signingConfig = signingConfigs.getByName("release")
-      // Première release sans R8 (risque avec ML Kit) ; voir « À faire plus tard » dans docs/PROJECT_STATE.md.
+      // Première release sans R8 (risque avec ML Kit) ; voir « À faire plus tard » dans docs/STATE.md.
       isMinifyEnabled = false
       isShrinkResources = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -72,7 +72,7 @@ android {
       // Roborazzi sans son plugin Gradle : les captures sont toujours écrites (app/build/outputs/roborazzi), jamais comparées.
       all {
         it.systemProperty("roborazzi.test.record", "true")
-        // PC de 7 Go : un seul processus de test à la fois, 1 Go de tas (réglage mémoire, voir PROJECT_STATE.md).
+        // PC de 7 Go : un seul processus de test à la fois, 1 Go de tas (réglage mémoire, voir STATE.md).
         it.maxParallelForks = 1
         it.maxHeapSize = "1g"
         // Police Google Sans Flex partout (une fonte variable de 3,9 Mo par graisse chargée) : la mémoire NATIVE des Typeface n'est rendue qu'au passage
@@ -184,7 +184,7 @@ run {
       if (!keystorePresent) {
         throw GradleException(
           "keystore.properties introuvable à la racine du projet : impossible de signer la release. " +
-            "Voir « Procédure de release » dans docs/PROJECT_STATE.md (le build debug reste possible)."
+            "Voir « Procédure de release » dans docs/STATE.md (le build debug reste possible)."
         )
       }
     }
