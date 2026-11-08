@@ -54,6 +54,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         ServiceJournal.record(applicationContext, "onServiceConnected")
         UsageTracker.setServiceConnected(true)
+        scope.launch { OverlayPreview.requests.collect { showPreviewOverlay() } }
         refreshImePackages()
         refreshHomePackages()
         UsageTracker.foregroundCandidate = ::isForegroundCandidate
@@ -168,6 +169,16 @@ class PushBlockAccessibilityService : AccessibilityService() {
             overlayForeground = UsageTracker.state.value.foregroundPackage
             showOverlay(o)
         }
+    }
+
+    private var previewOverlay: BlockOverlay? = null
+
+    /** Aperçu du panneau développeur : surcouche 5 s ou jusqu'à un appui, sans rien bloquer ni toucher au minuteur. */
+    private fun showPreviewOverlay() {
+        previewOverlay?.hide()
+        val p = BlockOverlay(this, { previewOverlay?.hide() }, { previewOverlay?.hide() }).also { previewOverlay = it }
+        p.show(10, "Défi 1 sur 4", "Instagram", preview = true)
+        scope.launch { delay(5_000L); if (previewOverlay === p) p.hide() }
     }
 
     /** Affiche la surcouche avec le nombre exact de pompes requis (difficulté progressive comprise). */
@@ -285,6 +296,8 @@ class PushBlockAccessibilityService : AccessibilityService() {
     private fun shutdown() {
         overlay?.hide()
         overlay = null
+        previewOverlay?.hide()
+        previewOverlay = null
         screenReceiver?.let { unregisterReceiver(it) }
         screenReceiver = null
         scope.cancel()

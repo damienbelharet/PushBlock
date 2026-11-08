@@ -648,6 +648,8 @@ panneau_developpeur	×1.0	GoogleSansFlex			7 → 8
 panneau_developpeur	×1.0	GoogleSansFlex			7→8 niveau normal · 6→9 plusieurs · 9→10 changement de rang · 8→11 plusieurs + rang · 1→50 gros saut · 49→50 Gigachad
 panneau_developpeur	×1.0	GoogleSansFlex			8 → 11
 panneau_developpeur	×1.0	GoogleSansFlex			9 → 10
+panneau_developpeur	×1.0	GoogleSansFlex			Affiche la surcouche 5 s (ou jusqu'à un appui), sans rien bloquer. Exige le service d'accessibilité actif.
+panneau_developpeur	×1.0	GoogleSansFlex			Afficher la surcouche
 panneau_developpeur	×1.0	GoogleSansFlex			Afficher le journal (0 événements)
 panneau_developpeur	×1.0	GoogleSansFlex			Aller au niveau 50
 panneau_developpeur	×1.0	GoogleSansFlex			Appli au premier plan : —
@@ -684,6 +686,7 @@ panneau_developpeur	×1.0	GoogleSansFlex			Réinitialiser l'XP (journal vidé, d
 panneau_developpeur	×1.0	GoogleSansFlex			Service d'accessibilité : inactif
 panneau_developpeur	×1.0	GoogleSansFlex			Seuil = 1 min (toutes, test)
 panneau_developpeur	×1.0	GoogleSansFlex			Simuler minuit
+panneau_developpeur	×1.0	GoogleSansFlex			Surcouche du plan B (debug)
 panneau_developpeur	×1.0	GoogleSansFlex			Verrouillage : déverrouillé
 panneau_developpeur	×1.0	GoogleSansFlex			XP : 0 · niveau 1 (0 / 25) · pompes 0 · paliers 0/23
 panneau_developpeur	×1.0	GoogleSansFlex			XP = niveau suivant − 5 (puis un défi libre)
@@ -698,6 +701,8 @@ panneau_developpeur	×1.3	GoogleSansFlex			7 → 8
 panneau_developpeur	×1.3	GoogleSansFlex			7→8 niveau normal · 6→9 plusieurs · 9→10 changement de rang · 8→11 plusieurs + rang · 1→50 gros saut · 49→50 Gigachad
 panneau_developpeur	×1.3	GoogleSansFlex			8 → 11
 panneau_developpeur	×1.3	GoogleSansFlex			9 → 10
+panneau_developpeur	×1.3	GoogleSansFlex			Affiche la surcouche 5 s (ou jusqu'à un appui), sans rien bloquer. Exige le service d'accessibilité actif.
+panneau_developpeur	×1.3	GoogleSansFlex			Afficher la surcouche
 panneau_developpeur	×1.3	GoogleSansFlex			Afficher le journal (0 événements)
 panneau_developpeur	×1.3	GoogleSansFlex			Aller au niveau 50
 panneau_developpeur	×1.3	GoogleSansFlex			Appli au premier plan : —
@@ -734,6 +739,7 @@ panneau_developpeur	×1.3	GoogleSansFlex			Réinitialiser l'XP (journal vidé, d
 panneau_developpeur	×1.3	GoogleSansFlex			Service d'accessibilité : inactif
 panneau_developpeur	×1.3	GoogleSansFlex			Seuil = 1 min (toutes, test)
 panneau_developpeur	×1.3	GoogleSansFlex			Simuler minuit
+panneau_developpeur	×1.3	GoogleSansFlex			Surcouche du plan B (debug)
 panneau_developpeur	×1.3	GoogleSansFlex			Verrouillage : déverrouillé
 panneau_developpeur	×1.3	GoogleSansFlex			XP : 0 · niveau 1 (0 / 25) · pompes 0 · paliers 0/23
 panneau_developpeur	×1.3	GoogleSansFlex			XP = niveau suivant − 5 (puis un défi libre)
@@ -748,6 +754,8 @@ panneau_developpeur	×1.5	GoogleSansFlex			7 → 8
 panneau_developpeur	×1.5	GoogleSansFlex			7→8 niveau normal · 6→9 plusieurs · 9→10 changement de rang · 8→11 plusieurs + rang · 1→50 gros saut · 49→50 Gigachad
 panneau_developpeur	×1.5	GoogleSansFlex			8 → 11
 panneau_developpeur	×1.5	GoogleSansFlex			9 → 10
+panneau_developpeur	×1.5	GoogleSansFlex			Affiche la surcouche 5 s (ou jusqu'à un appui), sans rien bloquer. Exige le service d'accessibilité actif.
+panneau_developpeur	×1.5	GoogleSansFlex			Afficher la surcouche
 panneau_developpeur	×1.5	GoogleSansFlex			Afficher le journal (0 événements)
 panneau_developpeur	×1.5	GoogleSansFlex			Aller au niveau 50
 panneau_developpeur	×1.5	GoogleSansFlex			Appli au premier plan : —
@@ -784,6 +792,7 @@ panneau_developpeur	×1.5	GoogleSansFlex			Réinitialiser l'XP (journal vidé, d
 panneau_developpeur	×1.5	GoogleSansFlex			Service d'accessibilité : inactif
 panneau_developpeur	×1.5	GoogleSansFlex			Seuil = 1 min (toutes, test)
 panneau_developpeur	×1.5	GoogleSansFlex			Simuler minuit
+panneau_developpeur	×1.5	GoogleSansFlex			Surcouche du plan B (debug)
 panneau_developpeur	×1.5	GoogleSansFlex			Verrouillage : déverrouillé
 panneau_developpeur	×1.5	GoogleSansFlex			XP : 0 · niveau 1 (0 / 25) · pompes 0 · paliers 0/23
 panneau_developpeur	×1.5	GoogleSansFlex			XP = niveau suivant − 5 (puis un défi libre)
@@ -798,6 +807,8 @@ panneau_developpeur	×2.0	GoogleSansFlex			7 → 8
 panneau_developpeur	×2.0	GoogleSansFlex			7→8 niveau normal · 6→9 plusieurs · 9→10 changement de rang · 8→11 plusieurs + rang · 1→50 gros saut · 49→50 Gigachad
 panneau_developpeur	×2.0	GoogleSansFlex			8 → 11
 panneau_developpeur	×2.0	GoogleSansFlex			9 → 10
+panneau_developpeur	×2.0	GoogleSansFlex			Affiche la surcouche 5 s (ou jusqu'à un appui), sans rien bloquer. Exige le service d'accessibilité actif.
+panneau_developpeur	×2.0	GoogleSansFlex			Afficher la surcouche
 panneau_developpeur	×2.0	GoogleSansFlex			Afficher le journal (0 événements)
 panneau_developpeur	×2.0	GoogleSansFlex			Aller au niveau 50
 panneau_developpeur	×2.0	GoogleSansFlex			Appli au premier plan : —
@@ -833,6 +844,7 @@ panneau_developpeur	×2.0	GoogleSansFlex			Remise à zéro (toutes)
 panneau_developpeur	×2.0	GoogleSansFlex			Réinitialiser l'XP (journal vidé, départ aujourd'hui)
 panneau_developpeur	×2.0	GoogleSansFlex			Service d'accessibilité : inactif
 panneau_developpeur	×2.0	GoogleSansFlex			Seuil = 1 min (toutes, test)
+panneau_developpeur	×2.0	GoogleSansFlex			Surcouche du plan B (debug)
 panneau_developpeur	×2.0	GoogleSansFlex			Verrouillage : déverrouillé
 panneau_developpeur	×2.0	GoogleSansFlex			XP : 0 · niveau 1 (0 / 25) · pompes 0 · paliers 0/23
 panneau_developpeur	×2.0	GoogleSansFlex			XP = niveau suivant − 5 (puis un défi libre)
@@ -937,7 +949,7 @@ personnalisation_accueil	×2.0	GoogleSansFlex			Ajouter une page
 personnalisation_accueil	×2.0	GoogleSansFlex			Grandes
 personnalisation_accueil	×2.0	GoogleSansFlex			Modifier l'accueil
 personnalisation_accueil	×2.0	GoogleSansFlex			Petites
-personnalisation_accueil	×2.0	GoogleSansFlex			Supprimer la page
+personnalisation_accueil	×2.0	GoogleSansFlex		mot-coupé,lignes-masquées	Supprimer la page
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0

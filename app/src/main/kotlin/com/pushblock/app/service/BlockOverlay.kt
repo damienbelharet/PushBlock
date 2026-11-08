@@ -18,6 +18,12 @@ import com.pushblock.app.R
 import com.pushblock.app.block.BlockUiState
 import com.pushblock.app.usage.UsageTracker
 
+/** Demande d'aperçu de la surcouche (bouton du panneau développeur) ; le service d'accessibilité l'écoute et l'affiche 5 s. */
+object OverlayPreview {
+    val requests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    fun request() { requests.tryEmit(Unit) }
+}
+
 /**
  * Plan B : surcouche plein écran TYPE_ACCESSIBILITY_OVERLAY (fournie par le service d'accessibilité, aucune
  * permission SYSTEM_ALERT_WINDOW) avec le même message que l'écran de blocage et un bouton qui ouvre le défi.
@@ -38,8 +44,12 @@ class BlockOverlay(
 
     val isShown: Boolean get() = view != null
 
-    fun show(required: Int, challengeLabel: String? = null, appName: String? = null) {
+    /** Aperçu (panneau développeur) : ne touche pas à `BlockUiState` (rien n'est bloqué) et se ferme à un appui n'importe où. */
+    private var preview = false
+
+    fun show(required: Int, challengeLabel: String? = null, appName: String? = null, preview: Boolean = false) {
         if (view != null) return
+        this.preview = preview
         this.required = required
         this.challengeLabel = challengeLabel
         this.appName = appName
@@ -49,6 +59,7 @@ class BlockOverlay(
             setBackgroundColor(Color.parseColor("#FF101018"))
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isClickable = true // avale les touches : rien ne passe à l'appli dessous
+            if (preview) setOnClickListener { hide() }
         }
         content = root
         renderMain()
@@ -62,7 +73,7 @@ class BlockOverlay(
         try {
             windowManager.addView(root, params)
             view = root
-            BlockUiState.overlayVisible = true
+            if (!preview) BlockUiState.overlayVisible = true
         } catch (e: Exception) {
             Log.e(TAG, "Surcouche impossible à afficher", e)
         }
@@ -119,7 +130,7 @@ class BlockOverlay(
         content = null
         val v = view ?: return
         view = null
-        BlockUiState.overlayVisible = false
+        if (!preview) BlockUiState.overlayVisible = false
         runCatching { windowManager.removeView(v) }
     }
 

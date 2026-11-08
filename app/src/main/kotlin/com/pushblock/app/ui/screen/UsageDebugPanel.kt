@@ -171,6 +171,9 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         com.pushblock.app.mouvement.ResultPreviewController.cases.forEach { c ->
             Button(onClick = { com.pushblock.app.mouvement.ResultPreviewController.play(c) }, modifier = Modifier.fillMaxWidth()) { Text(c.label) }
         }
+        Text("Surcouche du plan B (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text("Affiche la surcouche 5 s (ou jusqu'à un appui), sans rien bloquer. Exige le service d'accessibilité actif.", style = MaterialTheme.typography.bodySmall)
+        Button(onClick = { com.pushblock.app.service.OverlayPreview.request() }, enabled = state.serviceConnected, modifier = Modifier.fillMaxWidth()) { Text("Afficher la surcouche") }
         OutlinedButton(onClick = { showEvents = !showEvents }) {
             Text("${if (showEvents) "Masquer" else "Afficher"} le journal (${events.size} événements)")
         }

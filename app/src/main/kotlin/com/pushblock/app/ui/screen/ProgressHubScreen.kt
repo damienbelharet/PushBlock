@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -110,14 +111,15 @@ private fun HubCard(key: String, inputs: MetricInputs, span: Span, onOpen: (Stri
     val hasData = src.firstDay != null && src.firstDay!! <= today
     val value = src.value(today)
     Box(
-        Modifier.fillMaxWidth().height(153.7.dp).clip(RoundedCornerShape(16.dp)).background(PbColors.Card)
+        // Hauteur de la maquette au minimum ; elle suit le contenu si la phrase du bas passe sur 2 lignes (marge basse de 18 dp comme les cartes à 1 ligne).
+        Modifier.fillMaxWidth().heightIn(min = 153.7.dp).clip(RoundedCornerShape(16.dp)).background(PbColors.Card)
             .clickable(role = Role.Button) { onOpen(key, span) },
     ) {
         Text(metric.title, Modifier.padding(start = 16.dp, end = 16.dp + 154.dp + 24.dp).paddingFromBaseline(top = 35.7.dp), style = TextStyle(fontFamily = HealthBody, fontSize = 14.6.sp, color = Primary), maxLines = 1)
         Text(valueText(src, metric.key, value, hasData, inputs), Modifier.padding(start = 16.dp).paddingFromBaseline(top = 91.3.dp), maxLines = 1)
         // Le texte reste à gauche du mini-graphique (le graphique commence à 230 dp du bord gauche de la carte) : retour à la ligne si trop long.
         Text(
-            contextLine(src, value, hasData, inputs), Modifier.padding(start = 16.dp, end = 16.dp + 154.dp + 24.dp).paddingFromBaseline(top = 130.3.dp),
+            contextLine(src, value, hasData, inputs), Modifier.padding(start = 16.dp, end = 16.dp + 154.dp + 24.dp).paddingFromBaseline(top = 130.3.dp).padding(bottom = 18.dp),
             style = TextStyle(fontFamily = HealthBody, fontSize = 14.6.sp, lineHeight = 19.sp, color = Secondary), maxLines = 2,
         )
         if (hasData) MiniBars(model, colors, Modifier.align(Alignment.TopEnd).padding(top = 69.dp, end = 16.dp))

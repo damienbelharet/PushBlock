@@ -133,10 +133,10 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
                 }
                 Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { PageIndicator(ui.pages.size, pager.currentPage) }
 
-                // Hauteur intrinsèque + moitié de largeur chacun : si un libellé passe sur 2 lignes, les deux boutons grandissent ensemble.
-                Row(Modifier.fillMaxWidth().padding(top = 20.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlineChip("Ajouter une page", layout.canAddPage, Modifier.weight(1f).fillMaxHeight()) { choosingType = true }
-                    OutlineChip("Supprimer la page", layout.canRemovePage && layout.pages.getOrNull(page)?.isBlank == true, Modifier.weight(1f).fillMaxHeight()) {
+                // Puces à largeur de contenu : seule celle dont le libellé ne tient pas dans la place restante passe sur 2 lignes (et grandit seule).
+                Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlineChip("Ajouter une page", layout.canAddPage) { choosingType = true }
+                    OutlineChip("Supprimer la page", layout.canRemovePage && layout.pages.getOrNull(page)?.isBlank == true) {
                         edit { it.removePage(page) }
                     }
                 }
