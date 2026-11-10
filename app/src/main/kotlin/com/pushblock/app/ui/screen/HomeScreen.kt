@@ -23,6 +23,20 @@ import com.pushblock.app.ui.components.LevelBadgeDims
 import com.pushblock.app.ui.components.shapeScale
 import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.pushblock.app.ui.components.ProvideAppearance
+import com.pushblock.app.ui.components.GaugeShown
+import androidx.compose.runtime.rememberUpdatedState
+import com.pushblock.app.mouvement.HomeCascade
+import com.pushblock.app.ui.components.LocalAppearance
+import com.pushblock.app.ui.components.Reveal
+import com.pushblock.app.ui.components.rememberGauge
+import com.pushblock.app.ui.components.revealCard
+import com.pushblock.app.ui.theme.PbMotion
+import com.pushblock.app.xp.FrNumber
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
@@ -145,6 +159,7 @@ fun HomeScreen(
     onEditHome: () -> Unit = {},
     onOpenGoal: (GoalKind) -> Unit = {},
     vm: HomeViewModel = viewModel(),
+    session: HomeSessionViewModel = viewModel(),
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -164,6 +179,14 @@ fun HomeScreen(
     LaunchedEffect(Unit) { LevelSeenRepository.ensureLoaded(context) }
     val holdForLevelUp = levelSeen == null || levelSeen?.pending(xp.level) != null || levelUpRequest?.debug == false
     val shownXp = rememberXpFill(XpSurface.HOME, xp, hold = holdForLevelUp)
+    // Apparition des éléments G (docs/PLAN_mouvement.md §21) : la cascade ne joue qu'UNE fois par session (ViewModel de l'activité) ; onglet, sous-écran et retour
+    // du fond ne la rejouent pas. « LEVEL UP ! » (ou chargement de la dernière série vue) retient tout ce qui va s'animer au début de chaque entrée sur l'Accueil.
+    val holdAppearance = holdForLevelUp || !session.streakLoaded
+    // Quitter l'Accueil avant la fin de la flamme : la série vue est tout de même mémorisée (sauf si la retenue n'était pas levée : rien n'a été montré).
+    val latestStreak by rememberUpdatedState(ui.streak)
+    val latestHold by rememberUpdatedState(holdAppearance)
+    DisposableEffect(session) { onDispose { if (!latestHold) session.put(HomeSessionViewModel.FLAME, GaugeShown(0f, latestStreak.toFloat())) } }
+    val cards = HomeCascade.indices(hasTimeLeft = ui.apps.isNotEmpty(), goalCount = ui.goals.size)
     var perms by remember { mutableStateOf(PermissionChecker.read(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { perms = PermissionChecker.read(context) }
     // L'état du service d'accessibilité est aussi suivi en direct (retour des réglages, coupure pendant que l'Accueil est ouvert).
@@ -229,7 +252,8 @@ fun HomeScreen(
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
+    ProvideAppearance(session.appearance, session, holdAppearance) { appearance ->
+    Box(Modifier.fillMaxSize().onGloballyPositioned { appearance.viewport = it.boundsInWindow() }) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = PbDims.ScreenMargin).padding(top = 6.dp, bottom = 96.dp),
@@ -238,6 +262,7 @@ fun HomeScreen(
                 ui.streak, xp, shownXp, onDevTools = onDevTools,
                 onStreak = { onOpenProgressDetail(ProgressMetricKey.STREAK, Span.DAY) },
                 onLevel = { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); onOpenJourney() },
+                reveal = appearance.reveal(cards.topRow),
             )
             // La rangée du haut fait 48 dp (zone tactile du chip) au lieu de 40 : l'écart sous elle perd 4 dp, le reste ne bouge pas.
             Column(Modifier.padding(top = PbDims.BlockSpacing - 4.dp), verticalArrangement = Arrangement.spacedBy(PbDims.BlockSpacing)) {
@@ -253,7 +278,7 @@ fun HomeScreen(
             }
 
             HomeModules(
-                ui, disabled = banner?.greysOut == true, onTile = onTile, onEdit = onEditHome,
+                ui, disabled = banner?.greysOut == true, onTile = onTile, onEdit = onEditHome, cardIndex = cards.modules,
                 onRing = { onOpenProgressDetail(ProgressMetricKey.PUSHUPS, if (it == HomeRing.DAILY) Span.DAY else Span.WEEK) },
             )
 
@@ -279,11 +304,12 @@ fun HomeScreen(
                 ) { Icon(Icons.Filled.Edit, "Personnaliser les modules", Modifier.size(20.dp), tint = PbColors.TextPrimary) }
             }
 
-            if (ui.apps.isNotEmpty()) TimeLeftCard(ui.apps)
+            cards.timeLeft?.let { TimeLeftCard(ui.apps, it) }
 
-            GoalsSection(ui.goals, onOpenGoal)
+            GoalsSection(ui.goals, onOpenGoal, firstCardIndex = cards.goals.firstOrNull() ?: 0)
             }
         }
+    }
     }
 }
 
@@ -308,18 +334,18 @@ internal fun TopRow(onDevTools: () -> Unit) {
 @Composable
 internal fun HomeTopRow(
     streak: Int, xp: XpState, fill: XpFillFrame, onDevTools: () -> Unit, onStreak: () -> Unit, onLevel: () -> Unit,
-    barBelow: Boolean = true, serieScale: Float = HomeTopRowDims.SerieScale,
+    barBelow: Boolean = true, serieScale: Float = HomeTopRowDims.SerieScale, reveal: Reveal = Reveal.Settled,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val titleSp = MaterialTheme.typography.titleLarge.fontSize.value
     Layout(
         content = {
             LevelBadge(xp, fill, onClick = onLevel, barBelow = barBelow)
-            StreakFlameContent(streak, serieScale)
+            StreakFlameContent(streak, serieScale, reveal)
             StreakFlameTouch(streak, onStreak)
             AppTitle(onDevTools)
         },
-        modifier = Modifier.fillMaxWidth().testTag("home_top_row"),
+        modifier = Modifier.fillMaxWidth().testTag("home_top_row").revealCard(reveal.slot, reveal.slot),
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val h = constraints.maxHeight
@@ -407,11 +433,22 @@ private fun AppTitle(onDevTools: () -> Unit) {
 
 /** Flamme de la série, sans fond ni pilule : flamme orange (grise à 0) et nombre seul (dessin seul, sans sémantique). */
 @Composable
-internal fun StreakFlameContent(streak: Int, serieScale: Float = HomeTopRowDims.SerieScale) {
+internal fun StreakFlameContent(streak: Int, serieScale: Float = HomeTopRowDims.SerieScale, reveal: Reveal = Reveal.Settled) {
     val fontScale = LocalDensity.current.fontScale
+    // Chiffre seul : CountUp de 0 à N. La largeur est celle du nombre FINAL (texte invisible), le nombre courant est aligné à droite dedans :
+    // la flamme, centrée d'après cette largeur, ne bouge pas pendant le défilement.
+    // Jamais depuis 0 : de la dernière série vue (persistée) à la série actuelle, UNE fois, si elle a augmenté ; sinon posée (voir HomeSessionViewModel).
+    val shown = rememberGauge(HomeSessionViewModel.FLAME, 0f, streak.toFloat(), reveal.p(PbMotion.CountUp, PbMotion.Decelerate), PbMotion.CountUp, cascadeFromMemory = true)
+    val numberSize = with(LocalDensity.current) { (HomeTopRowDims.NumberSp.sp.toPx() * serieScale).toSp() }
     Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HomeTopRowDims.flameToNumber(fontScale, serieScale))) {
         Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(HomeTopRowDims.flameIcon(fontScale, serieScale)).testTag("home_streak_icon"), tint = if (streak > 0) PbColors.StreakFlame else PbColors.StreakFlameOff)
-        Text("$streak", Modifier.testTag("home_streak_count"), style = tnumStyle(), color = PbColors.StreakText, fontSize = with(LocalDensity.current) { (HomeTopRowDims.NumberSp.sp.toPx() * serieScale).toSp() }, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+        // Largeur du nombre FINAL mesurée (un seul texte visible : rien d'invisible superposé).
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val numberStyle = tnumStyle().merge(androidx.compose.ui.text.TextStyle(fontSize = numberSize, fontWeight = FontWeight.Medium))
+        val finalWidth = with(LocalDensity.current) { measurer.measure(FrNumber.format(streak), numberStyle, maxLines = 1, softWrap = false).size.width.toDp() }
+        Box(Modifier.width(finalWidth)) {
+            Text(FrNumber.format(shown.number.roundToInt()), Modifier.align(Alignment.TopEnd).testTag("home_streak_count"), style = tnumStyle(), color = PbColors.StreakText, fontSize = numberSize, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -431,35 +468,48 @@ internal fun StreakFlameTouch(streak: Int, onClick: () -> Unit) {
 
 /** Carte « Temps restant » : une ligne par appli surveillée, barre colorée selon la limite ; bloquée = badge rouge. */
 @Composable
-internal fun TimeLeftCard(apps: List<AppRow>) {
-    PbCard(Modifier.fillMaxWidth()) {
+internal fun TimeLeftCard(apps: List<AppRow>, cardIndex: Int = 2) {
+    val appearance = LocalAppearance.current
+    PbCard(Modifier.fillMaxWidth().revealCard(cardIndex, cardIndex)) {
         Text("Temps restant", style = PbText.Label, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
-        apps.forEach { app ->
-            Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    // Nom d'appli : points de suspension acceptés ; le texte sémantique (TalkBack) reste le nom complet.
-                    Text(app.label, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    if (app.jokerActive) {
-                        Text(
-                            "Joker · ${HomeLogic.clock(app.jokerLeftMs)}", style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                            color = PbColors.AccentBlue, maxLines = 1, softWrap = false,
-                        )
-                    } else if (app.blocked) {
-                        PbBadge("Bloquée — défi requis", BadgeKind.ERROR)
-                    } else {
-                        Text(
-                            "${HomeLogic.minutesCeil(app.remainingMs)} min", style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                            color = PbColors.TextPrimary, maxLines = 1, softWrap = false,
-                        )
-                        Text(
-                            " / ${app.thresholdMs / 60_000L} min", style = tnumStyle(), fontSize = 14.sp, color = PbColors.TextSecondary,
-                            maxLines = 1, softWrap = false,
-                        )
-                    }
-                }
-                if (app.jokerActive) PbProgressBar(app.jokerFraction, PbColors.AccentBlue, Modifier.padding(top = 6.dp))
-                else if (!app.blocked) PbProgressBar(app.fraction, usageColor(app.level), Modifier.padding(top = 6.dp))
+        // Une ligne après l'autre ([PbMotion.Stagger], ordre de lecture).
+        apps.forEachIndexed { i, app -> TimeLeftRow(app, appearance.reveal(cardIndex, HomeCascade.staggerOffset(i))) }
+    }
+}
+
+/**
+ * Ligne d'une appli : barre et « N min » (numérateur seul) pilotés par un seul avancement ; la couleur d'usage finale est posée dès le début (pas de passage
+ * vert → rouge). La barre du Joker se remplit à l'apparition puis suit l'horloge directement (variations sous 2 %) ; son chrono ne défile pas.
+ */
+@Composable
+private fun TimeLeftRow(app: AppRow, reveal: Reveal) {
+    val remaining = HomeLogic.minutesCeil(app.remainingMs).toInt()
+    val shown = rememberGauge(if (app.jokerActive) "joker:${app.pkg}" else "row:${app.pkg}", if (app.jokerActive) app.jokerFraction else app.fraction, remaining.toFloat(), reveal.p(PbMotion.GaugeFill, PbMotion.Decelerate))
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // Nom d'appli : points de suspension acceptés ; le texte sémantique (TalkBack) reste le nom complet.
+            Text(app.label, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (app.jokerActive) {
+                Text(
+                    "Joker · ${HomeLogic.clock(app.jokerLeftMs)}", style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                    color = PbColors.AccentBlue, maxLines = 1, softWrap = false,
+                )
+            } else if (app.blocked) {
+                PbBadge("Bloquée — défi requis", BadgeKind.ERROR)
+            } else {
+                // TalkBack lit la valeur FINALE, jamais l'image courante.
+                Text(
+                    "${FrNumber.format(shown.number.roundToInt())} min", Modifier.semantics { contentDescription = "${FrNumber.format(remaining)} min" },
+                    style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                    color = PbColors.TextPrimary, maxLines = 1, softWrap = false,
+                )
+                Text(
+                    " / ${app.thresholdMs / 60_000L} min", style = tnumStyle(), fontSize = 14.sp, color = PbColors.TextSecondary,
+                    maxLines = 1, softWrap = false,
+                )
             }
         }
+        if (app.jokerActive) PbProgressBar(shown.fraction, PbColors.AccentBlue, Modifier.padding(top = 6.dp))
+        else if (!app.blocked) PbProgressBar(shown.fraction, usageColor(app.level), Modifier.padding(top = 6.dp))
     }
 }

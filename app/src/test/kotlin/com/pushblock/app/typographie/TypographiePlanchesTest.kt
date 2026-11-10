@@ -11,18 +11,23 @@ import org.junit.Test
 
 /**
  * Planches avant / après : une image par écran, deux rangées (AVANT en haut, APRÈS en bas) et quatre colonnes (×1,0 / ×1,3 / ×1,5 / ×2,0).
- * Lit `docs/ref/typographie/{avant,apres}/<écran>_x*.png`, écrit `docs/ref/typographie/planches/<écran>.png`. Test JVM simple (pas de Robolectric).
+ * Lit « avant » dans `docs/ref/typographie/avant` et « après » dans `app/build/typographie/apres` (sinon dans docs/ref), écrit `app/build/typographie/planches/<écran>.png`.
+ * Ne touche jamais à docs/ref. Test JVM simple (pas de Robolectric).
  */
 class TypographiePlanchesTest {
+    /** Références commitées (lecture seule) ; les captures « après » du run et les planches sont dans `app/build/typographie` (jamais dans docs/ref). */
     private val root = File("../docs/ref/typographie")
+    private val build = File(TypographieCaptureTest.OUT)
     private val scales = listOf("1_0" to "×1,0", "1_3" to "×1,3", "1_5" to "×1,5", "2_0" to "×2,0")
 
+    private fun dir(phase: String): File = File(build, phase).takeIf { it.listFiles()?.isNotEmpty() == true } ?: File(root, phase)
+
     @Test fun buildBoards() {
-        val out = File(root, "planches").also { it.mkdirs() }
-        val names = File(root, "apres").listFiles { f -> f.name.endsWith("_x1_0.png") }!!.map { it.name.removeSuffix("_x1_0.png") }.sorted()
+        val out = File(build, "planches").also { it.mkdirs() }
+        val names = dir("apres").listFiles { f -> f.name.endsWith("_x1_0.png") }!!.map { it.name.removeSuffix("_x1_0.png") }.sorted()
         assertTrue("aucune capture après", names.isNotEmpty())
         for (name in names) {
-            val tiles = listOf("avant", "apres").map { phase -> scales.map { (key, _) -> File(root, "$phase/${name}_x$key.png").let { if (it.exists()) ImageIO.read(it) else null } } }
+            val tiles = listOf("avant", "apres").map { phase -> scales.map { (key, _) -> File(dir(phase), "${name}_x$key.png").let { if (it.exists()) ImageIO.read(it) else null } } }
             val tileW = 400
             val tileH = (tiles.flatten().filterNotNull().first().let { it.height * tileW / it.width })
             val pad = 12; val head = 34; val side = 70

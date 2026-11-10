@@ -14,16 +14,19 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Refonte UI-1 à UI-5c (thème sombre, 4 onglets, Accueil à modules, Progrès, Réglages, onboarding, blocage, défi) : voir `docs/DESIGN.md`, `PLAN_progress.md`, `PLAN_objectifs.md`, `PLAN_UI-5f.md`.
 - Parcours phases 1 à 4 (moteur d'XP, onglet à rail et rangs, badge de l'Accueil, badges, montée de niveau) : terminé et validé le 01/11/2026 — `PLAN_parcours.md`, `PLAN_levelup.md`.
 - Mouvement phases 1 et 2 (barres d'XP en couleur du rang, rail par rang, écran de fin du défi libre animé) : validées par Damien — `PLAN_mouvement.md`.
+- Mouvement phase 3 (Accueil G1 à G5 : cascade UNE fois par session, `HomeSessionViewModel`, glissements purs, flamme persistée) : validée par Damien sur téléphone le 10/11/2026 — `PLAN_mouvement.md` §19 à §22.
 - Typographie (Google Sans Flex partout, chiffres `tnum`, boutons sur 2 lignes, étape 3 téléphone) : terminée, avec les ajustements du 01/11/2026 (puces à largeur de contenu, cartes Progrès, aperçu de la surcouche) — `PLAN_typographie.md`.
 
-## Chantier en cours : Mouvement, phase 3
-- Phase 3 = barres, anneaux, jauges et chiffres HORS XP qui partent de 0 à chaque apparition d'après `PLAN_mouvement.md` §8 : phase 3 = Accueil (G1 à G5), puis phase 4 = Progrès (G6 à G8) et phase 5 = badges, défi, reste, migration vers `PbMotion` (G9, G10).
-- **Prochaine étape** : relire la partie utile du plan, proposer le détail de la phase 3, ARRÊT pour validation de Damien avant tout code. Rien n'est codé pour la phase 3.
-- Rappel : les barres et chiffres d'XP partent de la dernière valeur vue (persistée) ; tout le reste part de 0.
+## Chantier en cours : Mouvement, phase 4 (Progrès)
+- Reste du chantier d'après `PLAN_mouvement.md` §8 : **phase 4 = Progrès (G6 à G8)**, puis phase 5 = badges, défi, reste, migration vers `PbMotion` (G9, G10).
+- **Prochaine étape** : proposer le détail de la phase 4 (plan dans `PLAN_mouvement.md`, ARRÊT pour validation de Damien avant tout code). Progrès basculera sur `HomeLogic.durationLabel` (format unique des durées « 1 h 58 min ») ; réutiliser `HomeSessionViewModel` / `rememberGauge` (mémoire des dernières valeurs, glissements) pour la règle « une cascade par session » si Damien la veut aussi sur Progrès.
+- Règles de l'apparition de l'Accueil (validées) : `DESIGN.md` (« Accueil — apparition en cascade »). Les vidéos `docs/ref/mouvement/telephone_phase3/` datent d'AVANT la règle « une cascade par session » (elles montrent un rejeu à chaque apparition).
+- **Notes pour plus tard** : (1) la valeur des tuiles de l'Accueil est à ≈ 23,9 dp à TOUTE échelle de police (11,95 sp à ×2,0, 18,39 sp à ×1,3, 23,91 sp à ×1,0 : taille fixe en dp) : à revoir dans le chantier « grandes polices » ; (2) `HomeTile` garde 4 `animateColorAsState` (fond, clair, forme, icône) à migrer vers `PbMotion` en phase 5.
+- Rappel : les barres et chiffres d'XP partent de la dernière valeur vue (persistée) ; tout le reste part de 0 (Accueil : seulement à la première apparition de la session).
 
 ## Branche et tests
 - Branche `ui-5c`, dernier commit `55a09e7`. Pas de commit par Claude.
-- Dernière suite complète connue : 878 tests, 0 échec (01/11/2026). Toujours via `/suite-tests`.
+- Dernière suite complète connue : 949 tests, 0 échec (10/11/2026). Toujours via `/suite-tests`.
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 

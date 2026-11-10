@@ -57,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
 class DoomscrollerBarOptionsTest {
     @get:Rule val rule = createComposeRule()
 
-    private val out = "../docs/ref/mouvement/doomscroller"
+    private val out = "build/docs-ref/mouvement/doomscroller"
 
     private class Option(val letter: String, val title: String, val detail: String, val brush: (Float) -> Brush)
 

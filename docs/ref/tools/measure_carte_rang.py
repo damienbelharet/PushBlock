@@ -1,5 +1,5 @@
 """Contraste WCAG des textes de la carte de progression du Parcours, variante actuelle et variante teintée par le rang (docs/ref/mouvement/carte_rang/).
-usage: python3 -I docs/ref/tools/measure_carte_rang.py [dossier]   (défaut : docs/ref/mouvement/carte_rang)
+usage: python3 -I docs/ref/tools/measure_carte_rang.py [dossier]   (défaut : app/build/docs-ref/mouvement/carte_rang)
 Entrées (écrites par CarteRangCaptureTest) : mesure_carte.json (boîtes des textes, en px, par capture) et les captures Roborazzi.
 Mesure sur les PIXELS : pour chaque texte, le fond est lu juste au-dessus de la boîte du texte (même colonne : le fond teinté du prisme varie
 horizontalement), la couleur du texte = le pixel de la boîte le plus éloigné du fond en luminance (un pixel entièrement couvert par un trait).
@@ -8,7 +8,7 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 
-D = sys.argv[1] if len(sys.argv) > 1 else "docs/ref/mouvement/carte_rang"
+D = sys.argv[1] if len(sys.argv) > 1 else "app/build/docs-ref/mouvement/carte_rang"  # les tests n'écrivent jamais dans docs/ref
 J = json.load(open(os.path.join(D, "mesure_carte.json")))
 MIN = 4.5
 

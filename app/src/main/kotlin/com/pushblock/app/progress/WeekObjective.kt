@@ -82,9 +82,12 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
     /** Premier jour raté de la semaine (chronologique). */
     val firstFailed: ObjectiveDay? get() = days.firstOrNull { it.state == ObjectiveDayState.FAILED }
 
+    /** « N jours sur 7 » pour [n] jours (le N défile à l'apparition de l'Accueil : même texte à chaque image). */
+    fun inProgressSubtitle(n: Int): String = "$n ${if (n > 1) "jours" else "jour"} sur ${days.size}"
+
     /** Sous-titre de la carte (Accueil et tête de l'écran détail). */
     val subtitle: String get() = when (status) {
-        ObjectiveStatus.IN_PROGRESS -> "$validatedCount ${if (validatedCount > 1) "jours" else "jour"} sur ${days.size}"
+        ObjectiveStatus.IN_PROGRESS -> inProgressSubtitle(validatedCount)
         ObjectiveStatus.MISSED -> if (finishedWeek) "Semaine manquée" else "Manqué cette semaine"
         ObjectiveStatus.REACHED -> "Semaine réussie"
         ObjectiveStatus.NOT_ENOUGH_DATA -> "Pas assez de données"

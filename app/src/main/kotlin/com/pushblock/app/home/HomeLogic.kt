@@ -110,13 +110,16 @@ object HomeLogic {
         else -> AppTile(app.label, "${minutesCeil(app.remainingMs)} min", 1f - app.fraction)
     }
 
-    /** « 1 h 12 », « 1 h » ou « 45 min » (arrondi à la minute inférieure). */
+    /**
+     * « 1 h 12 min », « 1 h » ou « 45 min » (arrondi à la minute inférieure). **Seule fonction de format des durées de l'appli** (Accueil, Réglages ;
+     * Progrès basculera dessus en phase 4) : les chiffres qui défilent la rappellent à chaque image.
+     */
     fun durationLabel(ms: Long): String {
         val m = ms.coerceAtLeast(0L) / 60_000L
         return when {
             m < 60 -> "$m min"
             m % 60 == 0L -> "${m / 60} h"
-            else -> "${m / 60} h ${"%02d".format(m % 60)}"
+            else -> "${m / 60} h ${"%02d".format(m % 60)} min"
         }
     }
 

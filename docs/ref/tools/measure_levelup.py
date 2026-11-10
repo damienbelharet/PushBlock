@@ -1,5 +1,5 @@
 """Tableau Spec / PushBlock / écart (±5 %) de l'écran de montée de niveau, à l'échelle de police ×1,0 (celle de la spec : 448 × 997 dp).
-usage: python3 -I docs/ref/tools/measure_levelup.py [dossier des captures]   (défaut : docs/ref/levelup/captures)
+usage: python3 -I docs/ref/tools/measure_levelup.py [dossier des captures]   (défaut : app/build/docs-ref/levelup/captures)
 Entrées (écrites par LevelUpCaptureTest.writeMeasurementInputs_atReferenceScale) :
   mesure_boites.json   boîtes de mise en page (dp) lues dans l'arbre sémantique, tailles de police lues dans la mise en page des textes
   mesure_final.png / mesure_lock.png / mesure_halo.png / mesure_anneau_1_0.png / mesure_anneau_1_7.png   captures Roborazzi (1344 px = 448 dp)
@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 TOL = 5.0
-D = sys.argv[1] if len(sys.argv) > 1 else "docs/ref/levelup/captures"
+D = sys.argv[1] if len(sys.argv) > 1 else "app/build/docs-ref/levelup/captures"  # les tests n'écrivent jamais dans docs/ref
 J = json.load(open(os.path.join(D, "mesure_boites.json")))
 DENS = J["density"]
 

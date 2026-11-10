@@ -94,7 +94,7 @@ class PrismBarTest {
             }
         }
         rule.waitForIdle()
-        val file = File("../docs/ref/mouvement/prisme/prisme_piste_complete_30pct.png")
+        val file = File("build/docs-ref/mouvement/prisme/prisme_piste_complete_30pct.png")
         rule.onRoot().captureRoboImage(file.path)
         val img = ImageIO.read(file)
         val density = 3f

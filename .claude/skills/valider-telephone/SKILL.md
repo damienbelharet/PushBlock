@@ -9,7 +9,11 @@ Téléphone : Pixel 8 Pro, Android 17, police déjà à ×1,3. On la LIT, on ne 
 
 INTERDIT : `font_scale`, `wm density`, `wm size`, réglages d'accessibilité par adb, `appops`, force-stop / kill de PushBlock, `uiautomator dump`, `KEYCODE_BACK` / `KEYCODE_HOME`.
 
-1. `adb devices`. Vide : s'arrêter et demander à Damien de brancher le téléphone (USB ou `adb connect`).
+1. adb devices. Vide ou « offline » : suivre le paragraphe ci-dessous (téléphone sans fil).
+
+   Téléphone connecté sans fil via son partage de connexion (`adb tcpip 5555` fait en USB, valable jusqu’au redémarrage du téléphone). Si `adb devices` est vide ou « offline » : demande à Damien de réactiver le partage de connexion (ne cherche pas d’autre moyen), puis lance :
+   `adb connect $(ip route | awk '/default/ {print $3; exit}'):5555 && adb devices`
+   (équivalent de l’alias `adbhot` de Damien). Après un redémarrage du téléphone : Damien doit rebrancher l’USB et refaire `adb tcpip 5555`.
 2. Installer : `./gradlew installDebug --max-workers=1` (`./gradlew --stop` avant si une suite de tests vient de tourner).
 3. Attendre 10 s, puis `adb shell dumpsys accessibility` : PushBlock DEV doit être dans « Bound services » et « Crashed services » doit être vide. S'il n'est pas lié après 10 s de plus : s'arrêter et dire « réactive l'accessibilité ».
 4. Lire (sans modifier) `adb shell settings get system font_scale` et le noter dans le rapport.

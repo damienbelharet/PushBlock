@@ -146,8 +146,9 @@ class TypographieTest {
             assertTrue("$name ×$sc : sans tnum les chiffres devraient différer (témoin) : $without px", without >= 3)
             assertTrue("$name ×$sc : avec tnum tous les chiffres doivent avoir la même largeur : écart $with px", with <= 1)
         }
-        File("../docs/ref/typographie").mkdirs()
-        File("../docs/ref/typographie/tnum_pixels.tsv").writeText(report.toString())
+        // Sortie dans app/build/typographie : docs/ref/typographie ne change que sur demande explicite.
+        File(TypographieCaptureTest.OUT).mkdirs()
+        File("${TypographieCaptureTest.OUT}/tnum_pixels.tsv").writeText(report.toString())
     }
 
     /** Écran réel : « +11 min » et « +88 min » (même texte autour) ont exactement la même emprise d'encre ; idem « 11 pompes » et « 88 pompes ». */

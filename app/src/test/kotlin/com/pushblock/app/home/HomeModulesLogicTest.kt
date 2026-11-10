@@ -51,8 +51,9 @@ class HomeModulesLogicTest {
         assertEquals("0 min", HomeLogic.durationLabel(0))
         assertEquals("45 min", HomeLogic.durationLabel(45 * min + 59_000))
         assertEquals("1 h", HomeLogic.durationLabel(60 * min))
-        assertEquals("1 h 12", HomeLogic.durationLabel(72 * min))
-        assertEquals("2 h 05", HomeLogic.durationLabel(125 * min))
+        assertEquals("1 h 12 min", HomeLogic.durationLabel(72 * min))
+        assertEquals("1 h 58 min", HomeLogic.durationLabel(118 * min))
+        assertEquals("2 h 05 min", HomeLogic.durationLabel(125 * min))
     }
 
     @Test fun jokersLabels() {

@@ -68,7 +68,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w800dp-h1100dp-xxhdpi")
 class CarteRangCaptureTest {
     @get:Rule val rule = createComposeRule()
-    private val out = "../docs/ref/mouvement/carte_rang"
+    private val out = "build/docs-ref/mouvement/carte_rang" // jamais docs/ref : les références n'y sont copiées qu'à un arrêt de phase
     private val scale = 1.3f
     private val s = 448f / ParcoursDims.REF_WIDTH
 
@@ -167,8 +167,8 @@ class CarteRangCaptureTest {
         @Synchronized fun record(json: String) { records += json }
 
         @AfterClass @JvmStatic fun writeJson() {
-            File("../docs/ref/mouvement/carte_rang").mkdirs()
-            File("../docs/ref/mouvement/carte_rang/mesure_carte.json").writeText("[\n${records.joinToString(",\n")}\n]\n")
+            File("build/docs-ref/mouvement/carte_rang").mkdirs()
+            File("build/docs-ref/mouvement/carte_rang/mesure_carte.json").writeText("[\n${records.joinToString(",\n")}\n]\n")
         }
     }
 }

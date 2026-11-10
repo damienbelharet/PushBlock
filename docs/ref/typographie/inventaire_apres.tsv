@@ -112,10 +112,10 @@ accueil	×1.5	GoogleSansFlex	tnum		1
 accueil	×1.5	GoogleSansFlex	tnum		15 min
 accueil	×1.5	GoogleSansFlex	tnum		15 min
 accueil	×1.5	GoogleSansFlex	tnum		15 min
+accueil	×1.5	GoogleSansFlex	tnum		2 restants
 accueil	×1.5	GoogleSansFlex	tnum		Instagram
+accueil	×1.5	GoogleSansFlex	tnum		Jokers
 accueil	×1.5	GoogleSansFlex	tnum		Écran du jour
-accueil	×1.5	GoogleSansFlex	tnum	chevauche:«2 restants»	Jokers
-accueil	×1.5	GoogleSansFlex	tnum	chevauche:«Jokers»	2 restants
 accueil	×2.0	GoogleSansFlex			0 jour sur 7
 accueil	×2.0	GoogleSansFlex			1
 accueil	×2.0	GoogleSansFlex			1
@@ -145,16 +145,16 @@ accueil	×2.0	GoogleSansFlex		points-de-suspension,lignes-masquées	Instagram Li
 accueil	×2.0	GoogleSansFlex	tnum		 / 15 min
 accueil	×2.0	GoogleSansFlex	tnum		 / 15 min
 accueil	×2.0	GoogleSansFlex	tnum		0
+accueil	×2.0	GoogleSansFlex	tnum		0 min
 accueil	×2.0	GoogleSansFlex	tnum		1
 accueil	×2.0	GoogleSansFlex	tnum		1
 accueil	×2.0	GoogleSansFlex	tnum		15 min
 accueil	×2.0	GoogleSansFlex	tnum		15 min
-accueil	×2.0	GoogleSansFlex	tnum	chevauche:«0 min»	Écran du jour
-accueil	×2.0	GoogleSansFlex	tnum	chevauche:«15 min»	Instagram
-accueil	×2.0	GoogleSansFlex	tnum	chevauche:«2 restants»	Jokers
-accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Instagram»	15 min
-accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Jokers»	2 restants
-accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Écran du jour»	0 min
+accueil	×2.0	GoogleSansFlex	tnum		15 min
+accueil	×2.0	GoogleSansFlex	tnum		2 restants
+accueil	×2.0	GoogleSansFlex	tnum		Instagram
+accueil	×2.0	GoogleSansFlex	tnum		Jokers
+accueil	×2.0	GoogleSansFlex	tnum		Écran du jour
 barre_du_bas_progres	×1.0	GoogleSansFlex			Accueil
 barre_du_bas_progres	×1.0	GoogleSansFlex			Activité
 barre_du_bas_progres	×1.0	GoogleSansFlex			Aujourd'hui
@@ -931,9 +931,11 @@ personnalisation_accueil	×1.5	GoogleSansFlex	tnum		1 j
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		15 min
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		15 min
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		2 restants
+personnalisation_accueil	×1.5	GoogleSansFlex	tnum		2 restants
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Défis du jour
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Instagram
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Instagram
+personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Jokers
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Jokers
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Meilleure série
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Pompes semaine
@@ -942,8 +944,6 @@ personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Écran du jour
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Écran du jour
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		Écran moy./jour
 personnalisation_accueil	×1.5	GoogleSansFlex	tnum		—
-personnalisation_accueil	×1.5	GoogleSansFlex	tnum	chevauche:«2 restants»	Jokers
-personnalisation_accueil	×1.5	GoogleSansFlex	tnum	chevauche:«Jokers»	2 restants
 personnalisation_accueil	×2.0	GoogleSansFlex			Ajouter des tuiles
 personnalisation_accueil	×2.0	GoogleSansFlex			Ajouter une page
 personnalisation_accueil	×2.0	GoogleSansFlex			Grandes
@@ -953,28 +953,28 @@ personnalisation_accueil	×2.0	GoogleSansFlex		mot-coupé,lignes-masquées	Suppr
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0 / 350
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0 min
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		0 min
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		1 j
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		1 j
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		15 min
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		15 min
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		2 restants
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		2 restants
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Défis du jour
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Instagram
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Instagram
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Jokers
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Jokers
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Meilleure série
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Pompes semaine
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Série
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Écran du jour
+personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Écran du jour
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		Écran moy./jour
 personnalisation_accueil	×2.0	GoogleSansFlex	tnum		—
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«0 min»	Écran du jour
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«0 min»	Écran du jour
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«0»	Défis du jour
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«1 j»	Meilleure série
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«1 j»	Série
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«15 min»	Instagram
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«15 min»	Instagram
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«2 restants»	Jokers
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«2 restants»	Jokers
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Défis du jour»	0
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Instagram»	15 min
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Instagram»	15 min
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Jokers»	2 restants
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Jokers»	2 restants
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Meilleure série»	1 j
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Série»	1 j
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Écran du jour»	0 min
-personnalisation_accueil	×2.0	GoogleSansFlex	tnum	chevauche:«Écran du jour»	0 min
 reglages	×1.0	GoogleSansFlex			10
 reglages	×1.0	GoogleSansFlex			15 min
 reglages	×1.0	GoogleSansFlex			15 min

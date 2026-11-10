@@ -1,9 +1,10 @@
 package com.pushblock.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.pushblock.app.ui.theme.PbMotion
+import kotlin.math.roundToInt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
@@ -142,13 +142,17 @@ private val SealExtent: Float by lazy {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean = false, onClick: (() -> Unit)? = null) {
+fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean = false, onClick: (() -> Unit)? = null, reveal: Reveal = Reveal.Settled, memoryKey: String? = null) {
     val palette = (if (disabled || tile.noData) TileTone.GRAY else tile.tone).palette()
     val rewarded = tile.rewarded && !disabled
-    val spec = spring<Float>(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow)
-    val fill = animateFloatAsState(if (rewarded) 1f else tile.fill.coerceIn(0f, 1f), animationSpec = spring(stiffness = Spring.StiffnessLow), label = "fill")
-    val seal = animateFloatAsState(if (rewarded) 1f else 0f, animationSpec = spec, label = "seal")
-    val spin = animateFloatAsState(if (rewarded) 18f else 0f, animationSpec = spec, label = "spin")
+    // Fond et valeur : UN avancement (GaugeFill) ; couleurs posées d'emblée (la couleur finale dès le début) ; sceau en Pop à la fin du remplissage.
+    val value = tile.shown
+    val shown = rememberGauge(memoryKey, if (rewarded) 1f else tile.fill.coerceIn(0f, 1f), (value?.number ?: 0).toFloat(), reveal.p(PbMotion.GaugeFill, PbMotion.Decelerate))
+    val fill = rememberUpdatedState(shown.fraction)
+    val sealValue = rememberSeal(memoryKey?.let { "$it:seal" }, rewarded, reveal)
+    val seal = rememberUpdatedState(sealValue)
+    val spin = rememberUpdatedState(18f * sealValue)
+    val valueText = value?.text(shown.number.roundToInt()) ?: tile.value
     val background = animateColorAsState(palette.background, label = "bg")
     val light = animateColorAsState(palette.gaugeLight, label = "light")
     val shapeColor = animateColorAsState(if (rewarded) palette.icon else palette.capsule, label = "shape")
@@ -159,6 +163,7 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
     // Tailles fixes, proportionnelles à la hauteur (Dp -> sp sans échelle de police, comme Health) ; l'auto-size reste un garde-fou.
     BoxWithConstraints(modifier) {
         val h = maxHeight
+        val textWidth = maxWidth - h * (TEXT_X + 0.1f)
         val density = LocalDensity.current
         Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(h * CORNER))
@@ -190,25 +195,38 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
             }
             Box(Modifier.fillMaxSize().padding(start = h * TEXT_X, end = h * 0.1f)) {
                 with(density) {
-                    TileText(tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, h * VALUE_BASE)
-                    TileText(tile.label, palette.label, (h * LABEL_SIZE).toSp(), HealthLabel, h * LABEL_BASE)
+                    // Taille réglée sur le texte FINAL (le nombre qui défile ne la fait pas varier) ; le texte courant est dessiné à cette taille.
+                    TileFitText(valueText, tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, h * VALUE_BASE, textWidth)
+                    // Libellé : même traitement (taille fixe réglée sur son texte, cadre = ligne réelle, plus de cadre d'auto-size trop haut).
+                    TileFitText(tile.label, tile.label, palette.label, (h * LABEL_SIZE).toSp(), HealthLabel, h * LABEL_BASE, textWidth)
                 }
             }
         }
     }
 }
 
-/** Une ligne dont la ligne de base est à [baseline] du haut ; elle rétrécit (auto-size) plutôt que de déborder. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * Texte d'une tuile (valeur ou libellé) : même règle que l'auto-size (pas de 0,25 sp, de [size] jusqu'à 0,4 × [size]) mais calculée sur le texte FINAL [finalText] ;
+ * [text] (l'image courante du chiffre qui défile) est dessiné à cette taille, aligné à gauche, sans jamais la faire varier.
+ */
 @Composable
-private fun TileText(text: String, color: Color, size: TextUnit, family: FontFamily, baseline: Dp) {
+private fun TileFitText(text: String, finalText: String, color: Color, size: TextUnit, family: FontFamily, baseline: Dp, available: Dp) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = TextStyle(fontFamily = family, color = color, fontFeatureSettings = TNUM)
+    val fitted = remember(finalText, size, family, available, density) {
+        val maxPx = with(density) { available.toPx() }
+        var s = size.value
+        val min = size.value * 0.4f
+        while (s > min && measurer.measure(finalText, style.copy(fontSize = s.sp), softWrap = false, maxLines = 1).size.width > maxPx) s -= 0.25f
+        s.coerceAtLeast(min).sp
+    }
     BasicText(
         text, Modifier.fillMaxWidth().paddingFrom(FirstBaseline, before = baseline),
-        style = TextStyle(fontFamily = family, color = color, fontFeatureSettings = TNUM),
-        overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = size * 0.4f, maxFontSize = size, stepSize = 0.25.sp),
+        style = style.copy(fontSize = fitted), overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
     )
 }
+
 
 /** Emplacement vide : tuile grise (gabarit et coins d'une tuile) avec un « + » ; un appui ouvre l'édition de l'Accueil. */
 @Composable

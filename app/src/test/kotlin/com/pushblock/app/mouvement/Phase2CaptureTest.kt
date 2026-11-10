@@ -57,7 +57,7 @@ class Phase2CaptureTest {
         val mid = if (tl.flips.isNotEmpty()) tl.flips.first() + 150L else (tl.barEnd + 400L) / 2
         for ((label, t) in listOf("debut" to 0L, "milieu" to mid, "fin" to tl.totalMs + 60L)) {
             rule.mainClock.advanceTimeBy(t - now, ignoreFrameDuration = true); now = t
-            val file = "../docs/ref/mouvement/fin_defi/${slug}_${label}_x${sx(scale)}.png"
+            val file = "build/docs-ref/mouvement/fin_defi/${slug}_${label}_x${sx(scale)}.png"
             rule.onRoot().captureRoboImage(file)
             val near = listOf(-16L, 0L, 16L).joinToString(",") { frameJson(tl.frameAt((t + it).coerceAtLeast(0))) }
             record(
@@ -98,8 +98,8 @@ class Phase2CaptureTest {
         @Synchronized fun record(json: String) { records += json }
 
         @AfterClass @JvmStatic fun writeJson() {
-            File("../docs/ref/mouvement/fin_defi").mkdirs()
-            File("../docs/ref/mouvement/fin_defi/mesure_phase2.json").writeText("[\n${records.joinToString(",\n")}\n]\n")
+            File("build/docs-ref/mouvement/fin_defi").mkdirs()
+            File("build/docs-ref/mouvement/fin_defi/mesure_phase2.json").writeText("[\n${records.joinToString(",\n")}\n]\n")
         }
     }
 }

@@ -16,6 +16,7 @@ Deux applis sur le téléphone : `com.pushblock.app.debug` (« PushBlock DEV »,
 - Jamais d'estimation « à l'œil » : références dans `docs/ref/`, scripts de mesure dans `docs/ref/tools/`.
 - Tests de capture JVM (Roborazzi) à ×1,0 / 1,3 / 1,5 / 2,0, tests de sémantique TalkBack, test « Supprimer les animations ». Sur le téléphone, validation à ×1,3 uniquement (skill `/valider-telephone`).
 - Suite de tests complète : toujours via la skill `/suite-tests` (mémoire du PC).
+- Les tests n'écrivent JAMAIS dans `docs/ref` (leurs sorties vont dans `app/build/`, par exemple `app/build/docs-ref/…`, `app/build/typographie`). À un arrêt de phase, tu copies dans `docs/ref` les captures à me montrer.
 - Fin de tâche : mettre à jour `docs/STATE.md` en REMPLAÇANT ce qui est périmé (jamais empiler ; rester sous 150 lignes) et ajouter UNE ligne datée au journal de `docs/HISTORIQUE.md`. Mettre à jour `docs/DESIGN.md` si une règle de design a changé.
 - Ne jamais commiter : Damien commite lui-même après validation.
 
@@ -36,7 +37,7 @@ Après une installation, Android déconnecte puis reconnecte le service d'access
 - `--max-workers=1`. `./gradlew --stop` avant chaque suite complète.
 - `app/build.gradle.kts` : `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC`. `gradle.properties` : `kotlin.daemon.jvmargs=-Xmx1g`. Ne pas les changer sans accord.
 - Une `FontFamily` ne se crée JAMAIS dans un composable ni dans un test (objets de niveau supérieur). Pas de captures plein cadre en boucle (une capture par style et par échelle).
-- Ne jamais écrire `pkill -f <motif>` si le motif figure dans la commande elle-même.
+- Jamais de pkill -f ni de killall (surtout si le motif figure dans la commande elle-même). Pour arrêter un processus : pgrep -af pour relever le PID exact, puis kill <PID> ; pour Gradle, ./gradlew --stop.
 
 ## Règles de design à ne jamais casser (détail dans DESIGN.md)
 - Tout suit l'échelle de police ; aucun texte coupé ni chevauchant de ×1,0 à ×2,0 ; un bouton n'est jamais coupé (2 lignes centrées).

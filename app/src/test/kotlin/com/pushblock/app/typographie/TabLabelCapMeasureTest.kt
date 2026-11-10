@@ -56,8 +56,9 @@ class TabLabelCapMeasureTest {
                 }
             }
         }
-        File("../docs/ref/typographie").mkdirs()
-        File("../docs/ref/typographie/barre_du_bas_largeurs.tsv").writeText(out.toString() + "plafond retenu (code): $NAV_LABEL_MAX_FONT_SCALE ; plus grande échelle qui tient (marge 4 dp) : $chosen ($widest)\n")
+        // Sortie dans app/build/typographie : docs/ref/typographie ne change que sur demande explicite.
+        File(TypographieCaptureTest.OUT).mkdirs()
+        File("${TypographieCaptureTest.OUT}/barre_du_bas_largeurs.tsv").writeText(out.toString() + "plafond retenu (code): $NAV_LABEL_MAX_FONT_SCALE ; plus grande échelle qui tient (marge 4 dp) : $chosen ($widest)\n")
         assertTrue("plafond $NAV_LABEL_MAX_FONT_SCALE > échelle qui tient $chosen", NAV_LABEL_MAX_FONT_SCALE <= chosen + 0.0001f)
     }
 }

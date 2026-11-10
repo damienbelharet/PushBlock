@@ -1,5 +1,5 @@
 """Tableau Spec / PushBlock / écart (±5 %) de l'écran de fin du défi libre (chantier Mouvement, phase 2).
-usage: python3 -I docs/ref/tools/measure_fin_defi.py [dossier]   (défaut : docs/ref/mouvement/fin_defi)
+usage: python3 -I docs/ref/tools/measure_fin_defi.py [dossier]   (défaut : app/build/docs-ref/mouvement/fin_defi)
 Entrées (écrites par Phase2CaptureTest) : mesure_phase2.json (boîte de la barre en px, textes lus dans l'arbre sémantique, valeurs attendues de la chronologie PURE
 à l'instant nominal t et aux images voisines t±16 ms) et les captures Roborazzi (448 dp × 3 = 1344 px de large).
 Mesuré sur les PIXELS : longueur remplie de la barre (contre la fraction attendue) et couleur de la barre (contre la couleur du rang, copiée ICI du tableau de
@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 TOL = 5.0
-D = sys.argv[1] if len(sys.argv) > 1 else "docs/ref/mouvement/fin_defi"
+D = sys.argv[1] if len(sys.argv) > 1 else "app/build/docs-ref/mouvement/fin_defi"  # les tests n'écrivent jamais dans docs/ref
 J = json.load(open(os.path.join(D, "mesure_phase2.json")))
 RANK = {
     "DOOMSCROLLER": (0xFF, 0xFF, 0xFF), "PNJ": (0x8F, 0xD8, 0xA0), "CIVIL": (0xA8, 0xC7, 0xFA), "ATHLETE": (0x6F, 0xD8, 0xE8),

@@ -133,6 +133,15 @@ object PbMotion {
     const val RailFillMin = 600
     const val RailFillMax = 1400
 
+    /** Cascade de l'Accueil : décalage entre cartes (cumul plafonné) ; part visible d'une carte hors écran pour qu'elle parte ; pas entre les cercles 1-2-3. */
+    const val CardStagger = 60
+    const val CardStaggerMax = 360
+    const val RevealVisible = 0.5f
+    const val CircleStep = 120
+
+    /** Variation de barre (part de 0..1) en dessous de laquelle une valeur qui change écran visible est suivie directement, sans animation. */
+    const val FollowDirect = 0.02f
+
     /** Anneau du défi en direct. */
     const val RingStep = 250
 

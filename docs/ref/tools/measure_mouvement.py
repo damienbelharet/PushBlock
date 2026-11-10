@@ -1,5 +1,5 @@
 """Tableau Spec / PushBlock / écart (±5 %) du chantier Mouvement, phase 1 (barres d'XP en couleur de rang, remplissage, rail).
-usage: python3 -I docs/ref/tools/measure_mouvement.py [dossier des captures]   (défaut : docs/ref/mouvement/phase1)
+usage: python3 -I docs/ref/tools/measure_mouvement.py [dossier des captures]   (défaut : app/build/docs-ref/mouvement/phase1)
 Entrées (écrites par Phase1CaptureTest) : mesure_phase1.json (boîtes de mise en page en px, fraction / rangs attendus par la chronologie PURE à
 l'instant figé t) et les captures Roborazzi (1344 px = 448 dp à ×3). Aucune estimation à l'œil : tout est lu sur les PIXELS.
 « Spec » : les couleurs sont celles du tableau des rangs de docs/PLAN_mouvement.md §2 (copiées ICI, pas relues du code de l'appli) ; la longueur
@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 TOL = 5.0
-D = sys.argv[1] if len(sys.argv) > 1 else "docs/ref/mouvement/phase1"
+D = sys.argv[1] if len(sys.argv) > 1 else "app/build/docs-ref/mouvement/phase1"  # les tests n'écrivent jamais dans docs/ref
 J = json.load(open(os.path.join(D, "mesure_phase1.json")))
 
 RANK = {  # PLAN_mouvement §2 (Doomscroller : blanc, option A)

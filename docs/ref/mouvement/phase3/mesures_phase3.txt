@@ -1,0 +1,267 @@
+Mesure                                                                                    Référence    PushBlock      Écart  OK
+module ×1.0 t=0 ms · anneau, arc balayé (bouts arrondis compris)                               0.0°         0.0°    +0.0 pt  oui
+module ×1.0 t=0 ms · anneau, chiffre                                                              0            0          =  oui
+module ×1.0 t=0 ms · tuile 1, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.0 t=0 ms · tuile 1, valeur                                                          0 min        0 min          =  oui
+module ×1.0 t=0 ms · tuile 2, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.0 t=0 ms · tuile 2, valeur                                                          0 min        0 min          =  oui
+module ×1.0 t=0 ms · tuile 3, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.0 t=0 ms · tuile 3, valeur                                                        0 / 200      0 / 200          =  oui
+module ×1.0 t=180 ms · anneau, arc balayé (bouts arrondis compris)                           212.9°       213.0°    +0.0 pt  oui
+module ×1.0 t=180 ms · anneau, chiffre                                                           27           27          =  oui
+module ×1.0 t=180 ms · tuile 1, fond                                                         48.8 %       48.7 %    -0.0 pt  oui
+module ×1.0 t=180 ms · tuile 1, valeur                                                       29 min       29 min          =  oui
+module ×1.0 t=180 ms · tuile 2, fond                                                         55.0 %       54.9 %    -0.1 pt  oui
+module ×1.0 t=180 ms · tuile 2, valeur                                                       22 min       22 min          =  oui
+module ×1.0 t=180 ms · tuile 3, fond                                                         22.6 %       22.6 %    +0.0 pt  oui
+module ×1.0 t=180 ms · tuile 3, valeur                                                     45 / 200     45 / 200          =  oui
+module ×1.0 t=3000 ms · anneau, arc balayé (bouts arrondis compris)                          287.7°       288.0°    +0.1 pt  oui
+module ×1.0 t=3000 ms · anneau, chiffre                                                          37           37          =  oui
+module ×1.0 t=3000 ms · tuile 1, fond                                                        75.0 %       75.0 %    +0.0 pt  oui
+module ×1.0 t=3000 ms · tuile 1, valeur                                                      45 min       45 min          =  oui
+module ×1.0 t=3000 ms · tuile 2, fond                                                       100.0 %      100.0 %    +0.0 pt  oui
+module ×1.0 t=3000 ms · tuile 2, valeur                                                      40 min       40 min          =  oui
+module ×1.0 t=3000 ms · tuile 3, fond                                                        60.0 %       59.9 %    -0.1 pt  oui
+module ×1.0 t=3000 ms · tuile 3, valeur                                                   120 / 200    120 / 200          =  oui
+module ×1.3 t=0 ms · anneau, arc balayé (bouts arrondis compris)                               0.0°         0.0°    +0.0 pt  oui
+module ×1.3 t=0 ms · anneau, chiffre                                                              0            0          =  oui
+module ×1.3 t=0 ms · tuile 1, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.3 t=0 ms · tuile 1, valeur                                                          0 min        0 min          =  oui
+module ×1.3 t=0 ms · tuile 2, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.3 t=0 ms · tuile 2, valeur                                                          0 min        0 min          =  oui
+module ×1.3 t=0 ms · tuile 3, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.3 t=0 ms · tuile 3, valeur                                                        0 / 200      0 / 200          =  oui
+module ×1.3 t=180 ms · anneau, arc balayé (bouts arrondis compris)                           212.9°       213.0°    +0.0 pt  oui
+module ×1.3 t=180 ms · anneau, chiffre                                                           27           27          =  oui
+module ×1.3 t=180 ms · tuile 1, fond                                                         48.8 %       48.7 %    -0.0 pt  oui
+module ×1.3 t=180 ms · tuile 1, valeur                                                       29 min       29 min          =  oui
+module ×1.3 t=180 ms · tuile 2, fond                                                         55.0 %       54.9 %    -0.1 pt  oui
+module ×1.3 t=180 ms · tuile 2, valeur                                                       22 min       22 min          =  oui
+module ×1.3 t=180 ms · tuile 3, fond                                                         22.6 %       22.6 %    +0.0 pt  oui
+module ×1.3 t=180 ms · tuile 3, valeur                                                     45 / 200     45 / 200          =  oui
+module ×1.3 t=3000 ms · anneau, arc balayé (bouts arrondis compris)                          287.7°       288.0°    +0.1 pt  oui
+module ×1.3 t=3000 ms · anneau, chiffre                                                          37           37          =  oui
+module ×1.3 t=3000 ms · tuile 1, fond                                                        75.0 %       75.0 %    +0.0 pt  oui
+module ×1.3 t=3000 ms · tuile 1, valeur                                                      45 min       45 min          =  oui
+module ×1.3 t=3000 ms · tuile 2, fond                                                       100.0 %      100.0 %    +0.0 pt  oui
+module ×1.3 t=3000 ms · tuile 2, valeur                                                      40 min       40 min          =  oui
+module ×1.3 t=3000 ms · tuile 3, fond                                                        60.0 %       59.9 %    -0.1 pt  oui
+module ×1.3 t=3000 ms · tuile 3, valeur                                                   120 / 200    120 / 200          =  oui
+module ×1.5 t=0 ms · anneau, arc balayé (bouts arrondis compris)                               0.0°         0.0°    +0.0 pt  oui
+module ×1.5 t=0 ms · anneau, chiffre                                                              0            0          =  oui
+module ×1.5 t=0 ms · tuile 1, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.5 t=0 ms · tuile 1, valeur                                                          0 min        0 min          =  oui
+module ×1.5 t=0 ms · tuile 2, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.5 t=0 ms · tuile 2, valeur                                                          0 min        0 min          =  oui
+module ×1.5 t=0 ms · tuile 3, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×1.5 t=0 ms · tuile 3, valeur                                                        0 / 200      0 / 200          =  oui
+module ×1.5 t=180 ms · anneau, arc balayé (bouts arrondis compris)                           212.9°       213.0°    +0.0 pt  oui
+module ×1.5 t=180 ms · anneau, chiffre                                                           27           27          =  oui
+module ×1.5 t=180 ms · tuile 1, fond                                                         48.8 %       48.7 %    -0.0 pt  oui
+module ×1.5 t=180 ms · tuile 1, valeur                                                       29 min       29 min          =  oui
+module ×1.5 t=180 ms · tuile 2, fond                                                         55.0 %       54.9 %    -0.1 pt  oui
+module ×1.5 t=180 ms · tuile 2, valeur                                                       22 min       22 min          =  oui
+module ×1.5 t=180 ms · tuile 3, fond                                                         22.6 %       22.6 %    +0.0 pt  oui
+module ×1.5 t=180 ms · tuile 3, valeur                                                     45 / 200     45 / 200          =  oui
+module ×1.5 t=3000 ms · anneau, arc balayé (bouts arrondis compris)                          287.7°       288.0°    +0.1 pt  oui
+module ×1.5 t=3000 ms · anneau, chiffre                                                          37           37          =  oui
+module ×1.5 t=3000 ms · tuile 1, fond                                                        75.0 %       75.0 %    +0.0 pt  oui
+module ×1.5 t=3000 ms · tuile 1, valeur                                                      45 min       45 min          =  oui
+module ×1.5 t=3000 ms · tuile 2, fond                                                       100.0 %      100.0 %    +0.0 pt  oui
+module ×1.5 t=3000 ms · tuile 2, valeur                                                      40 min       40 min          =  oui
+module ×1.5 t=3000 ms · tuile 3, fond                                                        60.0 %       59.9 %    -0.1 pt  oui
+module ×1.5 t=3000 ms · tuile 3, valeur                                                   120 / 200    120 / 200          =  oui
+module ×2.0 t=0 ms · anneau, arc balayé (bouts arrondis compris)                               0.0°         0.0°    +0.0 pt  oui
+module ×2.0 t=0 ms · anneau, chiffre                                                              0            0          =  oui
+module ×2.0 t=0 ms · tuile 1, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×2.0 t=0 ms · tuile 1, valeur                                                          0 min        0 min          =  oui
+module ×2.0 t=0 ms · tuile 2, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×2.0 t=0 ms · tuile 2, valeur                                                          0 min        0 min          =  oui
+module ×2.0 t=0 ms · tuile 3, fond                                                            0.0 %        0.0 %    +0.0 pt  oui
+module ×2.0 t=0 ms · tuile 3, valeur                                                        0 / 200      0 / 200          =  oui
+module ×2.0 t=180 ms · anneau, arc balayé (bouts arrondis compris)                           212.9°       213.0°    +0.0 pt  oui
+module ×2.0 t=180 ms · anneau, chiffre                                                           27           27          =  oui
+module ×2.0 t=180 ms · tuile 1, fond                                                         48.8 %       48.7 %    -0.0 pt  oui
+module ×2.0 t=180 ms · tuile 1, valeur                                                       29 min       29 min          =  oui
+module ×2.0 t=180 ms · tuile 2, fond                                                         55.0 %       54.9 %    -0.1 pt  oui
+module ×2.0 t=180 ms · tuile 2, valeur                                                       22 min       22 min          =  oui
+module ×2.0 t=180 ms · tuile 3, fond                                                         22.6 %       22.6 %    +0.0 pt  oui
+module ×2.0 t=180 ms · tuile 3, valeur                                                     45 / 200     45 / 200          =  oui
+module ×2.0 t=3000 ms · anneau, arc balayé (bouts arrondis compris)                          287.7°       288.0°    +0.1 pt  oui
+module ×2.0 t=3000 ms · anneau, chiffre                                                          37           37          =  oui
+module ×2.0 t=3000 ms · tuile 1, fond                                                        75.0 %       75.0 %    +0.0 pt  oui
+module ×2.0 t=3000 ms · tuile 1, valeur                                                      45 min       45 min          =  oui
+module ×2.0 t=3000 ms · tuile 2, fond                                                       100.0 %      100.0 %    +0.0 pt  oui
+module ×2.0 t=3000 ms · tuile 2, valeur                                                      40 min       40 min          =  oui
+module ×2.0 t=3000 ms · tuile 3, fond                                                        60.0 %       59.9 %    -0.1 pt  oui
+module ×2.0 t=3000 ms · tuile 3, valeur                                                   120 / 200    120 / 200          =  oui
+temps_restant ×1.0 t=0 ms · barre 1                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.0 t=0 ms · « N min » 1                                                       0 min        0 min          =  oui
+temps_restant ×1.0 t=0 ms · barre 2                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.0 t=0 ms · « N min » 2                                                       0 min        0 min          =  oui
+temps_restant ×1.0 t=0 ms · barre 3                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.0 t=0 ms · « N min » 3                                                       0 min        0 min          =  oui
+temps_restant ×1.0 t=240 ms · barre 1                                                        14.4 %       14.4 %    +0.0 pt  oui
+temps_restant ×1.0 t=240 ms · « N min » 1                                                    35 min       35 min          =  oui
+temps_restant ×1.0 t=240 ms · barre 2                                                        48.8 %       48.7 %    -0.1 pt  oui
+temps_restant ×1.0 t=240 ms · « N min » 2                                                    10 min       10 min          =  oui
+temps_restant ×1.0 t=240 ms · barre 3                                                        12.2 %       12.2 %    -0.0 pt  oui
+temps_restant ×1.0 t=240 ms · « N min » 3                                                    38 min       38 min          =  oui
+temps_restant ×1.0 t=3000 ms · barre 1                                                       20.0 %       20.0 %    +0.0 pt  oui
+temps_restant ×1.0 t=3000 ms · « N min » 1                                                   48 min       48 min          =  oui
+temps_restant ×1.0 t=3000 ms · barre 2                                                       75.0 %       74.9 %    -0.1 pt  oui
+temps_restant ×1.0 t=3000 ms · « N min » 2                                                   15 min       15 min          =  oui
+temps_restant ×1.0 t=3000 ms · barre 3                                                       22.2 %       22.2 %    +0.0 pt  oui
+temps_restant ×1.0 t=3000 ms · « N min » 3                                                   70 min       70 min          =  oui
+temps_restant ×1.3 t=0 ms · barre 1                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.3 t=0 ms · « N min » 1                                                       0 min        0 min          =  oui
+temps_restant ×1.3 t=0 ms · barre 2                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.3 t=0 ms · « N min » 2                                                       0 min        0 min          =  oui
+temps_restant ×1.3 t=0 ms · barre 3                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.3 t=0 ms · « N min » 3                                                       0 min        0 min          =  oui
+temps_restant ×1.3 t=240 ms · barre 1                                                        14.4 %       14.4 %    +0.0 pt  oui
+temps_restant ×1.3 t=240 ms · « N min » 1                                                    35 min       35 min          =  oui
+temps_restant ×1.3 t=240 ms · barre 2                                                        48.8 %       48.7 %    -0.1 pt  oui
+temps_restant ×1.3 t=240 ms · « N min » 2                                                    10 min       10 min          =  oui
+temps_restant ×1.3 t=240 ms · barre 3                                                        12.2 %       12.2 %    -0.0 pt  oui
+temps_restant ×1.3 t=240 ms · « N min » 3                                                    38 min       38 min          =  oui
+temps_restant ×1.3 t=3000 ms · barre 1                                                       20.0 %       20.0 %    +0.0 pt  oui
+temps_restant ×1.3 t=3000 ms · « N min » 1                                                   48 min       48 min          =  oui
+temps_restant ×1.3 t=3000 ms · barre 2                                                       75.0 %       74.9 %    -0.1 pt  oui
+temps_restant ×1.3 t=3000 ms · « N min » 2                                                   15 min       15 min          =  oui
+temps_restant ×1.3 t=3000 ms · barre 3                                                       22.2 %       22.2 %    +0.0 pt  oui
+temps_restant ×1.3 t=3000 ms · « N min » 3                                                   70 min       70 min          =  oui
+temps_restant ×1.5 t=0 ms · barre 1                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.5 t=0 ms · « N min » 1                                                       0 min        0 min          =  oui
+temps_restant ×1.5 t=0 ms · barre 2                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.5 t=0 ms · « N min » 2                                                       0 min        0 min          =  oui
+temps_restant ×1.5 t=0 ms · barre 3                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×1.5 t=0 ms · « N min » 3                                                       0 min        0 min          =  oui
+temps_restant ×1.5 t=240 ms · barre 1                                                        14.4 %       14.4 %    +0.0 pt  oui
+temps_restant ×1.5 t=240 ms · « N min » 1                                                    35 min       35 min          =  oui
+temps_restant ×1.5 t=240 ms · barre 2                                                        48.8 %       48.7 %    -0.1 pt  oui
+temps_restant ×1.5 t=240 ms · « N min » 2                                                    10 min       10 min          =  oui
+temps_restant ×1.5 t=240 ms · barre 3                                                        12.2 %       12.2 %    -0.0 pt  oui
+temps_restant ×1.5 t=240 ms · « N min » 3                                                    38 min       38 min          =  oui
+temps_restant ×1.5 t=3000 ms · barre 1                                                       20.0 %       20.0 %    +0.0 pt  oui
+temps_restant ×1.5 t=3000 ms · « N min » 1                                                   48 min       48 min          =  oui
+temps_restant ×1.5 t=3000 ms · barre 2                                                       75.0 %       74.9 %    -0.1 pt  oui
+temps_restant ×1.5 t=3000 ms · « N min » 2                                                   15 min       15 min          =  oui
+temps_restant ×1.5 t=3000 ms · barre 3                                                       22.2 %       22.2 %    +0.0 pt  oui
+temps_restant ×1.5 t=3000 ms · « N min » 3                                                   70 min       70 min          =  oui
+temps_restant ×2.0 t=0 ms · barre 1                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×2.0 t=0 ms · « N min » 1                                                       0 min        0 min          =  oui
+temps_restant ×2.0 t=0 ms · barre 2                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×2.0 t=0 ms · « N min » 2                                                       0 min        0 min          =  oui
+temps_restant ×2.0 t=0 ms · barre 3                                                           0.0 %        0.0 %    +0.0 pt  oui
+temps_restant ×2.0 t=0 ms · « N min » 3                                                       0 min        0 min          =  oui
+temps_restant ×2.0 t=240 ms · barre 1                                                        14.4 %       14.4 %    +0.0 pt  oui
+temps_restant ×2.0 t=240 ms · « N min » 1                                                    35 min       35 min          =  oui
+temps_restant ×2.0 t=240 ms · barre 2                                                        48.8 %       48.7 %    -0.1 pt  oui
+temps_restant ×2.0 t=240 ms · « N min » 2                                                    10 min       10 min          =  oui
+temps_restant ×2.0 t=240 ms · barre 3                                                        12.2 %       12.2 %    -0.0 pt  oui
+temps_restant ×2.0 t=240 ms · « N min » 3                                                    38 min       38 min          =  oui
+temps_restant ×2.0 t=3000 ms · barre 1                                                       20.0 %       20.0 %    +0.0 pt  oui
+temps_restant ×2.0 t=3000 ms · « N min » 1                                                   48 min       48 min          =  oui
+temps_restant ×2.0 t=3000 ms · barre 2                                                       75.0 %       74.9 %    -0.1 pt  oui
+temps_restant ×2.0 t=3000 ms · « N min » 2                                                   15 min       15 min          =  oui
+temps_restant ×2.0 t=3000 ms · barre 3                                                       22.2 %       22.2 %    +0.0 pt  oui
+temps_restant ×2.0 t=3000 ms · « N min » 3                                                   70 min       70 min          =  oui
+objectifs ×1.0 t=0 ms · barre jour 1, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.0 t=0 ms · barre jour 2, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.0 t=0 ms · barre jour 3, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.0 t=0 ms · barre jour 4, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.0 t=0 ms · cercle 1, remplissage                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.0 t=0 ms · cercle 2, remplissage                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.0 t=0 ms · sceau, échelle                                                        0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.0 t=340 ms · barre jour 1, hauteur                                              78.4 %       78.1 %    -0.4 pt  oui
+objectifs ×1.0 t=340 ms · barre jour 2, hauteur                                              70.3 %       70.2 %    -0.1 pt  oui
+objectifs ×1.0 t=340 ms · barre jour 3, hauteur                                              56.6 %       56.1 %    -0.4 pt  oui
+objectifs ×1.0 t=340 ms · barre jour 4, hauteur                                              24.0 %       23.7 %    -0.3 pt  oui
+objectifs ×1.0 t=340 ms · cercle 1, remplissage                                              95.8 %       95.4 %    -0.4 pt  oui
+objectifs ×1.0 t=340 ms · cercle 2, remplissage                                              69.1 %       67.0 %    -2.2 pt  oui
+objectifs ×1.0 t=340 ms · sceau, échelle                                                     26.6 %       26.5 %    -0.1 pt  oui
+objectifs ×1.0 t=3000 ms · barre jour 1, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.0 t=3000 ms · barre jour 2, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.0 t=3000 ms · barre jour 3, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.0 t=3000 ms · barre jour 4, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.0 t=3000 ms · cercle 1, remplissage                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.0 t=3000 ms · cercle 2, remplissage                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.0 t=3000 ms · sceau, échelle                                                    66.7 %       66.7 %    +0.0 pt  oui
+objectifs ×1.3 t=0 ms · barre jour 1, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.3 t=0 ms · barre jour 2, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.3 t=0 ms · barre jour 3, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.3 t=0 ms · barre jour 4, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.3 t=0 ms · cercle 1, remplissage                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.3 t=0 ms · cercle 2, remplissage                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.3 t=0 ms · sceau, échelle                                                        0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.3 t=340 ms · barre jour 1, hauteur                                              78.4 %       78.1 %    -0.4 pt  oui
+objectifs ×1.3 t=340 ms · barre jour 2, hauteur                                              70.3 %       70.2 %    -0.1 pt  oui
+objectifs ×1.3 t=340 ms · barre jour 3, hauteur                                              56.6 %       56.1 %    -0.4 pt  oui
+objectifs ×1.3 t=340 ms · barre jour 4, hauteur                                              24.0 %       23.7 %    -0.3 pt  oui
+objectifs ×1.3 t=340 ms · cercle 1, remplissage                                              95.8 %       95.4 %    -0.4 pt  oui
+objectifs ×1.3 t=340 ms · cercle 2, remplissage                                              69.1 %       67.0 %    -2.2 pt  oui
+objectifs ×1.3 t=340 ms · sceau, échelle                                                     26.6 %       26.5 %    -0.1 pt  oui
+objectifs ×1.3 t=3000 ms · barre jour 1, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.3 t=3000 ms · barre jour 2, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.3 t=3000 ms · barre jour 3, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.3 t=3000 ms · barre jour 4, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.3 t=3000 ms · cercle 1, remplissage                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.3 t=3000 ms · cercle 2, remplissage                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.3 t=3000 ms · sceau, échelle                                                    66.7 %       66.7 %    +0.0 pt  oui
+objectifs ×1.5 t=0 ms · barre jour 1, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.5 t=0 ms · barre jour 2, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.5 t=0 ms · barre jour 3, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.5 t=0 ms · barre jour 4, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.5 t=0 ms · cercle 1, remplissage                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.5 t=0 ms · cercle 2, remplissage                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.5 t=0 ms · sceau, échelle                                                        0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×1.5 t=340 ms · barre jour 1, hauteur                                              78.4 %       78.1 %    -0.4 pt  oui
+objectifs ×1.5 t=340 ms · barre jour 2, hauteur                                              70.3 %       70.2 %    -0.1 pt  oui
+objectifs ×1.5 t=340 ms · barre jour 3, hauteur                                              56.6 %       56.1 %    -0.4 pt  oui
+objectifs ×1.5 t=340 ms · barre jour 4, hauteur                                              24.0 %       23.7 %    -0.3 pt  oui
+objectifs ×1.5 t=340 ms · cercle 1, remplissage                                              95.8 %       95.4 %    -0.4 pt  oui
+objectifs ×1.5 t=340 ms · cercle 2, remplissage                                              69.1 %       67.0 %    -2.2 pt  oui
+objectifs ×1.5 t=340 ms · sceau, échelle                                                     26.6 %       26.5 %    -0.1 pt  oui
+objectifs ×1.5 t=3000 ms · barre jour 1, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.5 t=3000 ms · barre jour 2, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.5 t=3000 ms · barre jour 3, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.5 t=3000 ms · barre jour 4, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.5 t=3000 ms · cercle 1, remplissage                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.5 t=3000 ms · cercle 2, remplissage                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×1.5 t=3000 ms · sceau, échelle                                                    66.7 %       66.7 %    +0.0 pt  oui
+objectifs ×2.0 t=0 ms · barre jour 1, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×2.0 t=0 ms · barre jour 2, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×2.0 t=0 ms · barre jour 3, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×2.0 t=0 ms · barre jour 4, hauteur                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×2.0 t=0 ms · cercle 1, remplissage                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×2.0 t=0 ms · cercle 2, remplissage                                                 0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×2.0 t=0 ms · sceau, échelle                                                        0.0 %        0.0 %    +0.0 pt  oui
+objectifs ×2.0 t=340 ms · barre jour 1, hauteur                                              78.4 %       78.1 %    -0.4 pt  oui
+objectifs ×2.0 t=340 ms · barre jour 2, hauteur                                              70.3 %       70.2 %    -0.1 pt  oui
+objectifs ×2.0 t=340 ms · barre jour 3, hauteur                                              56.6 %       56.1 %    -0.4 pt  oui
+objectifs ×2.0 t=340 ms · barre jour 4, hauteur                                              24.0 %       23.7 %    -0.3 pt  oui
+objectifs ×2.0 t=340 ms · cercle 1, remplissage                                              95.8 %       95.4 %    -0.4 pt  oui
+objectifs ×2.0 t=340 ms · cercle 2, remplissage                                              69.1 %       67.0 %    -2.2 pt  oui
+objectifs ×2.0 t=340 ms · sceau, échelle                                                     26.6 %       26.5 %    -0.1 pt  oui
+objectifs ×2.0 t=3000 ms · barre jour 1, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×2.0 t=3000 ms · barre jour 2, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×2.0 t=3000 ms · barre jour 3, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×2.0 t=3000 ms · barre jour 4, hauteur                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×2.0 t=3000 ms · cercle 1, remplissage                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×2.0 t=3000 ms · cercle 2, remplissage                                            100.0 %      100.0 %    +0.0 pt  oui
+objectifs ×2.0 t=3000 ms · sceau, échelle                                                    66.7 %       66.7 %    +0.0 pt  oui
+rangee_haut ×1.0 t=0 ms · nombre de la flamme                                                     9            9          =  oui
+rangee_haut ×1.0 t=100 ms · nombre de la flamme                                                  11           11          =  oui
+rangee_haut ×1.0 t=3000 ms · nombre de la flamme                                                 12           12          =  oui
+rangee_haut ×1.3 t=0 ms · nombre de la flamme                                                     9            9          =  oui
+rangee_haut ×1.3 t=100 ms · nombre de la flamme                                                  11           11          =  oui
+rangee_haut ×1.3 t=3000 ms · nombre de la flamme                                                 12           12          =  oui
+rangee_haut ×1.5 t=0 ms · nombre de la flamme                                                     9            9          =  oui
+rangee_haut ×1.5 t=100 ms · nombre de la flamme                                                  11           11          =  oui
+rangee_haut ×1.5 t=3000 ms · nombre de la flamme                                                 12           12          =  oui
+rangee_haut ×2.0 t=0 ms · nombre de la flamme                                                     9            9          =  oui
+rangee_haut ×2.0 t=100 ms · nombre de la flamme                                                  11           11          =  oui
+rangee_haut ×2.0 t=3000 ms · nombre de la flamme                                                 12           12          =  oui
+
+264 mesures, 0 hors tolérance (±5 pt ; textes exacts).

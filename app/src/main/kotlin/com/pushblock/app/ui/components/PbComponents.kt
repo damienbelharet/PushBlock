@@ -189,7 +189,7 @@ fun PbFab(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifi
 @Composable
 fun PbProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(PbDims.BarRadius)
-    Box(modifier.fillMaxWidth().height(PbDims.BarHeight).clip(shape).background(PbColors.Track)) {
+    Box(modifier.fillMaxWidth().height(PbDims.BarHeight).testTag("progress_bar").clip(shape).background(PbColors.Track)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(PbDims.BarHeight).clip(shape).background(color))
     }
 }

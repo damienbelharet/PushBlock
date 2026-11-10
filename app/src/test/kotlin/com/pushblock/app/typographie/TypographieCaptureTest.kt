@@ -69,9 +69,22 @@ class TypographieCaptureTest {
 
         /** Inventaire de TOUS les textes rendus (écran, échelle, texte, famille réellement appliquée, chiffres, débordements, chevauchements). */
         @org.junit.AfterClass @JvmStatic fun writeInventory() {
-            val dir = java.io.File("../docs/ref/typographie").also { it.mkdirs() }
+            // Toutes les sorties vont dans `app/build/typographie` : les références `docs/ref/typographie` ne changent que sur demande explicite (jamais écrites par la suite).
+            val dir = java.io.File(OUT).also { it.mkdirs() }
             java.io.File(dir, "inventaire_$PHASE.tsv").writeText("écran\téchelle\tfamille\tchiffres\tdrapeaux\ttexte\n" + lines.sorted().joinToString("\n") + "\n")
+            // Contrôle : aucune ligne « chevauche » absente de l'inventaire COMMITÉ (docs/ref/typographie/inventaire_apres.tsv) : un nouveau chevauchement fait échouer.
+            if (PHASE == "apres") {
+                val committed = java.io.File("../docs/ref/typographie/inventaire_apres.tsv")
+                if (committed.exists()) {
+                    val known = committed.readLines().filter { it.contains("chevauche") }.toSet()
+                    val added = lines.filter { it.contains("chevauche") && it !in known }.sorted()
+                    org.junit.Assert.assertTrue("chevauchements absents de docs/ref/typographie/inventaire_apres.tsv :\n" + added.joinToString("\n"), added.isEmpty())
+                }
+            }
         }
+
+        /** Dossier de sortie des captures, de l'inventaire et des planches (relatif au module `app`). */
+        const val OUT = "build/typographie"
     }
 
     @get:Rule val rule = createComposeRule()
@@ -151,7 +164,7 @@ class TypographieCaptureTest {
             scale.floatValue = s
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(1_500, ignoreFrameDuration = true)
-            captureScreenRoboImage("../docs/ref/typographie/$PHASE/${name}_x${sx(s)}.png")
+            captureScreenRoboImage("$OUT/$PHASE/${name}_x${sx(s)}.png")
             analyze(name, s)
         }
     }

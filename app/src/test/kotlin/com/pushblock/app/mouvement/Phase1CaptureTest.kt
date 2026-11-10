@@ -435,7 +435,7 @@ class Phase1CaptureTest {
     }
 
     companion object {
-        private const val OUT = "../docs/ref/mouvement/phase1"
+        private const val OUT = "build/docs-ref/mouvement/phase1"
         private val records = mutableListOf<String>()
         @Synchronized fun record(json: String) { records += json }
 

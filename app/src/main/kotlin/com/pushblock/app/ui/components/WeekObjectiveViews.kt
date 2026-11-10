@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.pushblock.app.mouvement.HomeCascade
+import com.pushblock.app.ui.theme.PbMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,7 +56,7 @@ private fun stateWord(d: ObjectiveDay) = when (d.state) {
  * rempli avant minuit), à venir et sans données = gris #333537. [letters] : L M M J V S D dessous, disque #333537 derrière celle du jour.
  */
 @Composable
-fun ObjectiveBars(objective: WeekObjective, letters: Boolean, modifier: Modifier = Modifier) {
+fun ObjectiveBars(objective: WeekObjective, letters: Boolean, modifier: Modifier = Modifier, reveal: Reveal = Reveal.Settled, memoryKey: String? = null) {
     val days = objective.days
     val description = days.mapIndexed { i, d -> "${WeekObjective.WEEKDAYS[i]} : ${stateWord(d)}" }.joinToString(", ")
     Row(modifier.semantics { contentDescription = description }, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -61,9 +64,16 @@ fun ObjectiveBars(objective: WeekObjective, letters: Boolean, modifier: Modifier
             Column(Modifier.size(12.dp, if (letters) 38.dp + LetterRow else 38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val shape = RoundedCornerShape(6.dp)
                 val bar = Modifier.size(12.dp, 38.dp).clip(shape)
+                // Montée depuis le bas ([PbMotion.BarRise]), une barre après l'autre ([PbMotion.Stagger]) ; « aujourd'hui » (contour), « à venir » et sans données sont posés.
+                // Aux apparitions suivantes, seule une barre dont l'état a changé (à venir → validé…) monte ; les autres sont posées.
+                val risen = d.state == ObjectiveDayState.VALID || d.state == ObjectiveDayState.FAILED
+                val rise = rememberGauge(
+                    memoryKey?.let { "$it:$i" }, if (risen) 1f else 0f, 0f,
+                    reveal.at(HomeCascade.staggerOffset(i)).p(PbMotion.BarRise, PbMotion.Decelerate), PbMotion.BarRise,
+                ).fraction
                 when (d.state) {
-                    ObjectiveDayState.VALID -> Box(bar.background(PbColors.AccentBlue))
-                    ObjectiveDayState.FAILED -> Box(bar.background(PbColors.UsageRed))
+                    ObjectiveDayState.VALID -> RisingBar(bar, PbColors.AccentBlue, rise)
+                    ObjectiveDayState.FAILED -> RisingBar(bar, PbColors.UsageRed, rise)
                     ObjectiveDayState.TODAY -> Box(bar.border(2.dp, PbColors.Track, shape))
                     ObjectiveDayState.FUTURE, ObjectiveDayState.NO_DATA -> Box(bar.background(PbColors.Track))
                 }
@@ -87,6 +97,12 @@ fun ObjectiveBars(objective: WeekObjective, letters: Boolean, modifier: Modifier
             }
         }
     }
+}
+
+/** Barre pleine à [rise] (0..1) de sa hauteur, du bas vers le haut ; à 1 : identique au fond plein. */
+@Composable
+private fun RisingBar(bar: Modifier, color: androidx.compose.ui.graphics.Color, rise: Float) {
+    Box(bar) { Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(rise.coerceIn(0f, 1f)).background(color)) }
 }
 
 /** Hauteur de la ligne de lettres (celle du disque du jour, 19 dp comme dans le hub). */

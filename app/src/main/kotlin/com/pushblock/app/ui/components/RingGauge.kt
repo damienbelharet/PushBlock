@@ -5,12 +5,16 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.rememberUpdatedState
+import com.pushblock.app.ui.theme.PbMotion
+import com.pushblock.app.xp.FrNumber
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.paddingFrom
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -60,9 +64,12 @@ enum class RingStyle(val progress: Color, val bottomLabel: Color) {
 @Composable
 fun RingGauge(
     ring: RingUiState, diameter: Dp, modifier: Modifier = Modifier, disabled: Boolean = false,
-    style: RingStyle = RingStyle.DAILY, onClick: (() -> Unit)? = null,
+    style: RingStyle = RingStyle.DAILY, onClick: (() -> Unit)? = null, reveal: Reveal = Reveal.Settled, memoryKey: String? = null,
 ) {
-    val progress = animateFloatAsState(ring.fraction, label = "ring")
+    // Arc et chiffre : UN SEUL avancement (GaugeFill) à l'apparition ; ensuite, une valeur qui change est suivie de l'ancienne à la nouvelle.
+    // L'arc est plafonné à 100 % (fraction bornée), le chiffre va jusqu'à la vraie valeur.
+    val shown = rememberGauge(memoryKey, ring.fraction, ring.value.toFloat(), reveal.p(PbMotion.GaugeFill, PbMotion.Decelerate))
+    val progress = rememberUpdatedState(shown.fraction)
     val accent = if (disabled) PbColors.Outline else style.progress
     val bottomColor = (if (disabled) PbColors.Outline else style.bottomLabel).toArgb()
     val topColor = PbColors.RingLabelTop.toArgb()
@@ -92,17 +99,21 @@ fun RingGauge(
         // Taille fixée par le diamètre (px exacts, indépendants de l'échelle de police) : le nombre ne peut jamais déborder.
         // La capitale du chiffre fait 12,7 % de D ; sa ligne de base est à 0,0635 D sous le centre (chiffre centré sur l'anneau).
         val density = LocalDensity.current
+        // Taille et largeur calculées sur la valeur FINALE : le chiffre qui défile ne change ni la taille ni la place du texte (aligné à droite dans la largeur finale).
         val digits = ring.value.toString().length
         val shrink = if (digits <= 4) 1f else 4f / digits
         val size = with(density) { (diameter * DIGIT_RATIO * shrink).toSp() }
-        BasicText(
-            "${ring.value}",
-            Modifier.paddingFrom(FirstBaseline, before = diameter * (0.5f + DIGIT_CAP_RATIO / 2f * shrink)),
-            style = TextStyle(
-                fontFamily = HealthDigit, fontSize = size, color = PbColors.RingDigit, fontFeatureSettings = TNUM,
-            ),
-            maxLines = 1, softWrap = false,
-        )
+        val digitModifier = Modifier.paddingFrom(FirstBaseline, before = diameter * (0.5f + DIGIT_CAP_RATIO / 2f * shrink))
+        val digitStyle = TextStyle(fontFamily = HealthDigit, fontSize = size, color = PbColors.RingDigit, fontFeatureSettings = TNUM)
+        // Largeur du texte FINAL mesurée (un seul texte à l'écran : pas de texte invisible superposé que le détecteur de chevauchement relèverait).
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val finalWidth = with(density) { measurer.measure(FrNumber.format(ring.value), digitStyle, maxLines = 1, softWrap = false).size.width.toDp() }
+        Box(Modifier.width(finalWidth)) {
+            BasicText(
+                FrNumber.format(shown.number.roundToInt()), digitModifier.align(Alignment.TopEnd),
+                style = digitStyle, maxLines = 1, softWrap = false,
+            )
+        }
     }
 }
 

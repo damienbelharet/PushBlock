@@ -19,7 +19,14 @@ data class TileUiState(
     val fill: Float,
     val rewarded: Boolean = false,
     val noData: Boolean = false,
-)
+    /** Valeur structurée (nombre qui défile) ; null = texte fixe [value]. Toujours cohérente : `shown.text() == value`. */
+    val shown: TileValue? = null,
+) {
+    companion object {
+        fun of(tone: TileTone, icon: TileIcon, v: TileValue, label: String, fill: Float, rewarded: Boolean = false, noData: Boolean = false) =
+            TileUiState(tone, icon, v.text(), label, fill, rewarded, noData, v)
+    }
+}
 
 /** État d'un anneau : [value] pompes sur [goal]. */
 data class RingUiState(val value: Int, val goal: Int, val topLabel: String) {
@@ -59,8 +66,10 @@ object HomeTiles {
     private fun budgetLeft(usedMs: Long, limitMs: Long): Float =
         if (limitMs <= 0L) 0f else (1f - usedMs.toFloat() / limitMs).coerceIn(0f, 1f)
 
-    fun screenToday(i: HomeTilesInput): TileUiState = TileUiState(
-        TileTone.PURPLE, TileIcon.SCREEN, HomeLogic.durationLabel(i.screenTodayMs), "Écran du jour",
+    private fun minutesOf(ms: Long): Int = (ms.coerceAtLeast(0L) / 60_000L).toInt()
+
+    fun screenToday(i: HomeTilesInput): TileUiState = TileUiState.of(
+        TileTone.PURPLE, TileIcon.SCREEN, TileValue.Duration(minutesOf(i.screenTodayMs)), "Écran du jour",
         fill = budgetLeft(i.screenTodayMs, i.screenLimitMs),
         rewarded = i.minuteOfDay >= SCREEN_SEAL_HOUR * 60 && i.screenLimitMs > 0L && i.screenTodayMs < i.screenLimitMs,
     )
@@ -75,12 +84,13 @@ object HomeTiles {
             ?: return TileUiState(TileTone.GRAY, TileIcon.APP, "—", "Appli", fill = 0f, noData = true)
         val t = HomeLogic.appTile(app)
         return when {
-            app.jokerActive -> TileUiState(TileTone.AMBER, TileIcon.APP, t.value, t.label, fill = t.gauge)
-            app.blocked -> TileUiState(TileTone.RED, TileIcon.APP, t.value, t.label, fill = 0f)
+            app.jokerActive -> TileUiState.of(TileTone.AMBER, TileIcon.APP, TileValue.Fixed(t.value), t.label, fill = t.gauge)
+            app.blocked -> TileUiState.of(TileTone.RED, TileIcon.APP, TileValue.Fixed(t.value), t.label, fill = 0f)
             else -> {
                 val left = 1f - app.fraction
-                TileUiState(
-                    if (left > AMBER_REMAINING) TileTone.GREEN else TileTone.AMBER, TileIcon.APP, t.value, t.label,
+                TileUiState.of(
+                    if (left > AMBER_REMAINING) TileTone.GREEN else TileTone.AMBER, TileIcon.APP,
+                    TileValue.Minutes(HomeLogic.minutesCeil(app.remainingMs).toInt()), t.label,
                     fill = left, rewarded = i.challengesToday > 0,
                 )
             }
@@ -90,9 +100,9 @@ object HomeTiles {
     fun jokers(i: HomeTilesInput): TileUiState {
         val label = "Jokers"
         if (i.jokersTotal <= 0) return TileUiState(TileTone.GRAY, TileIcon.JOKER, "0", label, fill = 0f, noData = true)
-        val value = HomeLogic.jokersLabel(i.jokersLeft)
-        if (i.jokersLeft <= 0) return TileUiState(TileTone.GRAY, TileIcon.JOKER, value, label, fill = 0f)
-        return TileUiState(
+        val value = TileValue.Jokers(i.jokersLeft)
+        if (i.jokersLeft <= 0) return TileUiState.of(TileTone.GRAY, TileIcon.JOKER, value, label, fill = 0f)
+        return TileUiState.of(
             TileTone.BLUE, TileIcon.JOKER, value, label,
             fill = (i.jokersLeft.toFloat() / i.jokersTotal).coerceIn(0f, 1f), rewarded = i.weekJokersUsed == 0,
         )
@@ -101,35 +111,35 @@ object HomeTiles {
     fun averageScreen(i: HomeTilesInput): TileUiState {
         val label = "Écran moy./jour"
         if (i.weekAverageScreenMs <= 0L) return TileUiState(TileTone.GRAY, TileIcon.AVERAGE, "—", label, fill = 0f, noData = true)
-        return TileUiState(
-            TileTone.PURPLE, TileIcon.AVERAGE, HomeLogic.durationLabel(i.weekAverageScreenMs), label,
+        return TileUiState.of(
+            TileTone.PURPLE, TileIcon.AVERAGE, TileValue.Duration(minutesOf(i.weekAverageScreenMs)), label,
             fill = budgetLeft(i.weekAverageScreenMs, i.screenLimitMs),
             rewarded = i.screenLimitMs > 0L && i.weekAverageScreenMs < i.screenLimitMs,
         )
     }
 
     fun challengesToday(i: HomeTilesInput): TileUiState =
-        TileUiState(TileTone.TEAL, TileIcon.CHALLENGES, "${i.challengesToday}", "Défis du jour", fill = 1f)
+        TileUiState.of(TileTone.TEAL, TileIcon.CHALLENGES, TileValue.Count(i.challengesToday), "Défis du jour", fill = 1f)
 
     fun weekPushUps(i: HomeTilesInput): TileUiState {
         val label = "Pompes semaine"
-        if (i.weekGoal <= 0) return TileUiState(TileTone.GRAY, TileIcon.PUSHUPS, "${i.weekPushUps}", label, fill = 0f, noData = true)
-        return TileUiState(
-            TileTone.SKY, TileIcon.PUSHUPS, "${i.weekPushUps} / ${i.weekGoal}", label,
+        if (i.weekGoal <= 0) return TileUiState.of(TileTone.GRAY, TileIcon.PUSHUPS, TileValue.Count(i.weekPushUps), label, fill = 0f, noData = true)
+        return TileUiState.of(
+            TileTone.SKY, TileIcon.PUSHUPS, TileValue.CountOf(i.weekPushUps, i.weekGoal), label,
             fill = (i.weekPushUps.toFloat() / i.weekGoal).coerceIn(0f, 1f), rewarded = i.weekPushUps >= i.weekGoal,
         )
     }
 
     /** Fond plein ; sceau quand la série en cours égale ou bat le record (et n'est pas nulle). */
-    fun streak(i: HomeTilesInput): TileUiState = TileUiState(
-        TileTone.ORANGE, TileIcon.FLAME, "${i.streak} j", "Série", fill = 1f,
+    fun streak(i: HomeTilesInput): TileUiState = TileUiState.of(
+        TileTone.ORANGE, TileIcon.FLAME, TileValue.Count(i.streak, " j"), "Série", fill = 1f,
         rewarded = i.streak > 0 && i.streak >= i.bestStreak,
     )
 
     /** Fond plein, jamais de sceau ; record à 0 = sans donnée. */
     fun bestStreak(i: HomeTilesInput): TileUiState =
         if (i.bestStreak <= 0) TileUiState(TileTone.GRAY, TileIcon.TROPHY, "—", "Meilleure série", fill = 0f, noData = true)
-        else TileUiState(TileTone.AMBER_DARK, TileIcon.TROPHY, "${i.bestStreak} j", "Meilleure série", fill = 1f)
+        else TileUiState.of(TileTone.AMBER_DARK, TileIcon.TROPHY, TileValue.Count(i.bestStreak, " j"), "Meilleure série", fill = 1f)
 
     fun of(id: HomeTileId, i: HomeTilesInput): TileUiState = when (id) {
         HomeTileId.SCREEN_TODAY -> screenToday(i)

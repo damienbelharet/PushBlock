@@ -62,7 +62,7 @@ class LevelUpCaptureTest {
 
     private val scales = listOf(1.0f, 1.3f, 1.5f, 2.0f)
     private val density get() = rule.density.density
-    private val out = "../docs/ref/levelup/captures"
+    private val out = "build/docs-ref/levelup/captures"
 
     private val tlState = mutableStateOf(LevelUpTimeline(7, 8))
     private val tState = mutableLongStateOf(0L)
