@@ -63,7 +63,7 @@ class ProgressValidationTest {
         assertEquals(listOf(false, false, true, true, true, false, false), m.bars.map { it.reached })
         // le graphique, les rangées, la seconde ligne et la phrase comptent les mêmes jours
         assertEquals(m.bars.count { it.reached }, 3)
-        assertEquals("Tu es resté sous ta limite 3 jours sur 4, pour un total de 7h 30min.", m.coaching)
+        assertEquals("Tu es resté sous ta limite 3 jours sur 4, pour un total de 7 h 30 min.", m.coaching)
         assertEquals(listOf(false, false, false, true, true, true, false).reversed().drop(0).size, m.rows.size)
         // la ligne d'objectif affiche la limite actuelle
         assertEquals(2 * h, m.goal)
@@ -127,9 +127,9 @@ class ProgressValidationTest {
         val current = m.rows.first()
         assertEquals("Cette semaine", current.label)
         assertTrue(current.reached) // période en cours scellée, comme « This month » de energy_a
-        assertEquals(listOf("1", "h", " ", "48", "min"), current.parts.map { it.text })
+        assertEquals(listOf("1", " h ", "48", " min"), current.parts.map { it.text })
         assertEquals("Sous la limite 4 jours", current.subtitle) // les jours pris individuellement : aujourd'hui jamais validé
-        assertEquals(listOf("1", "h", " ", "48", "min"), ProgressModel.build(screen(*days, today to screenDay(5 * h, null)), Span.WEEK, 0, today).bigParts.map { it.text })
+        assertEquals(listOf("1", " h ", "48", " min"), ProgressModel.build(screen(*days, today to screenDay(5 * h, null)), Span.WEEK, 0, today).bigParts.map { it.text })
         // aujourd'hui fait basculer l'agrégat : (4 × 1 h + 8 h) / 5 = 2 h 24 ≥ 2 h → période non scellée, bien que 4 jours clos soient validés
         val over = ProgressModel.build(screen(*days, today to screenDay(8 * h, null)), Span.MONTH, 0, today).rows.first()
         assertFalse(over.reached)

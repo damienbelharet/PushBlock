@@ -34,7 +34,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import androidx.datastore.preferences.core.edit
+import com.pushblock.app.xp.journeyDataStore
 import org.junit.Before
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -152,7 +157,24 @@ class LevelUpScreenTest {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w448dp-h997dp-xxhdpi")
 class LevelUpHostTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /**
+     * Tous ces dépôts sont des singletons de processus, partagés avec les autres tests du JVM : une montée réelle laissée à l'écran (`LevelUpController.request`,
+     * non « debug ») retiendrait l'apparition de tout écran qui lit la retenue de « LEVEL UP ! » (hub Progrès, Accueil), et le dernier niveau vu / l'XP restent remplis.
+     * Le nettoyage se fait APRÈS la destruction de la composition (règle extérieure d'une [RuleChain]) : un `@After` s'exécute pendant que l'hôte est encore composé,
+     * et sa coroutine ré-affichait la montée juste après la remise à zéro (constaté : nouvelle requête 7 → 8 d'identifiant 5 après le nettoyage).
+     */
+    private val cleanup = object : ExternalResource() {
+        override fun after() = runBlocking {
+            LevelUpController.resetForTest()
+            XpRepository.flush(); LevelSeenRepository.flush()
+            context.journeyDataStore.edit { it.clear() }
+            XpRepository.resetForTest(); LevelSeenRepository.resetForTest()
+        }
+    }
+    @get:Rule val chain: TestRule = RuleChain.outerRule(cleanup).around(compose)
+    private val rule get() = compose
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val onHome = mutableStateOf(true)
 

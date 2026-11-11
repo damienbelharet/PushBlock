@@ -9,11 +9,10 @@ import android.widget.Toast
 import androidx.compose.runtime.DisposableEffect
 import com.pushblock.app.home.ProtectionBanner
 import com.pushblock.app.ui.components.AlertCard
+import com.pushblock.app.ui.components.StableText
 import com.pushblock.app.ui.components.LevelBadge
 import com.pushblock.app.mouvement.XpFillFrame
 import com.pushblock.app.ui.components.rememberXpFill
-import com.pushblock.app.levelup.LevelUpController
-import com.pushblock.app.xp.LevelSeenRepository
 import com.pushblock.app.xp.XpSurface
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.xp.XpState
@@ -174,10 +173,7 @@ fun HomeScreen(
     // La barre part de la dernière valeur vue sur l'Accueil (mémoire persistée, distincte de celle du Parcours), en couleur du rang.
     // Tant qu'un « LEVEL UP ! » est à jouer ou affiché par-dessus (niveau actuel au-dessus du dernier niveau vu, ou chargement du « vu » en cours), la
     // barre reste FIGÉE à l'ancienne valeur ; à la fermeture elle repart de 0 dans la couleur du nouveau rang. Mémoire écrite après cette animation.
-    val levelSeen by LevelSeenRepository.state.collectAsStateWithLifecycle()
-    val levelUpRequest by LevelUpController.request.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { LevelSeenRepository.ensureLoaded(context) }
-    val holdForLevelUp = levelSeen == null || levelSeen?.pending(xp.level) != null || levelUpRequest?.debug == false
+    val holdForLevelUp = rememberLevelUpHold()
     val shownXp = rememberXpFill(XpSurface.HOME, xp, hold = holdForLevelUp)
     // Apparition des éléments G (docs/PLAN_mouvement.md §21) : la cascade ne joue qu'UNE fois par session (ViewModel de l'activité) ; onglet, sous-écran et retour
     // du fond ne la rejouent pas. « LEVEL UP ! » (ou chargement de la dernière série vue) retient tout ce qui va s'animer au début de chaque entrée sur l'Accueil.
@@ -497,14 +493,12 @@ private fun TimeLeftRow(app: AppRow, reveal: Reveal) {
             } else if (app.blocked) {
                 PbBadge("Bloquée — défi requis", BadgeKind.ERROR)
             } else {
-                // TalkBack lit la valeur FINALE, jamais l'image courante.
+                // Format unique des durées (durationLabel) ; mise en page sur le texte FINAL (le « / seuil » ne bouge pas) ; TalkBack lit la valeur FINALE.
+                val numberStyle = tnumStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = PbColors.TextPrimary).toSpanStyle()
+                fun minutesText(n: Int) = androidx.compose.ui.text.AnnotatedString(HomeLogic.durationLabel(n * 60_000L), numberStyle)
+                StableText(minutesText(shown.number.roundToInt()), minutesText(remaining))
                 Text(
-                    "${FrNumber.format(shown.number.roundToInt())} min", Modifier.semantics { contentDescription = "${FrNumber.format(remaining)} min" },
-                    style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                    color = PbColors.TextPrimary, maxLines = 1, softWrap = false,
-                )
-                Text(
-                    " / ${app.thresholdMs / 60_000L} min", style = tnumStyle(), fontSize = 14.sp, color = PbColors.TextSecondary,
+                    " / ${HomeLogic.durationLabel(app.thresholdMs / 60_000L * 60_000L)}", style = tnumStyle(), fontSize = 14.sp, color = PbColors.TextSecondary,
                     maxLines = 1, softWrap = false,
                 )
             }

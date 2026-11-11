@@ -142,13 +142,13 @@ class HomeCascadeTest {
     @Test fun durationsAreWholeMinutesInTheSingleFormatAtEveryFrame() {
         val v = TileValue.Duration(118)
         val labels = (0..10).map { v.text((it / 10f * v.number).let { x -> Math.round(x).toInt() }) }
-        assertEquals("0 min", labels.first())
-        assertEquals("1 h 58 min", labels.last())
+        assertEquals("0 min", labels.first())
+        assertEquals("1 h 58 min", labels.last())
         // chaque image est une durée entière du format unique
         for (m in 0..118) assertEquals(HomeLogic.durationLabel(m * 60_000L), v.text(m))
-        assertEquals("59 min", v.text(59))
-        assertEquals("1 h", v.text(60))
-        assertEquals("1 h 01 min", v.text(61))
+        assertEquals("59 min", v.text(59))
+        assertEquals("1 h", v.text(60))
+        assertEquals("1 h 01 min", v.text(61))
     }
 
     @Test fun onlyTheNumeratorScrollsAndFrNumberIsAppliedAtEveryFrame() {
@@ -175,9 +175,9 @@ class HomeCascadeTest {
             val shown = tile.shown ?: continue
             assertEquals("tuile $id", tile.value, shown.text())
         }
-        assertEquals("1 h 58 min", HomeTiles.screenToday(input).value)
-        assertEquals("58 min", HomeTiles.blockedApp(input).value)
-        assertEquals("1 h 33 min", HomeTiles.averageScreen(input).value)
+        assertEquals("1 h 58 min", HomeTiles.screenToday(input).value)
+        assertEquals("58 min", HomeTiles.blockedApp(input).value) // temps restant : format unique, comme le reste
+        assertEquals("1 h 33 min", HomeTiles.averageScreen(input).value)
         assertEquals("1 234 / 2 000", HomeTiles.weekPushUps(input).value)
         assertEquals("2 restants", HomeTiles.jokers(input).value)
     }

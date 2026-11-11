@@ -1,0 +1,435 @@
+Mesure                                                        | Référence | PushBlock | Écart
+×1.0 t=0 ms screen valeur                                     | 0_min | 0_min | = 
+×1.0 t=0 ms screen largeur de la valeur                       | 450 px | 450 px | +0 px 
+×1.0 t=0 ms screen barre 1                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms screen barre 2                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms screen barre 3                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms screen barre 4                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms screen barre 5                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms screen barre 6                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms screen barre 7                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms app:com.instagram.android valeur                  | 0_min | 0_min | = 
+×1.0 t=0 ms app:com.instagram.android largeur de la valeur    | 296 px | 296 px | +0 px 
+×1.0 t=0 ms app:com.instagram.android barre 1                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms app:com.instagram.android barre 2                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms app:com.instagram.android barre 3                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms app:com.instagram.android barre 4                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms app:com.instagram.android barre 5                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms app:com.instagram.android barre 6                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms app:com.instagram.android barre 7                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms pushups valeur                                    | 0 pompes | 0 pompes | = 
+×1.0 t=0 ms pushups largeur de la valeur                      | 355 px | 355 px | +0 px 
+×1.0 t=0 ms pushups barre 1                                   | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms pushups barre 2                                   | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms pushups barre 3                                   | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms pushups barre 4                                   | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms pushups barre 5                                   | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms pushups barre 6                                   | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms pushups barre 7                                   | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms streak valeur                                     | 0 j | 0 j | = 
+×1.0 t=0 ms streak largeur de la valeur                       | 99 px | 99 px | +0 px 
+×1.0 t=0 ms streak barre 1                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms streak barre 2                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms streak barre 3                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms streak barre 4                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms streak barre 5                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms streak barre 6                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=0 ms streak barre 7                                    | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms screen valeur                                   | 1_h_24_min | 1_h_24_min | = 
+×1.0 t=100 ms screen largeur de la valeur                     | 450 px | 450 px | +0 px 
+×1.0 t=100 ms screen barre 1                                  | 23.5 px | 24 px | +0.4 pt 
+×1.0 t=100 ms screen barre 2                                  | 41.5 px | 42 px | +0.4 pt 
+×1.0 t=100 ms screen barre 3                                  | 74.1 px | 75 px | +0.7 pt 
+×1.0 t=100 ms screen barre 4                                  | 9.6 px | 10 px | +0.3 pt 
+×1.0 t=100 ms screen barre 5                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms screen barre 6                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms screen barre 7                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms app:com.instagram.android valeur                | 22_min | 22_min | = 
+×1.0 t=100 ms app:com.instagram.android largeur de la valeur  | 296 px | 296 px | +0 px 
+×1.0 t=100 ms app:com.instagram.android barre 1               | 47.5 px | 48 px | +0.4 pt 
+×1.0 t=100 ms app:com.instagram.android barre 2               | 31.4 px | 32 px | +0.4 pt 
+×1.0 t=100 ms app:com.instagram.android barre 3               | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms app:com.instagram.android barre 4               | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms app:com.instagram.android barre 5               | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms app:com.instagram.android barre 6               | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms app:com.instagram.android barre 7               | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms pushups valeur                                  | 0 pompes | 0 pompes | = 
+×1.0 t=100 ms pushups largeur de la valeur                    | 355 px | 355 px | +0 px 
+×1.0 t=100 ms pushups barre 1                                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms pushups barre 2                                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms pushups barre 3                                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms pushups barre 4                                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms pushups barre 5                                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms pushups barre 6                                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms pushups barre 7                                 | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms streak valeur                                   | 0 j | 0 j | = 
+×1.0 t=100 ms streak largeur de la valeur                     | 99 px | 99 px | +0 px 
+×1.0 t=100 ms streak barre 1                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms streak barre 2                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms streak barre 3                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms streak barre 4                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms streak barre 5                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms streak barre 6                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=100 ms streak barre 7                                  | 0.0 px | 0 px | +0.0 pt 
+×1.0 t=3000 ms screen valeur                                  | 1_h_58_min | 1_h_58_min | = 
+×1.0 t=3000 ms screen largeur de la valeur                    | 450 px | 450 px | +0 px 
+×1.0 t=3000 ms screen barre 1                                 | 30.0 px | 30 px | +0.0 pt 
+×1.0 t=3000 ms screen barre 2                                 | 59.0 px | 59 px | +0.0 pt 
+×1.0 t=3000 ms screen barre 3                                 | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms screen barre 4                                 | 40.0 px | 40 px | +0.0 pt 
+×1.0 t=3000 ms screen barre 5                                 | 99.0 px | 99 px | +0.0 pt 
+×1.0 t=3000 ms screen barre 6                                 | 27.0 px | 27 px | +0.0 pt 
+×1.0 t=3000 ms screen barre 7                                 | 78.0 px | 78 px | +0.0 pt 
+×1.0 t=3000 ms app:com.instagram.android valeur               | 45_min | 45_min | = 
+×1.0 t=3000 ms app:com.instagram.android largeur de la valeur | 296 px | 296 px | +0 px 
+×1.0 t=3000 ms app:com.instagram.android barre 1              | 84.0 px | 84 px | +0.0 pt 
+×1.0 t=3000 ms app:com.instagram.android barre 2              | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms app:com.instagram.android barre 3              | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms app:com.instagram.android barre 4              | 114.0 px | 114 px | +0.0 pt 
+×1.0 t=3000 ms app:com.instagram.android barre 5              | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms app:com.instagram.android barre 6              | 56.0 px | 56 px | +0.0 pt 
+×1.0 t=3000 ms app:com.instagram.android barre 7              | 85.0 px | 85 px | +0.0 pt 
+×1.0 t=3000 ms pushups valeur                                 | 37 pompes | 37 pompes | = 
+×1.0 t=3000 ms pushups largeur de la valeur                   | 355 px | 355 px | +0 px 
+×1.0 t=3000 ms pushups barre 1                                | 48.0 px | 48 px | +0.0 pt 
+×1.0 t=3000 ms pushups barre 2                                | 65.0 px | 65 px | +0.0 pt 
+×1.0 t=3000 ms pushups barre 3                                | 81.0 px | 81 px | +0.0 pt 
+×1.0 t=3000 ms pushups barre 4                                | 98.0 px | 98 px | +0.0 pt 
+×1.0 t=3000 ms pushups barre 5                                | 115.0 px | 115 px | +0.0 pt 
+×1.0 t=3000 ms pushups barre 6                                | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms pushups barre 7                                | 89.0 px | 89 px | +0.0 pt 
+×1.0 t=3000 ms streak valeur                                  | 4 j | 4 j | = 
+×1.0 t=3000 ms streak largeur de la valeur                    | 99 px | 99 px | +0 px 
+×1.0 t=3000 ms streak barre 1                                 | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms streak barre 2                                 | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms streak barre 3                                 | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms streak barre 4                                 | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms streak barre 5                                 | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms streak barre 6                                 | 131.0 px | 131 px | +0.0 pt 
+×1.0 t=3000 ms streak barre 7                                 | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=0 ms screen valeur                                     | 0_min | 0_min | = 
+×1.3 t=0 ms screen largeur de la valeur                       | 470 px | 470 px | +0 px 
+×1.3 t=0 ms screen barre 1                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms screen barre 2                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms screen barre 3                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms screen barre 4                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms screen barre 5                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms screen barre 6                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms screen barre 7                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms app:com.instagram.android valeur                  | 0_min | 0_min | = 
+×1.3 t=0 ms app:com.instagram.android largeur de la valeur    | 309 px | 309 px | +0 px 
+×1.3 t=0 ms app:com.instagram.android barre 1                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms app:com.instagram.android barre 2                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms app:com.instagram.android barre 3                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms app:com.instagram.android barre 4                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms app:com.instagram.android barre 5                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms app:com.instagram.android barre 6                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms app:com.instagram.android barre 7                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms pushups valeur                                    | 0 pompes | 0 pompes | = 
+×1.3 t=0 ms pushups largeur de la valeur                      | 417 px | 417 px | +0 px 
+×1.3 t=0 ms pushups barre 1                                   | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms pushups barre 2                                   | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms pushups barre 3                                   | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms pushups barre 4                                   | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms pushups barre 5                                   | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms pushups barre 6                                   | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms pushups barre 7                                   | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms streak valeur                                     | 0 j | 0 j | = 
+×1.3 t=0 ms streak largeur de la valeur                       | 107 px | 107 px | +0 px 
+×1.3 t=0 ms streak barre 1                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms streak barre 2                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms streak barre 3                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms streak barre 4                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms streak barre 5                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms streak barre 6                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=0 ms streak barre 7                                    | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms screen valeur                                   | 1_h_24_min | 1_h_24_min | = 
+×1.3 t=100 ms screen largeur de la valeur                     | 470 px | 470 px | +0 px 
+×1.3 t=100 ms screen barre 1                                  | 23.5 px | 24 px | +0.4 pt 
+×1.3 t=100 ms screen barre 2                                  | 41.5 px | 42 px | +0.4 pt 
+×1.3 t=100 ms screen barre 3                                  | 74.1 px | 75 px | +0.7 pt 
+×1.3 t=100 ms screen barre 4                                  | 9.6 px | 10 px | +0.3 pt 
+×1.3 t=100 ms screen barre 5                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms screen barre 6                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms screen barre 7                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms app:com.instagram.android valeur                | 22_min | 22_min | = 
+×1.3 t=100 ms app:com.instagram.android largeur de la valeur  | 309 px | 309 px | +0 px 
+×1.3 t=100 ms app:com.instagram.android barre 1               | 47.5 px | 48 px | +0.4 pt 
+×1.3 t=100 ms app:com.instagram.android barre 2               | 31.4 px | 32 px | +0.4 pt 
+×1.3 t=100 ms app:com.instagram.android barre 3               | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms app:com.instagram.android barre 4               | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms app:com.instagram.android barre 5               | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms app:com.instagram.android barre 6               | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms app:com.instagram.android barre 7               | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms pushups valeur                                  | 0 pompes | 0 pompes | = 
+×1.3 t=100 ms pushups largeur de la valeur                    | 417 px | 417 px | +0 px 
+×1.3 t=100 ms pushups barre 1                                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms pushups barre 2                                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms pushups barre 3                                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms pushups barre 4                                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms pushups barre 5                                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms pushups barre 6                                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms pushups barre 7                                 | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms streak valeur                                   | 0 j | 0 j | = 
+×1.3 t=100 ms streak largeur de la valeur                     | 107 px | 107 px | +0 px 
+×1.3 t=100 ms streak barre 1                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms streak barre 2                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms streak barre 3                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms streak barre 4                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms streak barre 5                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms streak barre 6                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=100 ms streak barre 7                                  | 0.0 px | 0 px | +0.0 pt 
+×1.3 t=3000 ms screen valeur                                  | 1_h_58_min | 1_h_58_min | = 
+×1.3 t=3000 ms screen largeur de la valeur                    | 470 px | 470 px | +0 px 
+×1.3 t=3000 ms screen barre 1                                 | 30.0 px | 30 px | +0.0 pt 
+×1.3 t=3000 ms screen barre 2                                 | 59.0 px | 59 px | +0.0 pt 
+×1.3 t=3000 ms screen barre 3                                 | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms screen barre 4                                 | 40.0 px | 40 px | +0.0 pt 
+×1.3 t=3000 ms screen barre 5                                 | 99.0 px | 99 px | +0.0 pt 
+×1.3 t=3000 ms screen barre 6                                 | 27.0 px | 27 px | +0.0 pt 
+×1.3 t=3000 ms screen barre 7                                 | 78.0 px | 78 px | +0.0 pt 
+×1.3 t=3000 ms app:com.instagram.android valeur               | 45_min | 45_min | = 
+×1.3 t=3000 ms app:com.instagram.android largeur de la valeur | 309 px | 309 px | +0 px 
+×1.3 t=3000 ms app:com.instagram.android barre 1              | 84.0 px | 84 px | +0.0 pt 
+×1.3 t=3000 ms app:com.instagram.android barre 2              | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms app:com.instagram.android barre 3              | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms app:com.instagram.android barre 4              | 114.0 px | 114 px | +0.0 pt 
+×1.3 t=3000 ms app:com.instagram.android barre 5              | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms app:com.instagram.android barre 6              | 56.0 px | 56 px | +0.0 pt 
+×1.3 t=3000 ms app:com.instagram.android barre 7              | 85.0 px | 85 px | +0.0 pt 
+×1.3 t=3000 ms pushups valeur                                 | 37 pompes | 37 pompes | = 
+×1.3 t=3000 ms pushups largeur de la valeur                   | 417 px | 417 px | +0 px 
+×1.3 t=3000 ms pushups barre 1                                | 48.0 px | 48 px | +0.0 pt 
+×1.3 t=3000 ms pushups barre 2                                | 65.0 px | 65 px | +0.0 pt 
+×1.3 t=3000 ms pushups barre 3                                | 81.0 px | 81 px | +0.0 pt 
+×1.3 t=3000 ms pushups barre 4                                | 98.0 px | 98 px | +0.0 pt 
+×1.3 t=3000 ms pushups barre 5                                | 115.0 px | 115 px | +0.0 pt 
+×1.3 t=3000 ms pushups barre 6                                | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms pushups barre 7                                | 89.0 px | 89 px | +0.0 pt 
+×1.3 t=3000 ms streak valeur                                  | 4 j | 4 j | = 
+×1.3 t=3000 ms streak largeur de la valeur                    | 107 px | 107 px | +0 px 
+×1.3 t=3000 ms streak barre 1                                 | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms streak barre 2                                 | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms streak barre 3                                 | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms streak barre 4                                 | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms streak barre 5                                 | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms streak barre 6                                 | 131.0 px | 131 px | +0.0 pt 
+×1.3 t=3000 ms streak barre 7                                 | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=0 ms screen valeur                                     | 0_min | 0_min | = 
+×1.5 t=0 ms screen largeur de la valeur                       | 483 px | 483 px | +0 px 
+×1.5 t=0 ms screen barre 1                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms screen barre 2                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms screen barre 3                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms screen barre 4                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms screen barre 5                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms screen barre 6                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms screen barre 7                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms app:com.instagram.android valeur                  | 0_min | 0_min | = 
+×1.5 t=0 ms app:com.instagram.android largeur de la valeur    | 317 px | 317 px | +0 px 
+×1.5 t=0 ms app:com.instagram.android barre 1                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms app:com.instagram.android barre 2                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms app:com.instagram.android barre 3                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms app:com.instagram.android barre 4                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms app:com.instagram.android barre 5                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms app:com.instagram.android barre 6                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms app:com.instagram.android barre 7                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms pushups valeur                                    | 0 pompes | 0 pompes | = 
+×1.5 t=0 ms pushups largeur de la valeur                      | 451 px | 451 px | +0 px 
+×1.5 t=0 ms pushups barre 1                                   | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms pushups barre 2                                   | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms pushups barre 3                                   | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms pushups barre 4                                   | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms pushups barre 5                                   | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms pushups barre 6                                   | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms pushups barre 7                                   | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms streak valeur                                     | 0 j | 0 j | = 
+×1.5 t=0 ms streak largeur de la valeur                       | 112 px | 112 px | +0 px 
+×1.5 t=0 ms streak barre 1                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms streak barre 2                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms streak barre 3                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms streak barre 4                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms streak barre 5                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms streak barre 6                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=0 ms streak barre 7                                    | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms screen valeur                                   | 1_h_24_min | 1_h_24_min | = 
+×1.5 t=100 ms screen largeur de la valeur                     | 483 px | 483 px | +0 px 
+×1.5 t=100 ms screen barre 1                                  | 23.5 px | 24 px | +0.4 pt 
+×1.5 t=100 ms screen barre 2                                  | 41.5 px | 42 px | +0.4 pt 
+×1.5 t=100 ms screen barre 3                                  | 74.1 px | 75 px | +0.7 pt 
+×1.5 t=100 ms screen barre 4                                  | 9.6 px | 10 px | +0.3 pt 
+×1.5 t=100 ms screen barre 5                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms screen barre 6                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms screen barre 7                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms app:com.instagram.android valeur                | 22_min | 22_min | = 
+×1.5 t=100 ms app:com.instagram.android largeur de la valeur  | 317 px | 317 px | +0 px 
+×1.5 t=100 ms app:com.instagram.android barre 1               | 47.5 px | 48 px | +0.4 pt 
+×1.5 t=100 ms app:com.instagram.android barre 2               | 31.4 px | 32 px | +0.4 pt 
+×1.5 t=100 ms app:com.instagram.android barre 3               | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms app:com.instagram.android barre 4               | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms app:com.instagram.android barre 5               | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms app:com.instagram.android barre 6               | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms app:com.instagram.android barre 7               | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms pushups valeur                                  | 0 pompes | 0 pompes | = 
+×1.5 t=100 ms pushups largeur de la valeur                    | 451 px | 451 px | +0 px 
+×1.5 t=100 ms pushups barre 1                                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms pushups barre 2                                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms pushups barre 3                                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms pushups barre 4                                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms pushups barre 5                                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms pushups barre 6                                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms pushups barre 7                                 | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms streak valeur                                   | 0 j | 0 j | = 
+×1.5 t=100 ms streak largeur de la valeur                     | 112 px | 112 px | +0 px 
+×1.5 t=100 ms streak barre 1                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms streak barre 2                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms streak barre 3                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms streak barre 4                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms streak barre 5                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms streak barre 6                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=100 ms streak barre 7                                  | 0.0 px | 0 px | +0.0 pt 
+×1.5 t=3000 ms screen valeur                                  | 1_h_58_min | 1_h_58_min | = 
+×1.5 t=3000 ms screen largeur de la valeur                    | 483 px | 483 px | +0 px 
+×1.5 t=3000 ms screen barre 1                                 | 30.0 px | 30 px | +0.0 pt 
+×1.5 t=3000 ms screen barre 2                                 | 59.0 px | 59 px | +0.0 pt 
+×1.5 t=3000 ms screen barre 3                                 | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms screen barre 4                                 | 40.0 px | 40 px | +0.0 pt 
+×1.5 t=3000 ms screen barre 5                                 | 99.0 px | 99 px | +0.0 pt 
+×1.5 t=3000 ms screen barre 6                                 | 27.0 px | 27 px | +0.0 pt 
+×1.5 t=3000 ms screen barre 7                                 | 78.0 px | 78 px | +0.0 pt 
+×1.5 t=3000 ms app:com.instagram.android valeur               | 45_min | 45_min | = 
+×1.5 t=3000 ms app:com.instagram.android largeur de la valeur | 317 px | 317 px | +0 px 
+×1.5 t=3000 ms app:com.instagram.android barre 1              | 84.0 px | 84 px | +0.0 pt 
+×1.5 t=3000 ms app:com.instagram.android barre 2              | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms app:com.instagram.android barre 3              | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms app:com.instagram.android barre 4              | 114.0 px | 114 px | +0.0 pt 
+×1.5 t=3000 ms app:com.instagram.android barre 5              | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms app:com.instagram.android barre 6              | 56.0 px | 56 px | +0.0 pt 
+×1.5 t=3000 ms app:com.instagram.android barre 7              | 85.0 px | 85 px | +0.0 pt 
+×1.5 t=3000 ms pushups valeur                                 | 37 pompes | 37 pompes | = 
+×1.5 t=3000 ms pushups largeur de la valeur                   | 451 px | 451 px | +0 px 
+×1.5 t=3000 ms pushups barre 1                                | 48.0 px | 48 px | +0.0 pt 
+×1.5 t=3000 ms pushups barre 2                                | 65.0 px | 65 px | +0.0 pt 
+×1.5 t=3000 ms pushups barre 3                                | 81.0 px | 81 px | +0.0 pt 
+×1.5 t=3000 ms pushups barre 4                                | 98.0 px | 98 px | +0.0 pt 
+×1.5 t=3000 ms pushups barre 5                                | 115.0 px | 115 px | +0.0 pt 
+×1.5 t=3000 ms pushups barre 6                                | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms pushups barre 7                                | 89.0 px | 89 px | +0.0 pt 
+×1.5 t=3000 ms streak valeur                                  | 4 j | 4 j | = 
+×1.5 t=3000 ms streak largeur de la valeur                    | 112 px | 112 px | +0 px 
+×1.5 t=3000 ms streak barre 1                                 | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms streak barre 2                                 | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms streak barre 3                                 | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms streak barre 4                                 | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms streak barre 5                                 | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms streak barre 6                                 | 131.0 px | 131 px | +0.0 pt 
+×1.5 t=3000 ms streak barre 7                                 | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=0 ms screen valeur                                     | 0_min | 0_min | = 
+×2.0 t=0 ms screen largeur de la valeur                       | 602 px | 602 px | +0 px 
+×2.0 t=0 ms screen barre 1                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms screen barre 2                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms screen barre 3                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms screen barre 4                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms screen barre 5                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms screen barre 6                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms screen barre 7                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms app:com.instagram.android valeur                  | 0_min | 0_min | = 
+×2.0 t=0 ms app:com.instagram.android largeur de la valeur    | 395 px | 395 px | +0 px 
+×2.0 t=0 ms app:com.instagram.android barre 1                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms app:com.instagram.android barre 2                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms app:com.instagram.android barre 3                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms app:com.instagram.android barre 4                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms app:com.instagram.android barre 5                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms app:com.instagram.android barre 6                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms app:com.instagram.android barre 7                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms pushups valeur                                    | 0 pompes | 0 pompes | = 
+×2.0 t=0 ms pushups largeur de la valeur                      | 548 px | 548 px | +0 px 
+×2.0 t=0 ms pushups barre 1                                   | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms pushups barre 2                                   | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms pushups barre 3                                   | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms pushups barre 4                                   | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms pushups barre 5                                   | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms pushups barre 6                                   | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms pushups barre 7                                   | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms streak valeur                                     | 0 j | 0 j | = 
+×2.0 t=0 ms streak largeur de la valeur                       | 135 px | 135 px | +0 px 
+×2.0 t=0 ms streak barre 1                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms streak barre 2                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms streak barre 3                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms streak barre 4                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms streak barre 5                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms streak barre 6                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=0 ms streak barre 7                                    | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms screen valeur                                   | 1_h_24_min | 1_h_24_min | = 
+×2.0 t=100 ms screen largeur de la valeur                     | 602 px | 602 px | +0 px 
+×2.0 t=100 ms screen barre 1                                  | 23.5 px | 24 px | +0.4 pt 
+×2.0 t=100 ms screen barre 2                                  | 41.5 px | 42 px | +0.4 pt 
+×2.0 t=100 ms screen barre 3                                  | 74.1 px | 75 px | +0.7 pt 
+×2.0 t=100 ms screen barre 4                                  | 9.6 px | 10 px | +0.3 pt 
+×2.0 t=100 ms screen barre 5                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms screen barre 6                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms screen barre 7                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms app:com.instagram.android valeur                | 22_min | 22_min | = 
+×2.0 t=100 ms app:com.instagram.android largeur de la valeur  | 395 px | 395 px | +0 px 
+×2.0 t=100 ms app:com.instagram.android barre 1               | 47.5 px | 48 px | +0.4 pt 
+×2.0 t=100 ms app:com.instagram.android barre 2               | 31.4 px | 32 px | +0.4 pt 
+×2.0 t=100 ms app:com.instagram.android barre 3               | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms app:com.instagram.android barre 4               | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms app:com.instagram.android barre 5               | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms app:com.instagram.android barre 6               | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms app:com.instagram.android barre 7               | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms pushups valeur                                  | 0 pompes | 0 pompes | = 
+×2.0 t=100 ms pushups largeur de la valeur                    | 548 px | 548 px | +0 px 
+×2.0 t=100 ms pushups barre 1                                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms pushups barre 2                                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms pushups barre 3                                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms pushups barre 4                                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms pushups barre 5                                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms pushups barre 6                                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms pushups barre 7                                 | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms streak valeur                                   | 0 j | 0 j | = 
+×2.0 t=100 ms streak largeur de la valeur                     | 135 px | 135 px | +0 px 
+×2.0 t=100 ms streak barre 1                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms streak barre 2                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms streak barre 3                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms streak barre 4                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms streak barre 5                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms streak barre 6                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=100 ms streak barre 7                                  | 0.0 px | 0 px | +0.0 pt 
+×2.0 t=3000 ms screen valeur                                  | 1_h_58_min | 1_h_58_min | = 
+×2.0 t=3000 ms screen largeur de la valeur                    | 602 px | 602 px | +0 px 
+×2.0 t=3000 ms screen barre 1                                 | 30.0 px | 30 px | +0.0 pt 
+×2.0 t=3000 ms screen barre 2                                 | 59.0 px | 59 px | +0.0 pt 
+×2.0 t=3000 ms screen barre 3                                 | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms screen barre 4                                 | 40.0 px | 40 px | +0.0 pt 
+×2.0 t=3000 ms screen barre 5                                 | 99.0 px | 99 px | +0.0 pt 
+×2.0 t=3000 ms screen barre 6                                 | 27.0 px | 27 px | +0.0 pt 
+×2.0 t=3000 ms screen barre 7                                 | 78.0 px | 78 px | +0.0 pt 
+×2.0 t=3000 ms app:com.instagram.android valeur               | 45_min | 45_min | = 
+×2.0 t=3000 ms app:com.instagram.android largeur de la valeur | 395 px | 395 px | +0 px 
+×2.0 t=3000 ms app:com.instagram.android barre 1              | 84.0 px | 84 px | +0.0 pt 
+×2.0 t=3000 ms app:com.instagram.android barre 2              | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms app:com.instagram.android barre 3              | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms app:com.instagram.android barre 4              | 114.0 px | 114 px | +0.0 pt 
+×2.0 t=3000 ms app:com.instagram.android barre 5              | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms app:com.instagram.android barre 6              | 56.0 px | 56 px | +0.0 pt 
+×2.0 t=3000 ms app:com.instagram.android barre 7              | 85.0 px | 85 px | +0.0 pt 
+×2.0 t=3000 ms pushups valeur                                 | 37 pompes | 37 pompes | = 
+×2.0 t=3000 ms pushups largeur de la valeur                   | 548 px | 548 px | +0 px 
+×2.0 t=3000 ms pushups barre 1                                | 48.0 px | 48 px | +0.0 pt 
+×2.0 t=3000 ms pushups barre 2                                | 65.0 px | 65 px | +0.0 pt 
+×2.0 t=3000 ms pushups barre 3                                | 81.0 px | 81 px | +0.0 pt 
+×2.0 t=3000 ms pushups barre 4                                | 98.0 px | 98 px | +0.0 pt 
+×2.0 t=3000 ms pushups barre 5                                | 115.0 px | 115 px | +0.0 pt 
+×2.0 t=3000 ms pushups barre 6                                | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms pushups barre 7                                | 89.0 px | 89 px | +0.0 pt 
+×2.0 t=3000 ms streak valeur                                  | 4 j | 4 j | = 
+×2.0 t=3000 ms streak largeur de la valeur                    | 135 px | 135 px | +0 px 
+×2.0 t=3000 ms streak barre 1                                 | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms streak barre 2                                 | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms streak barre 3                                 | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms streak barre 4                                 | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms streak barre 5                                 | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms streak barre 6                                 | 131.0 px | 131 px | +0.0 pt 
+×2.0 t=3000 ms streak barre 7                                 | 131.0 px | 131 px | +0.0 pt 
+
+432 mesures, 0 hors tolérance

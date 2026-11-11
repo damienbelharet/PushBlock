@@ -184,7 +184,7 @@ class SettingsStateTest {
         assertTrue(down.pending().isEmpty())
         val change = base.changes(base.requested.copy(screenLimitMin = 60)).single()
         assertTrue(change.immediate)
-        assertEquals("Limite d'écran indicative : 3 h → 1 h", change.text())
+        assertEquals("Limite d'écran indicative : 3 h → 1 h", change.text())
     }
 
     @Test fun indicative_screen_limit_is_clamped_to_30_min_to_8_h() {

@@ -147,10 +147,12 @@ data class GaugeShown(val fraction: Float, val number: Float) {
  * change écran visible : inchangée = posée ; changée = CET élément seul glisse de la dernière valeur affichée (mémoire de la session, clé [key]) à la nouvelle,
  * en [glideMs] ms, sans cascade ; variation de barre sous 2 % = suivi direct. Retenue de « LEVEL UP ! » ([LocalHeld]) : l'ancienne valeur reste affichée, le
  * glissement part à la fermeture du voile. Sans [key] ou sans mémoire : pas de mémoire (aperçus), tout part de l'état final.
+ * [followDirect] faux : jamais de suivi direct sous 2 % (un chiffre seul, sans barre : sa « fraction » est toujours 0, tout changement doit glisser).
  */
 @Composable
 fun rememberGauge(
     key: String?, fraction: Float, number: Float, p: Float, glideMs: Int = PbMotion.GaugeFill, cascadeFromMemory: Boolean = false,
+    followDirect: Boolean = true,
 ): GaugeShown {
     val motion = LocalMotionEnabled.current
     val memory = LocalGaugeMemory.current
@@ -166,7 +168,7 @@ fun rememberGauge(
         if (!settled) { rest = target; glide = null; return@LaunchedEffect }
         if (held) return@LaunchedEffect
         val current = glide?.at(t) ?: rest
-        if (current == target || !motion || GaugeFollow.direct(current.fraction, fraction)) {
+        if (current == target || !motion || (followDirect && GaugeFollow.direct(current.fraction, fraction))) {
             rest = target
             glide = null
         } else {
@@ -202,8 +204,9 @@ class GaugeGlide(val from: GaugeShown, val to: GaugeShown, val start: Long, val 
  * « LEVEL UP ! » éventuelle.
  */
 @Composable
-fun rememberSeal(key: String?, rewarded: Boolean, reveal: Reveal): Float {
-    val raw = reveal.p(PbMotion.PopBadge, PbMotion.Linear, PbMotion.GaugeFill)
+fun rememberSeal(key: String?, rewarded: Boolean, reveal: Reveal, afterMs: Int = PbMotion.GaugeFill): Float {
+    // [afterMs] : durée du remplissage qui précède le pop (GaugeFill pour une tuile ou un anneau, BarRise pour une barre de graphique).
+    val raw = reveal.p(PbMotion.PopBadge, PbMotion.Linear, afterMs)
     val memory = LocalGaugeMemory.current
     val held = LocalHeld.current
     val target = if (rewarded) 1f else 0f

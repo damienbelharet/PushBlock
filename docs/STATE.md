@@ -19,14 +19,16 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Chantier en cours : Mouvement, phase 4 (Progrès)
 - Reste du chantier d'après `PLAN_mouvement.md` §8 : **phase 4 = Progrès (G6 à G8)**, puis phase 5 = badges, défi, reste, migration vers `PbMotion` (G9, G10).
-- **Prochaine étape** : proposer le détail de la phase 4 (plan dans `PLAN_mouvement.md`, ARRÊT pour validation de Damien avant tout code). Progrès basculera sur `HomeLogic.durationLabel` (format unique des durées « 1 h 58 min ») ; réutiliser `HomeSessionViewModel` / `rememberGauge` (mémoire des dernières valeurs, glissements) pour la règle « une cascade par session » si Damien la veut aussi sur Progrès.
+- **Phase 4 découpée** (`PLAN_mouvement.md` §23) : **4a = durées + hub (G6) : codée, vue sur téléphone le 11/11/2026 (`docs/ref/mouvement/telephone_phase4a/`), en attente de la validation de Damien** ; 4b = détail + objectif (G7, G8), pas commencée.
+- **Prochaine étape** : validation de la 4a par Damien, puis 4b. Durées restantes en espace ordinaire (fin de défi, `FreeChallenge`, aperçus) : phase 5, avec le test qui interdit les durées en dur.
+- Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
 - Règles de l'apparition de l'Accueil (validées) : `DESIGN.md` (« Accueil — apparition en cascade »). Les vidéos `docs/ref/mouvement/telephone_phase3/` datent d'AVANT la règle « une cascade par session » (elles montrent un rejeu à chaque apparition).
 - **Notes pour plus tard** : (1) la valeur des tuiles de l'Accueil est à ≈ 23,9 dp à TOUTE échelle de police (11,95 sp à ×2,0, 18,39 sp à ×1,3, 23,91 sp à ×1,0 : taille fixe en dp) : à revoir dans le chantier « grandes polices » ; (2) `HomeTile` garde 4 `animateColorAsState` (fond, clair, forme, icône) à migrer vers `PbMotion` en phase 5.
 - Rappel : les barres et chiffres d'XP partent de la dernière valeur vue (persistée) ; tout le reste part de 0 (Accueil : seulement à la première apparition de la session).
 
 ## Branche et tests
 - Branche `ui-5c`, dernier commit `55a09e7`. Pas de commit par Claude.
-- Dernière suite complète connue : 949 tests, 0 échec (10/11/2026). Toujours via `/suite-tests`.
+- Dernière suite complète connue : 976 tests, 0 échec (11/11/2026, après le nettoyage de `LevelUpHostTest` / `ResultScreenTest`). Toujours via `/suite-tests`.
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 

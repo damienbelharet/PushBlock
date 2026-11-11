@@ -83,7 +83,8 @@ class Phase3CaptureTest {
     private fun rect(n: SemanticsNode) = n.boundsInRoot.let { "[${it.left.toInt()},${it.top.toInt()},${it.right.toInt()},${it.bottom.toInt()}]" }
     private fun desc(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("") ?: ""
     private fun tag(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.TestTag) ?: ""
-    private fun texts(): String = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { s -> s.text } }
+    // Texte lu : le texte DESSINÉ à l'image pour un StableText (ShownText ; sa sémantique « Text » est le texte final), sinon le texte de l'arbre.
+    private fun texts(): String = nodes().mapNotNull { it.config.getOrNull(com.pushblock.app.ui.components.ShownText) ?: it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { s -> s.text } }
         .joinToString(",") { "\"" + it.replace("\"", "'") + "\"" }
 
     private val input = HomeTilesInput(45 * min, 180 * min, 12 * 60, listOf(AppRow("a", "Insta", 20 * min, 60 * min, false)), 1, 2, 2, 0, 90 * min, weekPushUps = 120, weekGoal = 200)
@@ -148,7 +149,7 @@ class Phase3CaptureTest {
         { t ->
             val rows = apps.mapIndexed { i, a ->
                 val pp = p(t, 2, HomeCascade.staggerOffset(i), PbMotion.GaugeFill)
-                """{"p":${f(pp)},"fraction":${f(a.fraction * pp)},"text":"${FrNumber.format((pp * Math.ceil(a.remainingMs / 60_000.0)).roundToInt())} min","color":${hex(usageColor(a.level))},"track":${hex(PbColors.Track)}}"""
+                """{"p":${f(pp)},"fraction":${f(a.fraction * pp)},"text":"${com.pushblock.app.home.HomeLogic.durationLabel((pp * Math.ceil(a.remainingMs / 60_000.0)).roundToInt() * 60_000L)}","color":${hex(usageColor(a.level))},"track":${hex(PbColors.Track)}}"""
             }
             """"rows":[${rows.joinToString(",")}]"""
         },

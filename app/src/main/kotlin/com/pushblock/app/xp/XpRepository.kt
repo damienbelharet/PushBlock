@@ -146,6 +146,7 @@ object XpRepository {
     }
 
     /** Tests : simule un nouveau démarrage du processus (mémoire vidée, stockage conservé). */
+    @androidx.annotation.VisibleForTesting
     internal fun resetForTest() {
         synchronized(lock) {
             loaded = false

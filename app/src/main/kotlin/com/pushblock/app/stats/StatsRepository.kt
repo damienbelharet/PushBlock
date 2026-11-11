@@ -26,6 +26,14 @@ object StatsRepository {
 
     fun todayEpoch(): Long = LocalDate.now().toEpochDay()
 
+    /** Tests : repart d'un dépôt vide, non chargé (le dépôt est un singleton de processus). */
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        _data.value = StatsData()
+        dirty.set(false)
+        loaded = false
+    }
+
     suspend fun ensureLoaded(context: Context) {
         if (loaded) return
         val text = context.applicationContext.statsDataStore.data.first()[KEY].orEmpty()

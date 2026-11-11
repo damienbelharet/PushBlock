@@ -60,10 +60,10 @@ class HomeAppearanceUiTest {
     @Test fun timeLeftRowAnnouncesTheFinalMinutesWhileTheDisplayedNumberIsStillScrolling() {
         val apps = listOf(AppRow("a", "Instagram", 12 * 60_000L, 60 * 60_000L, false)) // reste 48 min
         content(300) { TimeLeftCard(apps, 2) }
-        val nodes = descriptions()
-        val withDescription = nodes.first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("") == "48 min" }
-        val shown = withDescription.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
-        assertNotEquals("48 min", shown) // t = 300 ms : le défilement est en cours
+        val node = descriptions().first { it.config.contains(com.pushblock.app.ui.components.ShownText) }
+        // TalkBack : le texte annoncé est le texte FINAL (durationLabel), même quand l'image courante est une autre durée.
+        assertEquals("48 min", node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text })
+        assertNotEquals("48 min", node.config[com.pushblock.app.ui.components.ShownText]) // t = 300 ms : le défilement est en cours
     }
 
     @Test fun goalSubtitleAnnouncesTheFinalCountWhileItScrolls() {
@@ -80,6 +80,6 @@ class HomeAppearanceUiTest {
         val apps = listOf(AppRow("a", "Instagram", 12 * 60_000L, 60 * 60_000L, false))
         rule.setContent { CompositionLocalProvider(LocalMotionEnabled provides false) { PushBlockTheme { TimeLeftCard(apps, 2) } } }
         val texts = descriptions().mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { s -> s.text } }
-        assertTrue(texts.toString(), "48 min" in texts)
+        assertTrue(texts.toString(), "48 min" in texts)
     }
 }

@@ -42,6 +42,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +56,15 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w448dp-h997dp-xxhdpi")
 class ResultScreenTest {
     @get:Rule val rule = createComposeRule()
+
+    /** `developerScenariosWriteNothing` remplit des singletons de processus (dernier niveau vu, dernière XP vue) et le DataStore « journey » : on ne laisse rien derrière. */
+    @After fun leaveNoTrace() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        LevelSeenRepository.flush()
+        ctx.journeyDataStore.edit { it.clear() }
+        LevelSeenRepository.resetForTest(); XpShownRepository.resetForTest()
+    }
+
     private val out = "build/outputs/roborazzi/mouvement"
     private val rankCase = ResultView(ResultParams(XpPos(9, 200), XpPos(10, 20), 12, 20, false), "Instagram", null, null)
     private val simpleCase = ResultView(ResultParams(XpPos(11, 20), XpPos(11, 40), 5, 10, false), "Instagram", null, null)

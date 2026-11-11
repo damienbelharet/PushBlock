@@ -29,7 +29,7 @@ class ProgressSourcesTest {
         assertEquals(40 * 60_000L, src.hours(today - 1)!![9])
         val m = ProgressModel.build(src, Span.WEEK, 0, today)
         assertFalse(m.bars[5].reached) // 40 min > 30 min figées
-        assertEquals("Tu as dépassé la limite de Instagram de 10min.", src.dayPhrase(40 * 60_000L, 30 * 60_000L, false, true, true))
+        assertEquals("Tu as dépassé la limite de Instagram de 10 min.", src.dayPhrase(40 * 60_000L, 30 * 60_000L, false, true, true))
     }
 
     @Test fun app_without_activity_on_a_tracked_day_has_zero_hours() {

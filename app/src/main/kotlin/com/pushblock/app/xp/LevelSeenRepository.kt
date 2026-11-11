@@ -67,5 +67,6 @@ object LevelSeenRepository {
     internal suspend fun flush() { writeLock.withLock { } }
 
     /** Tests : simule un nouveau démarrage du processus. */
+    @androidx.annotation.VisibleForTesting
     internal fun resetForTest() { _state.value = null }
 }

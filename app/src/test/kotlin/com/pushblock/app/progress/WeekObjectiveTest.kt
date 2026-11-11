@@ -71,7 +71,7 @@ class WeekObjectiveTest {
         val o = build(stats(mon to ok(), tue to used(27 * min), wed to ok()), thu)
         assertEquals(ObjectiveStatus.MISSED, o.status)
         assertEquals(ObjectiveDayState.FAILED, o.days[1].state)
-        assertEquals("Instagram +12min", o.days[1].reason)
+        assertEquals("Instagram +12 min", o.days[1].reason)
         assertEquals("Manqué cette semaine", o.subtitle)
         assertEquals("Objectif manqué : mardi, Instagram a dépassé sa limite. Nouvel essai lundi.", o.headline)
         assertFalse(o.reachable)
@@ -106,7 +106,7 @@ class WeekObjectiveTest {
 
     @Test fun multipleReasonsAreAllListed() {
         val o = build(stats(mon to ok(), tue to used(27 * min, challenges = 1, emergencies = 2)), wed)
-        assertEquals("Instagram +12min · 2 jokers · 1 défi de blocage", o.days[1].reason)
+        assertEquals("Instagram +12 min · 2 jokers · 1 défi de blocage", o.days[1].reason)
         assertEquals(
             "Objectif manqué : mardi, Instagram a dépassé sa limite, 2 jokers ont été utilisés et un défi de blocage a été lancé. Nouvel essai lundi.",
             o.headline,
@@ -227,7 +227,7 @@ class WeekObjectiveTest {
         )
         val o = build(s, fri, l = mapOf(ig to 60 * min))
         assertEquals(listOf(ObjectiveDayState.VALID, ObjectiveDayState.FAILED, ObjectiveDayState.VALID, ObjectiveDayState.VALID, ObjectiveDayState.TODAY), states(o).take(5))
-        assertEquals("Instagram +2min", o.days[1].reason)
+        assertEquals("Instagram +2 min", o.days[1].reason)
     }
 
     @Test fun frozenValidationBeatsTheCurrentLimit() {

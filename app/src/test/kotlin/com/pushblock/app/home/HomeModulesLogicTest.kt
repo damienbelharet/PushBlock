@@ -38,7 +38,7 @@ class HomeModulesLogicTest {
 
     @Test fun appTileTexts() {
         val t = HomeLogic.appTile(row("ig", 9 * min))
-        assertEquals("IG", t.label); assertEquals("6 min", t.value); assertEquals(0.4f, t.gauge, 0.001f)
+        assertEquals("IG", t.label); assertEquals("6 min", t.value); assertEquals(0.4f, t.gauge, 0.001f)
         val b = HomeLogic.appTile(row("ig", 15 * min, blocked = true))
         assertEquals("Bloquée", b.value); assertEquals(0f, b.gauge, 0f)
         val j = HomeLogic.appTile(row("ig", 15 * min, blocked = true, jokerLeft = 150_000L))
@@ -48,12 +48,13 @@ class HomeModulesLogicTest {
     // --- textes ---
 
     @Test fun durationLabels() {
-        assertEquals("0 min", HomeLogic.durationLabel(0))
-        assertEquals("45 min", HomeLogic.durationLabel(45 * min + 59_000))
-        assertEquals("1 h", HomeLogic.durationLabel(60 * min))
-        assertEquals("1 h 12 min", HomeLogic.durationLabel(72 * min))
-        assertEquals("1 h 58 min", HomeLogic.durationLabel(118 * min))
-        assertEquals("2 h 05 min", HomeLogic.durationLabel(125 * min))
+        // Espaces INSÉCABLES (U+00A0) partout.
+        assertEquals("0 min", HomeLogic.durationLabel(0))
+        assertEquals("45 min", HomeLogic.durationLabel(45 * min + 59_000))
+        assertEquals("1 h", HomeLogic.durationLabel(60 * min))
+        assertEquals("1 h 12 min", HomeLogic.durationLabel(72 * min))
+        assertEquals("1 h 58 min", HomeLogic.durationLabel(118 * min))
+        assertEquals("2 h 05 min", HomeLogic.durationLabel(125 * min))
     }
 
     @Test fun jokersLabels() {

@@ -24,6 +24,12 @@ import kotlinx.coroutines.withContext
  */
 class HomeSessionViewModel(private val app: Application) : AndroidViewModel(app), GaugeMemory {
     val appearance: Appearance = Appearance.session()
+
+    /**
+     * Apparition du hub Progrès (docs/PLAN_mouvement.md §23) : même mécanisme que celle de l'Accueil, un exemplaire distinct (autre zone défilante, autres cartes), même
+     * session : une cascade par session, jamais de rejeu à l'aller-retour d'onglet. Ses valeurs mémorisées partagent [shown] sous des clés préfixées [PROGRESS].
+     */
+    val progressAppearance: Appearance = Appearance.session()
     private val shown = HashMap<String, GaugeShown>()
 
     /** Faux tant que la dernière série vue n'est pas chargée (l'apparition attend, comme pour le « dernier niveau vu »). */
@@ -51,5 +57,9 @@ class HomeSessionViewModel(private val app: Application) : AndroidViewModel(app)
         viewModelScope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { StreakSeenRepository.acknowledge(app, value) } }
     }
 
-    companion object { const val FLAME = "flame" }
+    companion object {
+        const val FLAME = "flame"
+        /** Préfixe des clés de mémoire du hub Progrès (« progres/<métrique>/value », « progres/<métrique>/bar:3 »…). */
+        const val PROGRESS = "progres/"
+    }
 }

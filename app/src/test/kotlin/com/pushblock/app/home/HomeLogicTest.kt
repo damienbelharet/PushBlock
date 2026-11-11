@@ -98,12 +98,12 @@ class HomeLogicTest {
         assertEquals("Tout est sous contrôle", HomeLogic.summary(apps, 4).title)
         val close = listOf(row(ig, "Instagram", 9 * min, 15 * min), row(tt, "TikTok", 14 * min, 20 * min))
         // TikTok 70 % (jaune) devient l'appli la plus proche
-        assertEquals("Plus que 6 min sur TikTok aujourd'hui", HomeLogic.summary(close, 4).title)
+        assertEquals("Plus que 6 min sur TikTok aujourd'hui", HomeLogic.summary(close, 4).title)
     }
 
     @Test fun summaryRoundsRemainingMinutesUp() {
         val apps = listOf(row(ig, "Instagram", 14 * min + 10_000L, 15 * min))
-        assertEquals("Plus que 1 min sur Instagram aujourd'hui", HomeLogic.summary(apps, 0).title)
+        assertEquals("Plus que 1 min sur Instagram aujourd'hui", HomeLogic.summary(apps, 0).title)
     }
 
     @Test fun summaryBlockedApp() {

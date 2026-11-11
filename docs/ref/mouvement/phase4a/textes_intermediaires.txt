@@ -1,0 +1,45 @@
+Texte affiché par la valeur du hub à chaque instant du défilement (CountUp 700 ms, Decelerate), espaces insécables rendues « _ ».
+
+valeur finale 1_h_58_min
+  t =   0 ms :   0 min → 0_min
+  t = 100 ms :  84 min → 1_h_24_min
+  t = 200 ms : 101 min → 1_h_41_min
+  t = 300 ms : 110 min → 1_h_50_min
+  t = 400 ms : 114 min → 1_h_54_min
+  t = 500 ms : 116 min → 1_h_56_min
+  t = 600 ms : 118 min → 1_h_58_min
+  t = 700 ms : 118 min → 1_h_58_min
+  passage de l'heure : 58_min | 59_min | 1_h | 1_h_01_min | 1_h_02_min
+
+valeur finale 1_h_02_min
+  t =   0 ms :   0 min → 0_min
+  t = 100 ms :  44 min → 44_min
+  t = 200 ms :  53 min → 53_min
+  t = 300 ms :  58 min → 58_min
+  t = 400 ms :  60 min → 1_h
+  t = 500 ms :  61 min → 1_h_01_min
+  t = 600 ms :  62 min → 1_h_02_min
+  t = 700 ms :  62 min → 1_h_02_min
+  passage de l'heure : 58_min | 59_min | 1_h | 1_h_01_min | 1_h_02_min
+
+valeur finale 59_min
+  t =   0 ms :   0 min → 0_min
+  t = 100 ms :  42 min → 42_min
+  t = 200 ms :  51 min → 51_min
+  t = 300 ms :  55 min → 55_min
+  t = 400 ms :  57 min → 57_min
+  t = 500 ms :  58 min → 58_min
+  t = 600 ms :  59 min → 59_min
+  t = 700 ms :  59 min → 59_min
+  passage de l'heure : 58_min | 59_min
+
+valeur finale 45_min
+  t =   0 ms :   0 min → 0_min
+  t = 100 ms :  32 min → 32_min
+  t = 200 ms :  39 min → 39_min
+  t = 300 ms :  42 min → 42_min
+  t = 400 ms :  43 min → 43_min
+  t = 500 ms :  44 min → 44_min
+  t = 600 ms :  45 min → 45_min
+  t = 700 ms :  45 min → 45_min
+  passage de l'heure : 

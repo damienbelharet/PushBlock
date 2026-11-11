@@ -107,21 +107,25 @@ object HomeLogic {
     fun appTile(app: AppRow): AppTile = when {
         app.jokerActive -> AppTile(app.label, "Joker ${clock(app.jokerLeftMs)}", app.jokerFraction)
         app.blocked -> AppTile(app.label, "Bloquée", 0f)
-        else -> AppTile(app.label, "${minutesCeil(app.remainingMs)} min", 1f - app.fraction)
+        else -> AppTile(app.label, durationLabel(minutesCeil(app.remainingMs) * 60_000L), 1f - app.fraction)
     }
 
     /**
-     * « 1 h 12 min », « 1 h » ou « 45 min » (arrondi à la minute inférieure). **Seule fonction de format des durées de l'appli** (Accueil, Réglages ;
-     * Progrès basculera dessus en phase 4) : les chiffres qui défilent la rappellent à chaque image.
+     * « 1 h 12 min », « 1 h » ou « 45 min » (arrondi à la minute inférieure), avec des ESPACES INSÉCABLES (jamais de coupure de ligne au milieu d'une
+     * durée). **Seule fonction de format des durées de l'appli** (Accueil, Réglages, Progrès : hub, détail, phrases, listes, descriptions) : les chiffres
+     * qui défilent la rappellent à chaque image.
      */
     fun durationLabel(ms: Long): String {
         val m = ms.coerceAtLeast(0L) / 60_000L
         return when {
-            m < 60 -> "$m min"
-            m % 60 == 0L -> "${m / 60} h"
-            else -> "${m / 60} h ${"%02d".format(m % 60)} min"
+            m < 60 -> "$m${NBSP}min"
+            m % 60 == 0L -> "${m / 60}${NBSP}h"
+            else -> "${m / 60}${NBSP}h$NBSP${"%02d".format(m % 60)}${NBSP}min"
         }
     }
+
+    /** Espace insécable des durées (la même que [com.pushblock.app.xp.FrNumber]). */
+    const val NBSP = ' '
 
     fun jokersLabel(n: Int): String = if (n > 1) "$n restants" else "$n restant"
 
@@ -184,7 +188,7 @@ object HomeLogic {
             else -> {
                 val closest = apps.maxBy { if (it.thresholdMs <= 0L) 1.0 else it.usedMs.toDouble() / it.thresholdMs }
                 if (closest.level == UsageLevel.GREEN) "Tout est sous contrôle"
-                else "Plus que ${minutesCeil(closest.remainingMs)} min sur ${closest.label} aujourd'hui"
+                else "Plus que ${durationLabel(minutesCeil(closest.remainingMs) * 60_000L)} sur ${closest.label} aujourd'hui"
             }
         }
         return HomeSummary(title, line)

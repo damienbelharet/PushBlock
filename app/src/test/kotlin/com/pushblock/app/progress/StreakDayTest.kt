@@ -54,7 +54,7 @@ class StreakDayTest {
         val c = src.conditions(today - 1)
         assertEquals(listOf("Instagram", "Instagram Lite", "Défis de blocage"), c.map { it.name })
         assertEquals(ConditionState.WARN, c[0].state) // 100 min = 83 % de 2 h : à plus de 80 %, pas dépassé
-        assertEquals("1h 40min sur 2h", c[0].status)
+        assertEquals("1 h 40 min sur 2 h", c[0].status)
         assertEquals(ConditionState.FAIL, c[1].state) // pile à la limite : bloquée
         assertEquals(ConditionState.FAIL, c[2].state)
         assertEquals("1 défi de blocage", c[2].status)
@@ -71,10 +71,10 @@ class StreakDayTest {
         val src = source(today - 1 to d, today to DayStats(), thresholds = mapOf(ig to 4 * h))
         val c = src.conditions(today - 1)
         assertEquals(listOf("Instagram", "Défis de blocage"), c.map { it.name }) // l'appli sans limite figée n'apparaît pas
-        assertEquals("1h 30min sur 1h", c[0].status)
+        assertEquals("1 h 30 min sur 1 h", c[0].status)
         assertEquals(ConditionState.FAIL, c[0].state)
         // aujourd'hui : seuils actuels
-        assertEquals("0min sur 4h", src.conditions(today)[0].status)
+        assertEquals("0 min sur 4 h", src.conditions(today)[0].status)
     }
 
     @Test fun day_view_titles_and_jokers() {

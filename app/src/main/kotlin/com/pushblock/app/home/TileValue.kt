@@ -17,10 +17,10 @@ sealed interface TileValue {
         override fun text(n: Int) = HomeLogic.durationLabel(n * 60_000L)
     }
 
-    /** « N min » (temps restant d'une appli, qui peut dépasser une heure sans passer en « h »). */
+    /** Temps restant d'une appli, en minutes entières : même format unique que [Duration] (« 48 min », « 1 h 05 min »). */
     data class Minutes(val n: Int) : TileValue {
         override val number get() = n
-        override fun text(n: Int) = "${FrNumber.format(n)} min"
+        override fun text(n: Int) = HomeLogic.durationLabel(n * 60_000L)
     }
 
     /** Nombre seul suivi d'un [suffix] (« 3 j »). */

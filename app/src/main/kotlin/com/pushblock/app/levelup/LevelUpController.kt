@@ -34,5 +34,6 @@ object LevelUpController {
 
     fun dismiss() { _request.value = null }
 
+    @androidx.annotation.VisibleForTesting
     internal fun resetForTest() { _request.value = null; _entries.value = 0 }
 }

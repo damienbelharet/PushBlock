@@ -1,5 +1,6 @@
 package com.pushblock.app.progress
 
+import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.stats.DayStats
 import com.pushblock.app.stats.FrozenDay
 import com.pushblock.app.stats.StatsData
@@ -55,9 +56,9 @@ class ProgressModelTest {
         val m = ProgressModel.build(s, Span.WEEK, 0, today)
         val reached = m.bars.map { it.reached }
         assertEquals(listOf(false, false, false, true, false, false, false), reached)
-        assertEquals("Tu es resté sous ta limite 1 jour sur 3, pour un total de 8h.", m.coaching)
+        assertEquals("Tu es resté sous ta limite 1 jour sur 3, pour un total de 8 h.", m.coaching)
         // moyenne comme Health (jour en cours compris) : (2 h + 4 h + 1 h + 1 h) / 4 = 2 h
-        assertEquals(listOf("2", "h"), m.bigParts.map { it.text })
+        assertEquals(listOf("2", " h"), m.bigParts.map { it.text })
     }
 
     @Test fun day_view_uses_hours_and_gauge() {
@@ -65,10 +66,10 @@ class ProgressModelTest {
         val m = ProgressModel.build(s, Span.DAY, 0, today)
         assertEquals(24, m.bars.size)
         assertEquals(45 * 60_000L, m.bars[10].value)
-        assertEquals(listOf("1", "h", " ", "15", "min"), m.bigParts.map { it.text })
-        assertEquals(" sur 3h", m.unitText)
+        assertEquals(listOf("1", " h ", "15", " min"), m.bigParts.map { it.text })
+        assertEquals(" sur 3 h", m.unitText)
         assertEquals(0.4167f, m.gauge!!, 0.001f)
-        assertEquals("Il te reste 1h 45min avant ta limite du jour.", m.coaching)
+        assertEquals("Il te reste 1 h 45 min avant ta limite du jour.", m.coaching)
         assertFalse(m.hourlyMissing)
     }
 
@@ -76,7 +77,7 @@ class ProgressModelTest {
         val m = ProgressModel.build(source(today to day(10 * 60_000L)), Span.DAY, 0, today)
         assertTrue(m.hourlyMissing)
         assertTrue(m.bars.isEmpty())
-        assertEquals(listOf("10", "min"), m.bigParts.map { it.text })
+        assertEquals(listOf("10", " min"), m.bigParts.map { it.text })
     }
 
     @Test fun duration_axis_rounds_max_up_to_the_hour_and_keeps_exact_thirds() {
@@ -84,8 +85,8 @@ class ProgressModelTest {
         val m = ProgressModel.build(s, Span.WEEK, 0, today)
         // max(100 min, objectif 3 h) = 3 h : graduations 2h, 1h, 0h ; « 3h » est l'objectif, collé au sommet (la graduation du haut est masquée)
         assertEquals(3 * h, m.axisMax)
-        assertEquals(listOf("2h", "1h", "0h"), m.axisLabels.filter { !it.goal }.map { it.text })
-        assertEquals("3h", m.axisLabels.first { it.goal }.text)
+        assertEquals(listOf("2 h", "1 h", "0 h"), m.axisLabels.filter { !it.goal }.map { it.text })
+        assertEquals("3 h", m.axisLabels.first { it.goal }.text)
         assertEquals(1f, m.axisLabels.first { it.goal }.fraction, 0f)
     }
 
@@ -93,20 +94,20 @@ class ProgressModelTest {
         // Health Sleep M : max 16 h → « 16h », « 10h », « 5h », « 0h »
         val m = ProgressModel.build(source(today - 1 to day(16 * h, frozenLimit = limit), today to day(h)), Span.WEEK, 0, today)
         assertEquals(16 * h, m.axisMax)
-        assertEquals(listOf("16h", "10h", "5h", "0h"), m.axisLabels.filter { !it.goal }.map { it.text })
+        assertEquals(listOf("16 h", "10 h", "5 h", "0 h"), m.axisLabels.filter { !it.goal }.map { it.text })
     }
 
     @Test fun axis_below_one_hour_is_in_minutes() {
         val m = ProgressModel.build(source(today to day(47 * 60_000L), currentLimit = 0L), Span.WEEK, 0, today)
         assertEquals(47 * 60_000L, m.axisMax)
-        assertEquals(listOf("47min", "31min", "15min", "0min"), m.axisLabels.map { it.text })
+        assertEquals(listOf("47 min", "31 min", "15 min", "0 min"), m.axisLabels.map { it.text })
     }
 
     @Test fun goal_label_hides_a_close_graduation() {
         // objectif 3 h, max 16 h : 0,1875 du bas, graduations à 0 et 1/3 (écarts 0,19 et 0,15) restent ; max 20 h : 1/3 (0,333) vs 0,15 → reste
         val near = ProgressModel.build(source(today - 1 to day(7 * h, frozenLimit = 2 * h), today to day(h), currentLimit = 2 * h), Span.WEEK, 0, today)
         // axe 7 h, objectif 2 h = 0,286 ; graduation 1/3 = 0,333 (écart 0,048 < 0,139) masquée
-        assertEquals(listOf("7h", "4h", "0h"), near.axisLabels.filter { !it.goal }.map { it.text })
+        assertEquals(listOf("7 h", "4 h", "0 h"), near.axisLabels.filter { !it.goal }.map { it.text })
     }
 
     @Test fun month_week_rows_have_a_second_line() {
@@ -153,14 +154,25 @@ class ProgressModelTest {
         val m = ProgressModel.build(source(today to day(60_000L, hours = mapOf(9 to 60_000L))), Span.DAY, 0, today)
         assertEquals(60_000L, m.bars[9].value)
         assertTrue(m.bars[9].present)
-        assertEquals(listOf("60s", "40s", "20s", "0"), m.axisLabels.map { it.text })
+        assertEquals(listOf("60 s", "40 s", "20 s", "0"), m.axisLabels.map { it.text })
     }
 
     @Test fun durations_use_one_format_everywhere() {
-        assertEquals("1h 58min", DurationText.plain(118 * 60_000L))
-        assertEquals("26min", DurationText.plain(26 * 60_000L))
-        assertEquals("3h", DurationText.plain(3 * h))
-        assertEquals("0min", DurationText.plain(0L))
-        assertEquals(" sur 2h 30min", ProgressModel.build(source(today to day(h, hours = mapOf(9 to h)), currentLimit = 150 * 60_000L), Span.DAY, 0, today).unitText)
+        assertEquals("1 h 58 min", DurationText.plain(118 * 60_000L))
+        assertEquals("26 min", DurationText.plain(26 * 60_000L))
+        assertEquals("3 h", DurationText.plain(3 * h))
+        assertEquals("0 min", DurationText.plain(0L))
+        // Le même texte que l'Accueil, les parties (chiffres en grand / unités en petit) en sont un découpage exact, jamais d'espace ordinaire.
+        for (m in 0..300) {
+            val ms = m * 60_000L
+            assertEquals(HomeLogic.durationLabel(ms), DurationText.parts(ms).joinToString("") { it.text })
+            assertEquals(HomeLogic.durationLabel(ms), DurationText.plain(ms))
+            assertFalse(DurationText.plain(ms).contains(' '))
+        }
+        // Étiquettes de graphique : espace fine insécable, « 2 h 30 » sans unité de minutes.
+        assertEquals("2 h 30", DurationText.goal(150 * 60_000L))
+        assertEquals("3 h", DurationText.goal(3 * h))
+        assertEquals("45 min", DurationText.goal(45 * 60_000L))
+        assertEquals(" sur 2 h 30 min", ProgressModel.build(source(today to day(h, hours = mapOf(9 to h)), currentLimit = 150 * 60_000L), Span.DAY, 0, today).unitText)
     }
 }

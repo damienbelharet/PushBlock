@@ -1,5 +1,6 @@
 package com.pushblock.app.progress
 
+import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.stats.StatsData
 import java.time.LocalDate
 import java.time.YearMonth
@@ -366,43 +367,49 @@ class ScreenTotalSource(private val stats: StatsData, private val today: Long, p
 }
 
 /**
- * Durées : chiffres en grand, unités en petit, comme Sleep de Health (« 7h 45m ») : « 45min » sous une heure, « 7h 45min » sinon,
- * « 3h » pour une heure pleine. [plain] = même texte pour les phrases (« 1 h 45 »).
+ * Durées de Progrès : un seul format, celui de [HomeLogic.durationLabel] (« 1 h 58 min », « 26 min », « 3 h », espaces insécables). Chiffres en grand,
+ * unités en petit ([parts]) ; [plain] = le même texte pour les phrases, la liste et les descriptions TalkBack. Étiquettes d'axe et d'objectif : formes
+ * compactes avec une espace fine insécable (« 5 h », « 2 h 30 »).
  */
 object DurationText {
     private const val H = 3_600_000L
     private const val MIN = 60_000L
+    private const val NB = HomeLogic.NBSP
+
+    /** Espace fine insécable des étiquettes de graphique. */
+    const val THIN = ' '
     private fun minutes(ms: Long) = ms.coerceAtLeast(0L) / MIN
 
+    /** Les morceaux du texte de [HomeLogic.durationLabel] : leur concaténation lui est identique ([plain]). Les espaces insécables sont dans les unités. */
     fun parts(ms: Long): List<TextPart> {
         val m = minutes(ms)
         return when {
-            m < 60 -> listOf(TextPart("$m", true), TextPart("min", false))
-            m % 60 == 0L -> listOf(TextPart("${m / 60}", true), TextPart("h", false))
-            else -> listOf(TextPart("${m / 60}", true), TextPart("h", false), TextPart(" ", false), TextPart("%02d".format(m % 60), true), TextPart("min", false))
+            m < 60 -> listOf(TextPart("$m", true), TextPart("${NB}min", false))
+            m % 60 == 0L -> listOf(TextPart("${m / 60}", true), TextPart("${NB}h", false))
+            else -> listOf(TextPart("${m / 60}", true), TextPart("${NB}h$NB", false), TextPart("%02d".format(m % 60), true), TextPart("${NB}min", false))
         }
     }
 
-    /** Même format que le grand chiffre et la liste (« 1h 58min », « 26min », « 3h »), y compris dans les phrases et le hub. */
-    fun plain(ms: Long): String = parts(ms).joinToString("") { it.text }
+    /** Format unique des durées : [HomeLogic.durationLabel], y compris dans les phrases et le hub. */
+    fun plain(ms: Long): String = HomeLogic.durationLabel(ms)
 
     /** Heure pleine supérieure à [dataMax] ; en dessous d'une heure, minute pleine supérieure. */
     fun axisMax(dataMax: Long): Long = if (dataMax <= H) (dataMax + MIN - 1) / MIN * MIN else (dataMax + H - 1) / H * H
 
-    /** « 5h » (tronqué à l'heure) quand l'axe dépasse une heure, « 20min » sinon. */
+    /** « 5 h » (tronqué à l'heure) quand l'axe dépasse une heure, « 20 min » sinon (« 30 s » pour un axe de 3 min ou moins). */
     fun axisLabel(v: Long, axisMax: Long): String = when {
-        axisMax > H -> "${v / H}h"
-        axisMax <= 3 * MIN -> if (v <= 0L) "0" else "${v / 1000}s" // axe de 3 min ou moins : secondes, sinon « 0min » partout
-        else -> "${v / MIN}min"
+        axisMax > H -> "${v / H}${THIN}h"
+        axisMax <= 3 * MIN -> if (v <= 0L) "0" else "${v / 1000}${THIN}s" // axe de 3 min ou moins : secondes, sinon « 0 min » partout
+        else -> "${v / MIN}${THIN}min"
     }
 
-    /** Objectif exact : « 3h », « 2h30 », « 45min ». */
+    /** Objectif exact : « 3 h », « 2 h 30 », « 45 min ». */
     fun goal(v: Long): String {
         val m = minutes(v)
         return when {
-            m < 60 -> "${m}min"
-            m % 60 == 0L -> "${m / 60}h"
-            else -> "${m / 60}h${"%02d".format(m % 60)}"
+            m < 60 -> "$m${THIN}min"
+            m % 60 == 0L -> "${m / 60}${THIN}h"
+            else -> "${m / 60}${THIN}h$THIN${"%02d".format(m % 60)}"
         }
     }
 }
