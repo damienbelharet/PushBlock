@@ -93,21 +93,20 @@ class ProgressModelTest {
     @Test fun sleep_like_axis_truncates_to_the_hour() {
         // Health Sleep M : max 16 h → « 16h », « 10h », « 5h », « 0h »
         val m = ProgressModel.build(source(today - 1 to day(16 * h, frozenLimit = limit), today to day(h)), Span.WEEK, 0, today)
-        assertEquals(16 * h, m.axisMax)
-        assertEquals(listOf("16 h", "10 h", "5 h", "0 h"), m.axisLabels.filter { !it.goal }.map { it.text })
+        assertEquals(18 * h, m.axisMax) // pas rond de 6 h (et non 5 h 20)
+        assertEquals(listOf("18 h", "12 h", "6 h", "0 h"), m.axisLabels.filter { !it.goal }.map { it.text })
     }
 
     @Test fun axis_below_one_hour_is_in_minutes() {
         val m = ProgressModel.build(source(today to day(47 * 60_000L), currentLimit = 0L), Span.WEEK, 0, today)
-        assertEquals(47 * 60_000L, m.axisMax)
-        assertEquals(listOf("47 min", "31 min", "15 min", "0 min"), m.axisLabels.map { it.text })
-    }
+        assertEquals(60 * 60_000L, m.axisMax) // pas rond de 20 min (et non 47 / 31 / 15)
+        assertEquals(listOf("60 min", "40 min", "20 min", "0 min"), m.axisLabels.map { it.text })
 
     @Test fun goal_label_hides_a_close_graduation() {
         // objectif 3 h, max 16 h : 0,1875 du bas, graduations à 0 et 1/3 (écarts 0,19 et 0,15) restent ; max 20 h : 1/3 (0,333) vs 0,15 → reste
         val near = ProgressModel.build(source(today - 1 to day(7 * h, frozenLimit = 2 * h), today to day(h), currentLimit = 2 * h), Span.WEEK, 0, today)
         // axe 7 h, objectif 2 h = 0,286 ; graduation 1/3 = 0,333 (écart 0,048 < 0,139) masquée
-        assertEquals(listOf("7 h", "4 h", "0 h"), near.axisLabels.filter { !it.goal }.map { it.text })
+        assertEquals(listOf("9 h", "6 h", "0 h"), near.axisLabels.filter { !it.goal }.map { it.text })
     }
 
     @Test fun month_week_rows_have_a_second_line() {

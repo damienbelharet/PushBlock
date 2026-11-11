@@ -44,6 +44,7 @@ import com.pushblock.app.home.WeeklyGoal
 import com.pushblock.app.progress.WeekObjective
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.ui.components.ObjectiveDayRow
+import com.pushblock.app.ui.components.rememberDetailAppearance
 import com.pushblock.app.ui.theme.HealthBody
 import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.ui.text.TextStyle
@@ -60,12 +61,12 @@ private val TEXT_INSET = 8.dp
  * faire des pompes ne valide pas un jour, donc ni défis suggérés ni progression. [onOpenDay] : décalage en jours depuis aujourd'hui.
  */
 @Composable
-fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, onSeries: () -> Unit, onOpenDay: (Int) -> Unit, vm: HomeViewModel = viewModel()) {
+fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, onSeries: () -> Unit, onOpenDay: (Int) -> Unit, vm: HomeViewModel = viewModel(), settled: Boolean = false) {
     val ui by vm.state.collectAsStateWithLifecycle()
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val goal = ui.goals.firstOrNull { it.kind == kind }
     if (goal?.objective != null) {
-        WeekObjectiveDetail(goal, goal.objective, onBack, onOpenDay)
+        WeekObjectiveDetail(goal, goal.objective, onBack, onOpenDay, settled)
         return
     }
     val quick = FreeChallenge.OPTIONS.first()
@@ -84,7 +85,8 @@ fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, on
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()
                 .padding(horizontal = PbDims.ScreenMargin).padding(top = 8.dp, bottom = 32.dp),
         ) {
-            GoalCard(goal)
+            // Mouvement G8 : SANS mémoire (aucune valeur retenue) ; une ouverture part de 0, le retour d'un détail de jour ([settled]) est posé.
+            GoalCard(goal, reveal = rememberDetailAppearance(Unit, play = !settled).reveal(0))
             Text(
                 GoalCoaching.coaching(goal, ui.goalContext), fontSize = 18.sp, lineHeight = 27.sp, color = PbColors.TextPrimary,
                 modifier = Modifier.padding(top = 24.dp, start = TEXT_INSET, end = TEXT_INSET),
@@ -114,7 +116,7 @@ fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, on
 
 /** Écran « 7 jours sous tes limites » : ← + titre, carte (avec lettres), phrase principale, puis une rangée par jour (lundi → dimanche). */
 @Composable
-private fun WeekObjectiveDetail(goal: WeeklyGoal, objective: WeekObjective, onBack: () -> Unit, onOpenDay: (Int) -> Unit) {
+private fun WeekObjectiveDetail(goal: WeeklyGoal, objective: WeekObjective, onBack: () -> Unit, onOpenDay: (Int) -> Unit, settled: Boolean) {
     val today = StatsRepository.todayEpoch()
     Column(Modifier.fillMaxSize().background(PbColors.Background).statusBarsPadding()) {
         // Même en-tête que les écrans détail de Progrès.
@@ -129,7 +131,8 @@ private fun WeekObjectiveDetail(goal: WeeklyGoal, objective: WeekObjective, onBa
             )
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = PbDims.ScreenMargin).padding(top = 8.dp, bottom = 24.dp)) {
-            GoalCard(goal, letters = true)
+            // Mouvement G8 : SANS mémoire ; une OUVERTURE repart de 0, le retour d'un détail de jour ([settled]) est posé, rien ne rejoue.
+            GoalCard(goal, letters = true, reveal = rememberDetailAppearance(Unit, play = !settled).reveal(0))
             Text(
                 objective.headline, fontSize = 18.sp, lineHeight = 27.sp, color = PbColors.TextPrimary,
                 modifier = Modifier.padding(top = 24.dp, start = TEXT_INSET, end = TEXT_INSET),

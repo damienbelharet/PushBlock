@@ -10,6 +10,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.semantics
+import com.pushblock.app.mouvement.BarStagger
+import com.pushblock.app.ui.theme.PbMotion
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -77,6 +83,12 @@ object ChartDims {
     val TotalHeight = TopPad + PlotHeight + BelowBase
 }
 
+/** Hauteurs (part de la zone, 0..1) et échelles de sceau réellement dessinées par un [ProgressChart] à cet instant : propriétés de sémantique propres (jamais annoncées), pour les tests. */
+val ChartShown = SemanticsPropertyKey<List<Float>>("ChartShown")
+val ChartSeals = SemanticsPropertyKey<List<Float>>("ChartSeals")
+private var SemanticsPropertyReceiver.chartShown by ChartShown
+private var SemanticsPropertyReceiver.chartSeals by ChartSeals
+
 /** Écart entre deux barres : 7,7 dp pour 7 barres (23 px), 3,8 dp pour 12, 13, 24 ou 30 (11,5 px) : mesuré sur energy_s / _j / _m / _a. */
 internal fun barGapDp(count: Int) = if (count <= 7) 7.7f else 3.8f
 
@@ -85,11 +97,33 @@ internal fun barGapDp(count: Int) = if (count <= 7) 7.7f else 3.8f
  * colonne d'axe Y à droite (valeur de l'objectif colorée) et graduations X. Tout est dans [model] ; seul le dessin est ici.
  */
 @Composable
-fun ProgressChart(model: DetailModel, colors: MetricColors, modifier: Modifier = Modifier) {
+fun ProgressChart(model: DetailModel, colors: MetricColors, modifier: Modifier = Modifier, reveal: Reveal = Reveal.Settled) {
     val measurer = rememberTextMeasurer()
     val axisStyle = TextStyle(fontFamily = HealthBody, fontSize = 11.sp, color = PbColors.HealthTextSecondary)
     val xStyle = TextStyle(fontFamily = HealthBody, fontSize = 12.sp, color = PbColors.HealthTextSecondary)
-    Canvas(modifier.fillMaxWidth().height(ChartDims.TotalHeight)) {
+    // Mouvement (docs/PLAN_mouvement.md §24) : à chaque départ de [reveal] (ouverture, changement de période : un nouvel exemplaire), les barres montent de 0, une après
+    // l'autre ([BarStagger] : le retard total ne dépasse jamais le plafond), puis chaque sceau se pose en `Pop` à la fin de la montée de sa barre. Ligne d'objectif, axe Y
+    // et libellés X sont posés dès t = 0. Une barre dont la valeur change écran visible glisse de l'ancienne à la nouvelle hauteur (jamais de rejeu depuis 0).
+    val density = LocalDensity.current
+    val plotPx = with(density) { ChartDims.PlotHeight.toPx() }
+    val minBarPx = with(density) { (if (model.span == Span.DAY) ChartDims.MinBarDay else ChartDims.MinBar).toPx() }
+    val count = model.bars.size
+    // Hauteur de chaque barre en part de la zone (0 = absente) : valeur / axe avec la pastille minimale ; jours oui/non : zone entière.
+    val targets = model.bars.map { b ->
+        when {
+            !b.present -> 0f
+            model.binary -> 1f
+            b.value <= 0L -> 0f
+            else -> maxOf(b.value.toFloat() / model.axisMax, minBarPx / plotPx).coerceAtMost(1f)
+        }
+    }
+    val rises = targets.mapIndexed { i, target ->
+        rememberGauge(null, target, 0f, reveal.at(BarStagger.delay(i, count)).p(PbMotion.BarRise, PbMotion.Decelerate), PbMotion.BarRise).fraction
+    }
+    val seals = model.bars.mapIndexed { i, b ->
+        rememberSeal(null, b.present && b.reached && (model.binary || b.value > 0L), reveal.at(BarStagger.delay(i, count)), afterMs = PbMotion.BarRise)
+    }
+    Canvas(modifier.fillMaxWidth().height(ChartDims.TotalHeight).semantics { chartShown = rises; chartSeals = seals }) {
         val w = size.width
         val left = ChartDims.Left.toPx()
         val plotH = ChartDims.PlotHeight.toPx()
@@ -117,29 +151,31 @@ fun ProgressChart(model: DetailModel, colors: MetricColors, modifier: Modifier =
             drawLine(colors.light.copy(alpha = 0.7f), Offset(left, y), Offset(right, y), ChartDims.GoalLine.toPx())
         }
 
-        // Barre minimale d'une valeur > 0 : 8 dp ; en vue J (24 barres fines) une pastille ronde de la largeur de la barre.
-        val minBar = if (model.span == Span.DAY) ChartDims.MinBarDay.toPx() else ChartDims.MinBar.toPx()
-        // Barres (pilules) puis sceaux.
+        // Barres (pilules) à leur hauteur courante (part de la zone × [plotH] : la pastille minimale est déjà dans la cible).
+        fun heightOf(i: Int) = rises[i] * plotH
         model.bars.forEachIndexed { i, b ->
-            if (!b.present || (b.value <= 0L && !model.binary)) return@forEachIndexed
-            val h = if (model.binary) plotH else maxOf(b.value.toFloat() / model.axisMax * plotH, minBar).coerceAtMost(plotH)
+            if (targets[i] <= 0f) return@forEachIndexed
+            val h = heightOf(i)
+            if (h <= 0.01f) return@forEachIndexed
             val x = left + i * slot + (slot - barW) / 2f
             val r = minOf(barW, h) / 2f
             drawRoundRect(if (model.binary) (if (b.reached) colors.light else colors.track) else if (b.reached) colors.dark else colors.light, Offset(x, base - h), Size(barW, h), CornerRadius(r, r))
         }
+        // Sceaux (ou coches des jours oui/non) : `Pop` à la fin de la montée de leur barre ; à 1, dessin direct (identique au pixel à l'état posé).
         if (model.binary && barW >= ChartDims.DayCheckMinBar.toPx()) {
             model.bars.forEachIndexed { i, b ->
-                if (!b.present || !b.reached) return@forEachIndexed
+                if (!b.present || !b.reached || seals[i] <= 0f) return@forEachIndexed
                 val x = left + i * slot + (slot - barW) / 2f
-                drawDayCheck(Offset(x + barW / 2f, base - plotH / 2f), barW, colors.onSeal)
+                val center = Offset(x + barW / 2f, base - heightOf(i) / 2f)
+                scaled(seals[i], center) { drawDayCheck(center, barW, colors.onSeal) }
             }
         } else if (!model.binary && barW >= ChartDims.SealMinBar.toPx()) {
             model.bars.forEachIndexed { i, b ->
-                if (!b.present || !b.reached || (b.value <= 0L && !model.binary)) return@forEachIndexed
-                val h = if (model.binary) plotH else maxOf(b.value.toFloat() / model.axisMax * plotH, minBar).coerceAtMost(plotH)
+                if (!b.present || !b.reached || targets[i] <= 0f || seals[i] <= 0f) return@forEachIndexed
                 val x = left + i * slot + (slot - barW) / 2f
                 val d = barW - 2 * ChartDims.SealInset.toPx()
-                drawSealBadge(Offset(x + ChartDims.SealInset.toPx(), base - h + ChartDims.SealInset.toPx()), d, colors.seal, colors.onSeal)
+                val topLeft = Offset(x + ChartDims.SealInset.toPx(), base - heightOf(i) + ChartDims.SealInset.toPx())
+                scaled(seals[i], Offset(topLeft.x + d / 2f, topLeft.y + d / 2f)) { drawSealBadge(topLeft, d, colors.seal, colors.onSeal) }
             }
         }
 

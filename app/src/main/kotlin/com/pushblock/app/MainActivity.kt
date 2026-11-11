@@ -122,6 +122,8 @@ class MainActivity : ComponentActivity() {
                     val onboardingDone by SettingsRepository.onboardingDone.collectAsStateWithLifecycle()
                     var screen by rememberSaveable { mutableStateOf<Screen?>(null) }
                     var goalKind by rememberSaveable { mutableStateOf(GoalKind.FREE_CHALLENGES) }
+                    // Détail d'objectif : une OUVERTURE (depuis l'Accueil) repart de 0 ; le retour d'un détail de jour le retrouve posé.
+                    var goalSettled by remember { mutableStateOf(false) }
                     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
                     // Pile des écrans détail de Progrès (métrique, étendue, décalage) : un détail peut en ouvrir un autre (cartes de la Série) ; retour = dépile.
                     val progressStack = remember { mutableStateListOf<ProgressRoute>() }
@@ -153,7 +155,7 @@ class MainActivity : ComponentActivity() {
                                     onPermissions = { screen = Screen.PERMISSIONS },
                                     onDevTools = { screen = Screen.DEV_TOOLS },
                                     onEditHome = { screen = Screen.EDIT_HOME },
-                                    onOpenGoal = { goalKind = it; screen = Screen.GOAL_DETAIL },
+                                    onOpenGoal = { goalKind = it; goalSettled = false; screen = Screen.GOAL_DETAIL },
                                     onOpenBadges = { screen = Screen.BADGES },
                                     onOpenProgressDetail = { key, span -> progressStack.clear(); progressStack.add(ProgressRoute(key, span, 0)); progressOrigin = Screen.HOME; screen = Screen.PROGRESS_DETAIL },
                                     onFreeChallenge = { option ->
@@ -181,14 +183,15 @@ class MainActivity : ComponentActivity() {
                                 BackHandler { back() }
                                 progressStack.lastOrNull()?.let { r ->
                                     key(progressStack.size, r) {
-                                        ProgressDetailScreen(r.key, r.span, r.offset, onBack = { back() }, onOpenMetric = { target, current -> progressStack[progressStack.lastIndex] = current; progressStack.add(target) })
+                                        ProgressDetailScreen(r.key, r.span, r.offset, onBack = { back() }, onOpenMetric = { target, current -> progressStack[progressStack.lastIndex] = current; progressStack.add(target) }, settled = r.played)
                                     }
                                 } ?: LaunchedEffect(Unit) { screen = Screen.HOME }
                             }
                             Screen.BADGES -> BadgesScreen(onBack = { screen = Screen.HOME })
                             Screen.GOAL_DETAIL -> GoalDetailScreen(
-                                goalKind, onBack = { screen = Screen.HOME },
+                                goalKind, onBack = { screen = Screen.HOME }, settled = goalSettled,
                                 onOpenDay = { offset ->
+                                    goalSettled = true
                                     progressStack.clear(); progressStack.add(ProgressRoute(ProgressMetricKey.STREAK, Span.DAY, offset))
                                     progressOrigin = Screen.GOAL_DETAIL; screen = Screen.PROGRESS_DETAIL
                                 },

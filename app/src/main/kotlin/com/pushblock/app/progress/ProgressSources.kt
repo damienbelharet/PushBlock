@@ -12,6 +12,9 @@ internal fun fmt(n: Long): String = "%,d".format(java.util.Locale.FRANCE, n).rep
 
 private fun jours(n: Int) = if (n > 1) "$n jours" else "$n jour"
 
+/** « pompe » pour 0 et 1, « pompes » au-delà (le français met le singulier à 0 comme à 1). */
+internal fun pompes(n: Long) = if (n > 1) "pompes" else "pompe"
+
 /** Détail d'une appli surveillée : temps de l'appli, limite de l'appli (figée à la clôture du jour). Blocage possible : « sous la limite » = jamais bloquée ce jour-là. */
 class AppSource(
     private val stats: StatsData, private val pkg: String, private val label: String, private val today: Long, private val currentLimitMs: Long,
@@ -48,7 +51,7 @@ class AppSource(
         goal <= 0 -> "Aucune limite n'est définie pour $label."
         isToday && value < goal -> "Il te reste ${DurationText.plain(goal - value)} sur $label avant sa limite."
         value < goal -> "Tu es resté sous la limite de $label, avec ${DurationText.plain(goal - value)} de marge."
-        else -> "Tu as dépassé la limite de $label de ${DurationText.plain(value - goal)}."
+        else -> "${DurationText.overLimit(value - goal)}."
     }
 
     override fun periodPhrase(span: Span, metDays: Int, doneDays: Int, total: Long, perDay: Long, days: Int): String {
@@ -81,12 +84,14 @@ class PushUpsSource(
     override val sealsToday get() = true
 
     override fun parts(v: Long) = listOf(TextPart(fmt(v), true))
-    override fun axisMax(dataMax: Long) = dataMax
+    override fun axisMax(dataMax: Long) = NiceAxis.countMax(dataMax)
     override fun axisLabel(v: Long, axisMax: Long) = fmt(v)
     override fun goalLabel(v: Long) = fmt(v)
     override fun metLabel(days: Int) = "Objectif atteint ${jours(days)}"
-    override val rowUnit = "pompes"
+    override fun rowUnit(v: Long) = pompes(v)
     override val perDaySuffix = "pompes par jour (moy.)"
+    /** « pompe par jour (moy.) » au singulier (0 et 1). */
+    override fun periodHeadline(vals: List<Long>): Pair<List<TextPart>, String> = parts(aggregate(vals)) to " ${pompes(aggregate(vals))} par jour (moy.)"
 
     override fun dayPhrase(value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String = when {
         !hasData -> "Pas de données pour ce jour."
@@ -97,9 +102,9 @@ class PushUpsSource(
     }
 
     override fun periodPhrase(span: Span, metDays: Int, doneDays: Int, total: Long, perDay: Long, days: Int): String {
-        if (doneDays == 0) return "Pour l'instant, ${fmt(total)} pompes au total."
+        if (doneDays == 0) return "Pour l'instant, ${fmt(total)} ${pompes(total)} au total."
         val n = if (metDays == 0) "aucun jour" else jours(metDays)
-        return "Tu as atteint ton objectif $n sur $doneDays, pour un total de ${fmt(total)} pompes."
+        return "Tu as atteint ton objectif $n sur $doneDays, pour un total de ${fmt(total)} ${pompes(total)}."
     }
 }
 
@@ -127,7 +132,7 @@ class StreakSource(
     override val listHeader get() = "Jours validés"
 
     override fun parts(v: Long) = listOf(TextPart(if (v >= 1) "Validé" else "Pas validé", true))
-    override fun axisMax(dataMax: Long) = dataMax
+    override fun axisMax(dataMax: Long) = NiceAxis.countMax(dataMax)
     override fun axisLabel(v: Long, axisMax: Long) = "$v"
     override fun goalLabel(v: Long) = "$v"
     override fun metLabel(days: Int) = ""
@@ -147,7 +152,11 @@ class StreakSource(
         return n
     }
 
-    override fun dayHeadline(day: Long) = listOf(TextPart("${streakAt(day)}", true), TextPart(if (streakAt(day) > 1) " jours" else " jour", false)) to " de série"
+    override fun dayHeadline(day: Long) = dayBigParts(day, streakAt(day).toLong()) to " de série"
+    override fun dayBig(day: Long) = streakAt(day).toLong()
+    override fun dayBigParts(day: Long, n: Long) = listOf(TextPart("$n", true), TextPart(if (n > 1) " jours" else " jour", false))
+    override fun periodBig(vals: List<Long>) = vals.sum()
+    override fun periodBigParts(n: Long) = listOf(TextPart("$n", true))
 
     override fun dayPhrase(value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String {
         val rec = "Record : ${if (record > 1) "$record jours" else "$record jour"}."

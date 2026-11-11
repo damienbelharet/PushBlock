@@ -24,9 +24,10 @@ sealed interface HubValue {
     }
 
     /** Nombre suivi d'une unité (« 70 pompes », « 3 j »). */
-    data class Count(val n: Int, val unit: String) : HubValue {
+    data class Count(val n: Int, val unit: String, val singular: String = unit) : HubValue {
         override val number get() = n
-        override fun parts(n: Int) = listOf(HubPart(fmt(n.toLong()), HubStyle.DIGIT), HubPart(unit, HubStyle.UNIT))
+        /** Singulier pour 0 et 1 (« 0 pompe », « 1 pompe »), à CHAQUE image du défilement. */
+        override fun parts(n: Int) = listOf(HubPart(fmt(n.toLong()), HubStyle.DIGIT), HubPart(if (n <= 1) singular else unit, HubStyle.UNIT))
     }
 
     /** Texte qui ne défile pas (« Pas de données »). */
@@ -41,7 +42,7 @@ sealed interface HubValue {
             !hasData -> Fixed("Pas de données")
             src.kind == MetricKind.DURATION -> Duration((value.coerceAtLeast(0L) / 60_000L).toInt())
             src.kind == MetricKind.YES_NO -> Count(streak, " j")
-            else -> Count(value.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), " pompes")
+            else -> Count(value.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), " pompes", " pompe")
         }
     }
 }

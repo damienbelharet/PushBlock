@@ -96,6 +96,14 @@ import com.pushblock.app.ui.theme.HealthPeriod
 import com.pushblock.app.ui.theme.HealthUnit
 import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PushBlockTheme
+import com.pushblock.app.ui.theme.PbMotion
+import com.pushblock.app.ui.theme.TNUM
+import com.pushblock.app.ui.components.DetailMotion
+import com.pushblock.app.ui.components.StableText
+import com.pushblock.app.ui.components.rememberDetailAppearance
+import com.pushblock.app.ui.components.rememberGauge
+import androidx.compose.runtime.key
+import kotlin.math.roundToLong
 
 /**
  * Écran détail d'une métrique (clone d'Energy Burned) : sélecteur J S M 3M A, ligne période, chiffre + phrase (+ jauge en J),
@@ -106,6 +114,8 @@ fun ProgressDetailScreen(
     metricKey: String, initialSpan: Span, initialOffset: Int, onBack: () -> Unit,
     /** Ouvre un autre détail : (cible, état courant à conserver pour le retour). */
     onOpenMetric: (ProgressRoute, ProgressRoute) -> Unit = { _, _ -> },
+    /** Retour sur un détail déjà ouvert (depuis un autre détail de la pile) : tout est posé, rien ne rejoue. Faux à chaque OUVERTURE : tout part de 0. */
+    settled: Boolean = false,
 ) {
     val stats by StatsRepository.data.collectAsStateWithLifecycle()
     val settings by SettingsRepository.state.collectAsStateWithLifecycle()
@@ -135,12 +145,22 @@ fun ProgressDetailScreen(
     val note = if (metricKey == ProgressMetricKey.STREAK && AppEligibility.eligibleAmong(usage.usage.keys).isEmpty()) {
         "Aucune appli surveillée ne rapporte d'XP de jour validé."
     } else null
+    // Mouvement (docs/PLAN_mouvement.md §24) : l'ouverture part de 0 (sauf retour sur un détail déjà ouvert : posé) ; le graphique REPART de 0 à chaque changement de période
+    // (J S M 3M A, ‹ ›, retour au présent) : [epoch] compte les changements, chaque appui relance sans file d'attente ; l'arc et le grand nombre, eux, glissent.
+    var epoch by remember { mutableIntStateOf(0) }
+    val motion = DetailMotion(
+        open = rememberDetailAppearance(Unit, play = !settled).reveal(0),
+        chart = rememberDetailAppearance(epoch, play = !settled || epoch > 0).reveal(0),
+        epoch = epoch,
+    )
     ProgressDetailContent(
         title, model, colors, icon, span, note = note,
-        onSpan = { if (it != span) { span = it; offset = 0 } },
-        onPrev = { if (model.canPrev) offset += 1 }, onNext = { if (model.canNext) offset -= 1 }, onReset = { offset = 0 },
+        onSpan = { if (it != span) { span = it; offset = 0; epoch++ } },
+        onPrev = { if (model.canPrev) { offset += 1; epoch++ } }, onNext = { if (model.canNext) { offset -= 1; epoch++ } },
+        onReset = { if (offset != 0) { offset = 0; epoch++ } },
         onBack = onBack,
-        onOpenCondition = { key -> onOpenMetric(ProgressRoute(key, Span.DAY, offset), ProgressRoute(metricKey, span, offset)) },
+        onOpenCondition = { key -> onOpenMetric(ProgressRoute(key, Span.DAY, offset), ProgressRoute(metricKey, span, offset, played = true)) },
+        motion = motion,
     )
 }
 
@@ -158,6 +178,8 @@ fun ProgressDetailContent(
     onOpenCondition: (String) -> Unit = {},
     /** Ligne secondaire sous la phrase d'accompagnement (null = rien). */
     note: String? = null,
+    /** Mouvement : par défaut tout est posé à l'état final (aperçus, tests). */
+    motion: DetailMotion = DetailMotion.Settled,
 ) {
     Column(Modifier.fillMaxSize().background(PbColors.Background).statusBarsPadding()) {
         // En-tête : flèche (glyphe à x = 20 dp) + titre à 56,5 dp ; ligne de base du titre à 40 dp du haut de la barre de 64 dp.
@@ -174,10 +196,24 @@ fun ProgressDetailContent(
             Spacer(Modifier.height(12.dp))
             PeriodRow(model, onPrev, onNext, onReset)
 
+            // Arc et grand nombre : UN seul avancement (0 → valeur à l'ouverture ; de l'ancienne à la nouvelle valeur quand la période change ou que la donnée change). Le texte
+            // final fixe la mise en page ([StableText]) et la lecture TalkBack : jamais l'image courante.
+            val arcTarget = model.gauge?.coerceIn(0f, 1f) ?: 0f
+            val shown = rememberGauge(
+                null, arcTarget, model.bigNumber.toFloat(),
+                motion.open.p(if (model.gauge != null) PbMotion.GaugeFill else PbMotion.CountUp, PbMotion.Decelerate),
+                if (model.gauge != null) PbMotion.GaugeFill else PbMotion.CountUp, followDirect = false,
+            )
             Box(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth()) {
-                    val bigText = if (model.hasData) bigNumber(model.bigParts, model.unitText) else noData()
-                    Text(bigText, Modifier.padding(horizontal = 24.dp).paddingFromBaseline(top = 68.dp, bottom = 12.dp), maxLines = 1)
+                    if (model.hasData) {
+                        StableText(
+                            bigNumber(model.bigPartsAt(shown.number.roundToLong()), model.unitText), bigNumber(model.bigParts, model.unitText),
+                            Modifier.padding(horizontal = 24.dp).paddingFromBaseline(top = 68.dp, bottom = 12.dp).testTag("progress_big"),
+                        )
+                    } else {
+                        Text(noData(), Modifier.padding(horizontal = 24.dp).paddingFromBaseline(top = 68.dp, bottom = 12.dp), maxLines = 1)
+                    }
                     Text(
                         model.coaching, style = body(14.6f).copy(lineHeight = 21.sp),
                         modifier = Modifier.padding(start = 24.dp, end = if (model.gauge != null) 24.dp + GaugeDims.Diameter + 18.dp else 24.dp)
@@ -189,8 +225,8 @@ fun ProgressDetailContent(
                         )
                     }
                 }
-                model.gauge?.let { g ->
-                    ProgressGauge(g, colors, Modifier.align(Alignment.TopEnd).padding(top = 41.dp, end = 18.3.dp), icon)
+                if (model.gauge != null) {
+                    ProgressGauge(shown.fraction, colors, Modifier.align(Alignment.TopEnd).padding(top = 41.dp, end = 18.3.dp).testTag("progress_gauge"), icon)
                 }
             }
 
@@ -213,7 +249,8 @@ fun ProgressDetailContent(
                     Text("Pas de détail horaire pour ce jour", style = body(16))
                 }
             } else {
-                ProgressChart(model, colors)
+                // Un nouvel exemplaire à chaque changement de période : les barres repartent de 0 (clé = compteur de périodes).
+                key(motion.epoch) { ProgressChart(model, colors, Modifier.testTag("progress_chart"), reveal = motion.chart) }
             }
 
             if (model.rows.isNotEmpty()) {
@@ -279,8 +316,9 @@ private fun NavButton(icon: ImageVector, description: String, enabled: Boolean, 
 /** « 7h 45min » : chiffres 45 sp, unités h / min de la même police à 70 % (Sleep de Health), suivi de [unitText] (« sur 3h », « par jour (moy.) ») en gras 16 sp. */
 @Composable
 private fun bigNumber(parts: List<TextPart>, unitText: String) = buildAnnotatedString {
-    val digit = SpanStyle(fontFamily = HealthBig, fontSize = 45.sp, color = Primary)
-    val small = SpanStyle(fontFamily = HealthBig, fontSize = 31.5.sp, color = Primary)
+    // Chiffres en `tnum` : la largeur ne change pas pendant le défilement.
+    val digit = SpanStyle(fontFamily = HealthBig, fontSize = 45.sp, color = Primary, fontFeatureSettings = TNUM)
+    val small = SpanStyle(fontFamily = HealthBig, fontSize = 31.5.sp, color = Primary, fontFeatureSettings = TNUM)
     val unit = SpanStyle(fontFamily = HealthUnit, fontSize = 16.sp, color = Primary)
     parts.forEach { withStyle(if (it.big) digit else small) { append(it.text) } }
     if (unitText.isNotEmpty()) withStyle(unit) { append(unitText) }

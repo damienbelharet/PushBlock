@@ -187,7 +187,7 @@ private fun contextLine(src: DaySource, value: Long, hasData: Boolean, inputs: M
     if (goal <= 0) return "Aujourd'hui"
     return when (src.kind) {
         MetricKind.DURATION ->
-            if (value < goal) "Aujourd'hui · ${DurationText.plain(goal - value)} restantes" else "Aujourd'hui · limite dépassée de ${DurationText.plain(value - goal)}"
+            if (value < goal) "Aujourd'hui · ${DurationText.plain(goal - value)} restantes" else "Aujourd'hui · ${DurationText.overLimit(value - goal).replaceFirstChar { it.lowercase() }}"
         else ->
             if (value >= goal) "Aujourd'hui · objectif atteint" else "Aujourd'hui · encore ${fmt(goal - value)} pompe${if (goal - value > 1) "s" else ""}"
     }

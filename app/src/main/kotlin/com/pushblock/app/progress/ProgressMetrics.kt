@@ -14,7 +14,7 @@ object ProgressMetricKey {
 }
 
 /** Un écran détail de Progrès : métrique, étendue (J S M 3M A) et décalage de période (en jours pour J). */
-data class ProgressRoute(val key: String, val span: Span, val offset: Int)
+data class ProgressRoute(val key: String, val span: Span, val offset: Int, /** Ce détail a déjà été joué (on l'a quitté pour un autre détail) : au retour, tout est posé. */ val played: Boolean = false)
 
 /** Palette (teinte) d'une métrique : celle de sa tuile de l'Accueil. */
 enum class MetricPalette { SCREEN, APP, PUSHUPS, STREAK }

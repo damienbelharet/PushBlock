@@ -58,8 +58,8 @@ interface DaySource {
 
     /** Les sceaux s'appliquent-ils aussi au jour en cours ? Durées : jamais (le jour n'est pas fini) ; pompes : dès que c'est fait. */
     val sealsToday: Boolean get() = false
-    /** Unité ajoutée en petit après la valeur d'une rangée (« pompes »). */
-    val rowUnit: String get() = ""
+    /** Unité ajoutée en petit après la valeur [v] d'une rangée (« pompe » pour 0 et 1, « pompes » au-delà) ; vide = aucune. */
+    fun rowUnit(v: Long): String = ""
     /** Titre de la colonne des listes de période. */
     val listHeader: String get() = "Moy. par jour"
     /** Les rangées de semaine / mois portent-elles une seconde ligne (« Sous la limite 4 jours ») ? */
@@ -75,6 +75,16 @@ interface DaySource {
     fun dayHeadline(day: Long): Pair<List<TextPart>, String>? = null
     /** Grand chiffre d'une vue période et son texte qui suit. */
     fun periodHeadline(vals: List<Long>): Pair<List<TextPart>, String> = parts(aggregate(vals)) to " $perDaySuffix"
+
+    // --- Grand chiffre qui glisse (Mouvement 4b) : le NOMBRE qui défile et le texte affiché pour un nombre donné. Pour le nombre final, le texte est celui de dayHeadline / periodHeadline.
+    /** Nombre du grand chiffre d'un jour (durées : ms ; nombres : valeur ; série : jours de série). */
+    fun dayBig(day: Long): Long = value(day)
+    /** Morceaux du grand chiffre d'un jour pour le nombre [n] (même texte que [dayHeadline] pour [dayBig]). */
+    fun dayBigParts(day: Long, n: Long): List<TextPart> = parts(n)
+    /** Nombre du grand chiffre d'une vue période. */
+    fun periodBig(vals: List<Long>): Long = aggregate(vals)
+    /** Morceaux du grand chiffre d'une vue période pour le nombre [n] (même texte que [periodHeadline] pour [periodBig]). */
+    fun periodBigParts(n: Long): List<TextPart> = parts(n)
 }
 
 data class AxisLabel(val text: String, /** 0 = bas, 1 = haut. */ val fraction: Float, val goal: Boolean)
@@ -104,7 +114,15 @@ data class DetailModel(
     val binary: Boolean = false,
     /** Jours oui/non, vue J : titre « Ce qui compte aujourd'hui » / « Ce qui a compté » et une carte par condition de la validation. */
     val conditionsTitle: String? = null, val conditions: List<ConditionModel> = emptyList(),
-)
+    /**
+     * Grand chiffre qui glisse (Mouvement 4b) : [bigNumber] est le nombre final et [bigFormat] le texte affiché pour un nombre donné (`bigFormat(bigNumber)` = [bigParts]).
+     * Le nombre glisse de l'ancien au nouveau (changement de période, donnée qui change) ; le texte, lui, est toujours celui du nombre FINAL pour TalkBack.
+     */
+    val bigNumber: Long = 0L, val bigFormat: ((Long) -> List<TextPart>)? = null,
+) {
+    /** Morceaux du grand chiffre pour le nombre [n] (le nombre final : [bigParts]). */
+    fun bigPartsAt(n: Long): List<TextPart> = bigFormat?.invoke(n) ?: bigParts
+}
 
 object ProgressModel {
     const val QUARTER_WEEKS = 13
@@ -179,7 +197,7 @@ object ProgressModel {
                 val h = if (yesNo) null else src.hours(r.first)?.takeIf { it.sum() > 0L || src.value(r.first) <= 0L }
                 hourlyMissing = h == null && !yesNo
                 bars = if (h == null) emptyList() else h.map { BarModel(it, true, false) }
-                xLabels = if (yesNo) emptyList() else listOf(0, 4, 8, 12, 16, 20, 23).map { XLabel("$it", it, true) }
+                xLabels = if (yesNo) emptyList() else listOf(0, 6, 12, 18).map { XLabel("$it", it, true) }
             }
             Span.WEEK -> {
                 bars = r.map { d -> if (has(d)) BarModel(src.value(d), true, dayMet(d)) else BarModel(0, false, false) }
@@ -242,9 +260,12 @@ object ProgressModel {
         val unit: String
         val coaching: String
         var gauge: Float? = null
+        var bigNumber = 0L
+        var bigFormat: ((Long) -> List<TextPart>)? = null
         if (span == Span.DAY) {
             val d = r.first
             val v = src.value(d); val g = src.goal(d)
+            bigNumber = src.dayBig(d); bigFormat = { n -> src.dayBigParts(d, n) }
             val dh = if (hasData) src.dayHeadline(d) else null
             big = dh?.first ?: if (hasData) src.parts(v) else emptyList()
             unit = dh?.second ?: if (hasData && g > 0) " sur " + src.goalPlain(g) else ""
@@ -252,6 +273,7 @@ object ProgressModel {
             gauge = if (yesNo) null else if (hasData && g > 0) v.toFloat() / g else if (hasData) 0f else null
         } else {
             val head = src.periodHeadline(used.map(src::value))
+            bigNumber = src.periodBig(used.map(src::value)); bigFormat = { n -> src.periodBigParts(n) }
             big = if (hasData) head.first else emptyList()
             unit = if (hasData) head.second else ""
             coaching = if (hasData) src.periodPhrase(span, metDays, doneDays.size, total, perDay, daysWithData.size) else "Pas de données sur cette période."
@@ -264,6 +286,7 @@ object ProgressModel {
         return DetailModel(
             span, offset, label, canPrev, offset > 0, hasData, big, unit, coaching, gauge,
             bars, goalLine, axisMax, axisLabels, xLabels, hourlyMissing, title, header, rows, binary, condTitle, conds,
+            bigNumber, bigFormat,
         )
     }
 
@@ -290,9 +313,9 @@ object ProgressModel {
         src: DaySource, span: Span, r: LongRange, today: Long, has: (Long) -> Boolean,
         reachedAvg: (List<Long>, Long) -> Boolean, dayMet: (Long) -> Boolean, label: String,
     ): Rows {
-        val unit = if (src.rowUnit.isEmpty()) emptyList() else listOf(TextPart(" " + src.rowUnit, false))
+        fun unit(v: Long) = src.rowUnit(v).let { if (it.isEmpty()) emptyList() else listOf(TextPart(" $it", false)) }
         fun row(rowLabel: String, days: List<Long>, end: Long, subtitle: Boolean = false) = RowModel(
-            rowLabel, if (days.isEmpty()) emptyList() else src.aggParts(days.map(src::value)) + unit, reachedAvg(days, end), days.isNotEmpty(),
+            rowLabel, if (days.isEmpty()) emptyList() else src.aggParts(days.map(src::value)) + unit(src.aggregate(days.map(src::value))), reachedAvg(days, end), days.isNotEmpty(),
             if (subtitle && src.rowSubtitles && days.isNotEmpty()) src.metLabel(days.count { dayMet(it) }) else null,
         )
         return when (span) {
@@ -304,7 +327,7 @@ object ProgressModel {
                     1L -> "Hier"
                     else -> date(d).let { "${it.dayOfWeek.getDisplayName(TextStyle.SHORT, FR)} ${it.dayOfMonth} ${monthShort(it.monthValue)}" }
                 }
-                RowModel(l, if (ds.isEmpty()) emptyList() else src.parts(src.value(d)) + unit, dayMet(d), ds.isNotEmpty())
+                RowModel(l, if (ds.isEmpty()) emptyList() else src.parts(src.value(d)) + unit(src.value(d)), dayMet(d), ds.isNotEmpty())
             })
             Span.MONTH -> {
                 val weeks = generateSequence(mondayOf(r.first)) { it + 7 }.takeWhile { it <= r.last }.toList().reversed()
@@ -355,7 +378,7 @@ class ScreenTotalSource(private val stats: StatsData, private val today: Long, p
         goal <= 0 -> "Aucune limite d'écran n'est définie."
         isToday && value < goal -> "Il te reste ${DurationText.plain(goal - value)} avant ta limite du jour."
         value < goal -> "Tu es resté sous ta limite, avec ${DurationText.plain(goal - value)} de marge."
-        else -> "Tu as dépassé ta limite de ${DurationText.plain(value - goal)}."
+        else -> "${DurationText.overLimit(value - goal)}."
     }
 
     override fun periodPhrase(span: Span, metDays: Int, doneDays: Int, total: Long, perDay: Long, days: Int): String {
@@ -393,13 +416,20 @@ object DurationText {
     /** Format unique des durées : [HomeLogic.durationLabel], y compris dans les phrases et le hub. */
     fun plain(ms: Long): String = HomeLogic.durationLabel(ms)
 
-    /** Heure pleine supérieure à [dataMax] ; en dessous d'une heure, minute pleine supérieure. */
-    fun axisMax(dataMax: Long): Long = if (dataMax <= H) (dataMax + MIN - 1) / MIN * MIN else (dataMax + H - 1) / H * H
+    /**
+     * Formule unique du hub et du détail pour une limite atteinte ou dépassée de [excessMs] (≥ 0) : « Limite atteinte » à la limite exacte, sinon « Limite dépassée de 30 min ».
+     * Le dépassement est STRICT : à la limite exacte, il n'y a rien à dépasser. Un dépassement de moins d'une minute s'affiche « 0 min » : il compte comme atteint.
+     */
+    fun overLimit(excessMs: Long): String =
+        if (minutes(excessMs) <= 0L) "Limite atteinte" else "Limite dépassée de ${plain(excessMs)}"
 
-    /** « 5 h » (tronqué à l'heure) quand l'axe dépasse une heure, « 20 min » sinon (« 30 s » pour un axe de 3 min ou moins). */
+    /** Maximum de l'axe : 3 pas ronds ([NiceAxis.durationMax]) ; vue J : 20 / 40 / 60 min. */
+    fun axisMax(dataMax: Long): Long = NiceAxis.durationMax(dataMax)
+
+    /** « 2 h » (« 1 h 30 » pour un pas de 1 h 30) quand l'axe dépasse une heure, « 20 min » sinon (« 30 s » pour un axe de moins de 3 min). */
     fun axisLabel(v: Long, axisMax: Long): String = when {
-        axisMax > H -> "${v / H}${THIN}h"
-        axisMax <= 3 * MIN -> if (v <= 0L) "0" else "${v / 1000}${THIN}s" // axe de 3 min ou moins : secondes, sinon « 0 min » partout
+        axisMax > H -> if (v % H == 0L) "${v / H}${THIN}h" else goal(v)
+        axisMax < 3 * MIN -> if (v <= 0L) "0" else "${v / 1000}${THIN}s" // axe de moins de 3 min : secondes, sinon « 0 min » partout
         else -> "${v / MIN}${THIN}min"
     }
 
