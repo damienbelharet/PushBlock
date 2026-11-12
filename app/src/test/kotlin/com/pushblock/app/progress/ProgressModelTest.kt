@@ -102,6 +102,8 @@ class ProgressModelTest {
         assertEquals(60 * 60_000L, m.axisMax) // pas rond de 20 min (et non 47 / 31 / 15)
         assertEquals(listOf("60 min", "40 min", "20 min", "0 min"), m.axisLabels.map { it.text })
 
+    }
+
     @Test fun goal_label_hides_a_close_graduation() {
         // objectif 3 h, max 16 h : 0,1875 du bas, graduations à 0 et 1/3 (écarts 0,19 et 0,15) restent ; max 20 h : 1/3 (0,333) vs 0,15 → reste
         val near = ProgressModel.build(source(today - 1 to day(7 * h, frozenLimit = 2 * h), today to day(h), currentLimit = 2 * h), Span.WEEK, 0, today)
