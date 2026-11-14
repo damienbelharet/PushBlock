@@ -131,10 +131,7 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
 
         /** Texte court d'une cause (liste) : « Instagram +12min », « 1 joker », « 2 défis de blocage ». */
         fun short(f: DayFailure): String = when (f) {
-            is DayFailure.AppOverLimit -> {
-                val over = f.usedMs - f.limitMs
-                if (over > 0) "${AppLabels.of(f.pkg)} +${DurationText.plain((over + 59_999L) / 60_000L * 60_000L)}" else "${AppLabels.of(f.pkg)} limite atteinte"
-            }
+            is DayFailure.AppOverLimit -> "${AppLabels.of(f.pkg)} ${DurationText.overLimitShort(f.usedMs - f.limitMs)}"
             is DayFailure.TotalOverLimit -> "Limite atteinte"
             is DayFailure.Emergencies -> if (f.count > 1) "${f.count} jokers" else "1 joker"
             is DayFailure.BlockChallenges -> if (f.count > 1) "${f.count} défis de blocage" else "1 défi de blocage"
@@ -143,7 +140,7 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
 
         /** Cause en proposition de la phrase principale : « Instagram a dépassé sa limite », « un joker a été utilisé ». */
         fun sentence(f: DayFailure): String = when (f) {
-            is DayFailure.AppOverLimit -> "${AppLabels.of(f.pkg)} a ${if (f.usedMs > f.limitMs) "dépassé" else "atteint"} sa limite"
+            is DayFailure.AppOverLimit -> "${AppLabels.of(f.pkg)} a ${if (DurationText.isOver(f.usedMs - f.limitMs)) "dépassé" else "atteint"} sa limite"
             is DayFailure.TotalOverLimit -> "une limite a été atteinte"
             is DayFailure.Emergencies -> if (f.count > 1) "${f.count} jokers ont été utilisés" else "un joker a été utilisé"
             is DayFailure.BlockChallenges -> if (f.count > 1) "${f.count} défis de blocage ont été lancés" else "un défi de blocage a été lancé"

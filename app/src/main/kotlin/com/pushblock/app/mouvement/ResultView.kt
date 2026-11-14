@@ -12,14 +12,14 @@ data class ResultView(val params: ResultParams, val app: String?, val staticHead
 /** Textes de l'écran de fin (purs, testés) : un seul endroit pour l'écran, TalkBack et les tests ; format français des nombres à chaque image. */
 object ResultText {
     fun headline(view: ResultView, minutes: Int): String =
-        if (view.params.minutes != null && view.app != null) "+$minutes min sur ${view.app}" else view.staticHeadline ?: "Défi libre réussi"
+        if (view.params.minutes != null && view.app != null) "+${com.pushblock.app.home.HomeLogic.durationLabel(minutes * 60_000L)} sur ${view.app}" else view.staticHeadline ?: "Défi libre réussi"
 
-    fun summary(pushUps: Int, xpGained: Int): String = "$pushUps pompes · +${FrNumber.format(xpGained)} XP"
+    fun summary(pushUps: Int, xpGained: Int): String = "${com.pushblock.app.text.pompesCount(pushUps)} · +${FrNumber.format(xpGained)} XP"
 
     fun levelLine(level: Int, into: Int, span: Int): String = "Niveau $level · ${FrNumber.format(into)} / ${FrNumber.format(span)} XP"
 
     fun note(reduced: XpReduction): String = when (reduced) {
-        XpReduction.TIER -> "XP réduite après 50 pompes"
+        XpReduction.TIER -> "XP réduite après ${com.pushblock.app.text.pompesCount(50)}"
         XpReduction.CAP -> "Plafond du jour atteint"
     }
 
@@ -46,7 +46,7 @@ object ResultPreviewController {
         Case("Changement de rang 9 → 10", view(XpPos(9, 200), XpPos(10, 20), 12, 20)),
         Case("Plusieurs niveaux 5 → 9", view(XpPos(5, 100), XpPos(9, 30), 20, 30)),
         // Les deux limites réelles, séparées : 30 min gagnées par jour (FreeChallenge.DAILY_CAP_MS) et 250 XP par jour (XpRules).
-        Case("Plafond de minutes", view(XpPos(11, 20), XpPos(11, 40), null, 10, null, "0 min (plafond atteint)")),
+        Case("Plafond de minutes", view(XpPos(11, 20), XpPos(11, 40), null, 10, null, com.pushblock.app.block.FreeChallenge.gainLabel(0L))),
         Case("Plafond d'XP", view(XpPos(11, 20), XpPos(11, 20), 5, 10, XpReduction.CAP)),
     )
 

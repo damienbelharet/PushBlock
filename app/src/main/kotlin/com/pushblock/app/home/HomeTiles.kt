@@ -32,7 +32,7 @@ data class TileUiState(
 data class RingUiState(val value: Int, val goal: Int, val topLabel: String) {
     /** Progression bornée à 0..1 (anneau plein au-delà de l'objectif). */
     val fraction: Float get() = if (goal <= 0) 0f else (value.toFloat() / goal).coerceIn(0f, 1f)
-    val description: String get() = "$value pompes sur $goal"
+    val description: String get() = "$value ${com.pushblock.app.text.pompes(value)} sur $goal"
 }
 
 /** Données brutes dont dépendent les tuiles ; tout le reste est calculé par [HomeTiles]. */

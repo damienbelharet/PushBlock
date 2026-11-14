@@ -3,6 +3,9 @@ package com.pushblock.app.ui.theme
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
 
 /**
  * Jetons de mouvement de PushBlock (docs/DESIGN.md, « Mouvement — jetons »). Une seule source pour les courbes et les durées nommées ;
@@ -147,6 +150,10 @@ object PbMotion {
 
     /** Point de pagination qui s'allonge. */
     const val Dot = 200
+
+    /** Rebond d'une médaille de badge (un palier jamais vu) : ressort, amortissement 0,35, raideur basse ; départ à [BadgeBounceFrom]. */
+    val BadgeBounceSpring: SpringSpec<Float> = spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessLow)
+    const val BadgeBounceFrom = 0.82f
 
     // ——— Évaluation (pure) ———
 

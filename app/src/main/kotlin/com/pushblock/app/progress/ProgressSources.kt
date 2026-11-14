@@ -3,6 +3,7 @@ package com.pushblock.app.progress
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.stats.DayStats
+import com.pushblock.app.text.pompes
 import com.pushblock.app.stats.StatsData
 import java.time.Instant
 import java.time.ZoneId
@@ -12,8 +13,6 @@ internal fun fmt(n: Long): String = "%,d".format(java.util.Locale.FRANCE, n).rep
 
 private fun jours(n: Int) = if (n > 1) "$n jours" else "$n jour"
 
-/** « pompe » pour 0 et 1, « pompes » au-delà (le français met le singulier à 0 comme à 1). */
-internal fun pompes(n: Long) = if (n > 1) "pompes" else "pompe"
 
 /** Détail d'une appli surveillée : temps de l'appli, limite de l'appli (figée à la clôture du jour). Blocage possible : « sous la limite » = jamais bloquée ce jour-là. */
 class AppSource(
@@ -96,9 +95,9 @@ class PushUpsSource(
     override fun dayPhrase(value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String = when {
         !hasData -> "Pas de données pour ce jour."
         goal <= 0 -> "Aucun objectif de pompes n'est défini."
-        value >= goal -> "Objectif atteint, avec ${value - goal} pompe${if (value - goal > 1) "s" else ""} de plus."
-        isToday -> "Il te reste ${goal - value} pompe${if (goal - value > 1) "s" else ""} pour atteindre ton objectif du jour."
-        else -> "Il t'a manqué ${goal - value} pompe${if (goal - value > 1) "s" else ""} pour atteindre ton objectif."
+        value >= goal -> "Objectif atteint, avec ${value - goal} ${pompes(value - goal)} de plus."
+        isToday -> "Il te reste ${goal - value} ${pompes(goal - value)} pour atteindre ton objectif du jour."
+        else -> "Il t'a manqué ${goal - value} ${pompes(goal - value)} pour atteindre ton objectif."
     }
 
     override fun periodPhrase(span: Span, metDays: Int, doneDays: Int, total: Long, perDay: Long, days: Int): String {

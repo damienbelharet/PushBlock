@@ -55,6 +55,9 @@ private fun RingDisabledPreview() = Surface {
     RingGauge(RingUiState(20, 50, "Pompes"), 160.dp, disabled = true)
 }
 
+/** Durée d'aperçu au format unique des durées (`HomeLogic.durationLabel`). */
+private fun dur(minutes: Int) = com.pushblock.app.home.HomeLogic.durationLabel(minutes * 60_000L)
+
 private fun tile(tone: TileTone, icon: TileIcon, value: String, label: String, fill: Float, rewarded: Boolean = false, noData: Boolean = false) =
     TileUiState(tone, icon, value, label, fill, rewarded, noData)
 
@@ -69,13 +72,13 @@ private fun TileRow(vararg tiles: TileUiState, disabled: Boolean = false) {
 @Composable
 private fun TilesNormalPreview() = Surface {
     TileRow(
-        tile(TileTone.PURPLE, TileIcon.SCREEN, "1 h 12", "Écran du jour", 0.6f),
-        tile(TileTone.GREEN, TileIcon.APP, "10 min", "Instagram", 0.66f),
-        tile(TileTone.AMBER, TileIcon.APP, "4 min", "Instagram", 0.27f),
+        tile(TileTone.PURPLE, TileIcon.SCREEN, dur(72), "Écran du jour", 0.6f),
+        tile(TileTone.GREEN, TileIcon.APP, dur(10), "Instagram", 0.66f),
+        tile(TileTone.AMBER, TileIcon.APP, dur(4), "Instagram", 0.27f),
         tile(TileTone.RED, TileIcon.APP, "Bloquée", "Instagram", 0f),
         tile(TileTone.BLUE, TileIcon.JOKER, "1 restant", "Jokers", 0.5f),
         tile(TileTone.GRAY, TileIcon.JOKER, "0 restant", "Jokers", 0f),
-        tile(TileTone.PURPLE, TileIcon.AVERAGE, "2 h 05", "Écran moy./jour", 0.3f),
+        tile(TileTone.PURPLE, TileIcon.AVERAGE, dur(125), "Écran moy./jour", 0.3f),
         tile(TileTone.TEAL, TileIcon.CHALLENGES, "3", "Défis du jour", 1f),
     )
 }
@@ -84,10 +87,10 @@ private fun TilesNormalPreview() = Surface {
 @Composable
 private fun TilesRewardPreview() = Surface {
     TileRow(
-        tile(TileTone.PURPLE, TileIcon.SCREEN, "1 h 12", "Écran du jour", 0.6f, rewarded = true),
-        tile(TileTone.GREEN, TileIcon.APP, "10 min", "Instagram", 0.66f, rewarded = true),
+        tile(TileTone.PURPLE, TileIcon.SCREEN, dur(72), "Écran du jour", 0.6f, rewarded = true),
+        tile(TileTone.GREEN, TileIcon.APP, dur(10), "Instagram", 0.66f, rewarded = true),
         tile(TileTone.BLUE, TileIcon.JOKER, "2 restants", "Jokers", 1f, rewarded = true),
-        tile(TileTone.PURPLE, TileIcon.AVERAGE, "1 h 40", "Écran moy./jour", 0.4f, rewarded = true),
+        tile(TileTone.PURPLE, TileIcon.AVERAGE, dur(100), "Écran moy./jour", 0.4f, rewarded = true),
     )
 }
 
@@ -97,7 +100,7 @@ private fun TilesNoDataAndDisabledPreview() = Surface {
     TileRow(
         tile(TileTone.GRAY, TileIcon.APP, "—", "Appli", 0f, noData = true),
         tile(TileTone.PURPLE, TileIcon.AVERAGE, "—", "Écran moy./jour", 0f, noData = true),
-        tile(TileTone.GREEN, TileIcon.APP, "10 min", "Instagram", 0.66f),
+        tile(TileTone.GREEN, TileIcon.APP, dur(10), "Instagram", 0.66f),
     )
-    TileRow(tile(TileTone.PURPLE, TileIcon.SCREEN, "1 h 12", "Écran du jour", 0.6f), disabled = true)
+    TileRow(tile(TileTone.PURPLE, TileIcon.SCREEN, dur(72), "Écran du jour", 0.6f), disabled = true)
 }

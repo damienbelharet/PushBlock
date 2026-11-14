@@ -1,4 +1,4 @@
-# PushBlock — état d'aujourd'hui (08/11/2026)
+# PushBlock — état d'aujourd'hui (14/11/2026)
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
@@ -17,18 +17,19 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Mouvement phase 3 (Accueil G1 à G5 : cascade UNE fois par session, `HomeSessionViewModel`, glissements purs, flamme persistée) : validée par Damien sur téléphone le 10/11/2026 — `PLAN_mouvement.md` §19 à §22.
 - Typographie (Google Sans Flex partout, chiffres `tnum`, boutons sur 2 lignes, étape 3 téléphone) : terminée, avec les ajustements du 01/11/2026 (puces à largeur de contenu, cartes Progrès, aperçu de la surcouche) — `PLAN_typographie.md`.
 
-## Chantier en cours : Mouvement, phase 4 (Progrès)
-- Reste du chantier d'après `PLAN_mouvement.md` §8 : **phase 4 = Progrès (G6 à G8)**, puis phase 5 = badges, défi, reste, migration vers `PbMotion` (G9, G10).
-- **Phase 4 découpée** (`PLAN_mouvement.md` §23, §24) : 4a = durées + hub (G6) : validée et commitée. **4b = détail + objectif (G7, G8) : codée, tests et mesures OK (1010 tests, 0 échec ; 453 mesures barres + arc, 0 hors ±5 %, `docs/ref/mouvement/phase4b/`), vue sur téléphone le 11/11/2026 (`docs/ref/mouvement/telephone_phase4b/`), en attente de la validation de Damien.** G8 : seule une OUVERTURE de l'objectif repart de 0, le retour d'un détail de jour est posé (`goalSettled`). Corrections de contenu faites avant l'animation : « limite atteinte » à la limite exacte, phrase du détail « Limite dépassée de 30 min. », axes à pas ronds (`NiceAxis`), heures de la vue J 0/6/12/18, « 0 pompe » au singulier.
-- **Prochaine étape** : validation de la 4b par Damien, puis phase 5 (dont « 0 pompes » de l'Accueil / Défi / Badges avec UNE fonction de pluriel). Durées restantes en espace ordinaire (fin de défi, `FreeChallenge`, aperçus) : phase 5, avec le test qui interdit les durées en dur.
+## Chantier en cours : Mouvement, phase 5 (badges, défi, migration vers `PbMotion`)
+- Reste du chantier d'après `PLAN_mouvement.md` §8 : **phase 5 = badges (G9, X8), défi (G10), migration de toutes les animations vers `PbMotion`, tests-gardes**.
+- **Phase 4 (Progrès) : 4a et 4b VALIDÉES par Damien et commitées le 11/11/2026** (`PLAN_mouvement.md` §23, §24). G8 : seule une OUVERTURE de l'objectif repart de 0, le retour d'un détail de jour est posé (`goalSettled`).
+- **Phase 5 découpée** (`PLAN_mouvement.md` §25) : **5a = contenu + badges : codée, suite du 14/11/2026 après recompilation des tests : 1050 tests, 0 échec, 4 min 17 s, 36 mesures 0 hors ±5 % (`docs/ref/mouvement/phase5a/`), vue sur téléphone ×1,3 le 12/11/2026 (`docs/ref/mouvement/telephone_phase5a/`), en attente de la validation de Damien.** Contenu : `text/Plural.kt` (`pompes(n)`, `pompesCount(n)`, singulier à 0 et 1, 24 appels), durées restantes et réglages via `HomeLogic.durationLabel` (« 75 min » devient « 1 h 15 min » dans les Réglages), `WeekObjective` selon `DurationText.isOver` / `overLimitShort`. Badges : une cascade par session (clés `badges/…`, `badgesAppearance`), `StableCountText` (chiffre qui défile, mise en page sur le texte final), feuille de famille : première ouverture animée puis posée (`badgeSheetAppearance`), `PbMotion.BadgeBounceSpring`. Gardes `Phase5aGardesTest` (durées, pluriel) en place.
+- **Prochaine étape** : validation de la 5a par Damien (vu sur téléphone : Badges et feuille OK, « 1 h 15 min » et dialogue « 20 min → 25 min » OK ; les 3 cas que le téléphone ne montre pas sont produits par `Phase5aCasLimitesTest` à ×1,3 : `docs/ref/mouvement/phase5a/cas_fin_0_pompe_x1_3.png`, `cas_fin_1h28min_x1_3.png` (cas impossible en vrai : plafond de 30 min par jour), `cas_reglages_en_attente_x1_3.png`), puis 5b (G10 + migration vers `PbMotion` + garde d'animations, avec prouve « 0 pixel différent » avant/après par captures JVM ; défi libre caméra réel sur téléphone).
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
 - Règles de l'apparition de l'Accueil (validées) : `DESIGN.md` (« Accueil — apparition en cascade »). Les vidéos `docs/ref/mouvement/telephone_phase3/` datent d'AVANT la règle « une cascade par session » (elles montrent un rejeu à chaque apparition).
 - **Notes pour plus tard** : (1) la valeur des tuiles de l'Accueil est à ≈ 23,9 dp à TOUTE échelle de police (11,95 sp à ×2,0, 18,39 sp à ×1,3, 23,91 sp à ×1,0 : taille fixe en dp) : à revoir dans le chantier « grandes polices » ; (2) `HomeTile` garde 4 `animateColorAsState` (fond, clair, forme, icône) à migrer vers `PbMotion` en phase 5.
 - Rappel : les barres et chiffres d'XP partent de la dernière valeur vue (persistée) ; tout le reste part de 0 (Accueil : seulement à la première apparition de la session).
 
 ## Branche et tests
-- Branche `ui-5c`, dernier commit `55a09e7`. Pas de commit par Claude.
-- Dernière suite complète connue : 1010 tests, 0 échec (11/11/2026, 4 min 19 s, après la 4b). Toujours via `/suite-tests`.
+- Branche `ui-5c`, dernier commit `0050f19`. Pas de commit par Claude.
+- Dernière suite complète : 1050 tests, 0 échec (14/11/2026, 4 min 17 s, tests recompilés avant ; mémoire disponible minimale 1 367 Mo, pic du processus de test 2,0 Go). Toujours via `/suite-tests`.
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 

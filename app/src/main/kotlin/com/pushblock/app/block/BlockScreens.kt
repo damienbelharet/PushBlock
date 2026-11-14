@@ -104,7 +104,7 @@ fun BlockScreen(appName: String?, appPackage: String?, required: Int, challengeL
                 Spacer(Modifier.height(32.dp))
                 PbCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$required pompes", style = PbText.BigNumber, color = PbColors.TextPrimary)
+                        Text(com.pushblock.app.text.pompesCount(required), style = PbText.BigNumber, color = PbColors.TextPrimary)
                         Text("pour continuer", style = PbText.Subtitle, color = PbColors.TextSecondary)
                         challengeLabel?.let {
                             Spacer(Modifier.height(8.dp))

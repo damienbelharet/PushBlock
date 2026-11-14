@@ -86,7 +86,7 @@ class BlockOverlay(
         root.addView(text("Temps écoulé", 34f, bold = true))
         appName?.let { root.addView(text(it, 22f).apply { setPadding(0, dp(8), 0, 0) }) }
         challengeLabel?.let { root.addView(text(it, 18f).apply { setPadding(0, dp(8), 0, 0) }) }
-        root.addView(text("Fais $required pompes pour continuer.", 20f).apply { setPadding(0, dp(24), 0, dp(24)) })
+        root.addView(text("Fais ${com.pushblock.app.text.pompesCount(required)} pour continuer.", 20f).apply { setPadding(0, dp(24), 0, dp(24)) })
         root.addView(button("Commencer le défi").apply {
             setOnClickListener { onStartChallenge() }
         })

@@ -22,11 +22,12 @@ object FreeChallenge {
     fun gainMs(option: FreeOption, earnedTodayMs: Long): Long = minOf(option.minutes * 60_000L, remainingMs(earnedTodayMs))
 
     /** « +12 min », ou « 0 min (plafond atteint) ». */
-    fun gainLabel(gainMs: Long): String = if (gainMs <= 0L) "0 min (plafond atteint)" else "+${gainMs / 60_000L} min"
+    fun gainLabel(gainMs: Long): String =
+        if (gainMs <= 0L) "${com.pushblock.app.home.HomeLogic.durationLabel(0L)} (plafond atteint)" else "+${com.pushblock.app.home.HomeLogic.durationLabel(gainMs)}"
 
     /** « Encore 25 min à gagner aujourd'hui » ou « Plafond atteint pour aujourd'hui ». */
     fun remainingLabel(earnedTodayMs: Long): String {
         val r = remainingMs(earnedTodayMs)
-        return if (r <= 0L) "Plafond atteint pour aujourd'hui" else "Encore ${r / 60_000L} min à gagner aujourd'hui"
+        return if (r <= 0L) "Plafond atteint pour aujourd'hui" else "Encore ${com.pushblock.app.home.HomeLogic.durationLabel(r)} à gagner aujourd'hui"
     }
 }

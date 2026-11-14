@@ -141,12 +141,12 @@ data class SettingsState(
     fun pending(): List<PendingChange> = buildList {
         for ((pkg, req) in requested.apps) {
             val act = active.apps[pkg]
-            if (act != null && act != req) add(PendingChange("Seuil ${AppLabels.of(pkg)}", "$act", "$req min"))
+            if (act != null && act != req) add(PendingChange("Seuil ${AppLabels.of(pkg)}", HomeLogic.durationLabel(act * 60_000L), HomeLogic.durationLabel(req * 60_000L)))
         }
         if (requested.pushUps != active.pushUps) add(PendingChange("Pompes par défi", "${active.pushUps}", "${requested.pushUps}"))
         if (requested.dailyGoal != active.dailyGoal) add(PendingChange("Objectif quotidien", "${active.dailyGoal}", "${requested.dailyGoal}"))
         if (requested.emergencyPerDay != active.emergencyPerDay) add(PendingChange("Jokers par jour", "${active.emergencyPerDay}", "${requested.emergencyPerDay}"))
-        if (requested.emergencyMin != active.emergencyMin) add(PendingChange("Durée d'un joker", "${active.emergencyMin}", "${requested.emergencyMin} min"))
+        if (requested.emergencyMin != active.emergencyMin) add(PendingChange("Durée d'un joker", "${active.emergencyMin}", HomeLogic.durationLabel(requested.emergencyMin * 60_000L)))
         if (requested.progressive != active.progressive) add(PendingChange("Difficulté progressive", "activée", "désactivée"))
         val removed = packagesPendingRemoval()
         if (removed.isNotEmpty()) add(PendingChange("Applis surveillées", "${active.apps.size}", "${requested.apps.size} (${removed.size} retirée(s))"))
@@ -178,7 +178,7 @@ data class SettingsState(
         val a = active
         return buildList {
             for (pkg in d.apps.keys - r.apps.keys) {
-                add(SettingChange("Appli ajoutée", AppLabels.of(pkg), "${d.apps.getValue(pkg)} min", immediate = true))
+                add(SettingChange("Appli ajoutée", AppLabels.of(pkg), HomeLogic.durationLabel(d.apps.getValue(pkg) * 60_000L), immediate = true))
             }
             for (pkg in r.apps.keys - d.apps.keys) {
                 // Retirer une appli ne prend effet qu'à minuit (elle reste surveillée d'ici là).
@@ -187,12 +187,12 @@ data class SettingsState(
             for (pkg in d.apps.keys.intersect(r.apps.keys)) {
                 val from = r.apps.getValue(pkg)
                 val to = d.apps.getValue(pkg)
-                if (from != to) add(SettingChange("Seuil ${AppLabels.of(pkg)}", "$from min", "$to min", immediate = to <= (a.apps[pkg] ?: Int.MAX_VALUE)))
+                if (from != to) add(SettingChange("Seuil ${AppLabels.of(pkg)}", HomeLogic.durationLabel(from * 60_000L), HomeLogic.durationLabel(to * 60_000L), immediate = to <= (a.apps[pkg] ?: Int.MAX_VALUE)))
             }
             if (d.pushUps != r.pushUps) add(SettingChange("Pompes par défi", "${r.pushUps}", "${d.pushUps}", d.pushUps >= a.pushUps))
             if (d.dailyGoal != r.dailyGoal) add(SettingChange("Objectif quotidien", "${r.dailyGoal}", "${d.dailyGoal}", d.dailyGoal >= a.dailyGoal))
             if (d.emergencyPerDay != r.emergencyPerDay) add(SettingChange("Jokers par jour", "${r.emergencyPerDay}", "${d.emergencyPerDay}", d.emergencyPerDay <= a.emergencyPerDay))
-            if (d.emergencyMin != r.emergencyMin) add(SettingChange("Durée d'un joker", "${r.emergencyMin} min", "${d.emergencyMin} min", d.emergencyMin <= a.emergencyMin))
+            if (d.emergencyMin != r.emergencyMin) add(SettingChange("Durée d'un joker", HomeLogic.durationLabel(r.emergencyMin * 60_000L), HomeLogic.durationLabel(d.emergencyMin * 60_000L),d.emergencyMin <= a.emergencyMin))
             if (d.progressive != r.progressive) add(SettingChange("Difficulté progressive", onOff(r.progressive), onOff(d.progressive), d.progressive || !a.progressive))
             if (d.defaultMode != r.defaultMode) add(SettingChange("Mode caméra par défaut", r.defaultMode.name, d.defaultMode.name, true))
             if (d.beep != r.beep) add(SettingChange("Bip à chaque pompe", onOff(r.beep), onOff(d.beep), true))

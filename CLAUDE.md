@@ -18,6 +18,7 @@ Deux applis sur le téléphone : `com.pushblock.app.debug` (« PushBlock DEV »,
 - Suite de tests complète : toujours via la skill `/suite-tests` (mémoire du PC).
 - Les tests n'écrivent JAMAIS dans `docs/ref` (leurs sorties vont dans `app/build/`, par exemple `app/build/docs-ref/…`, `app/build/typographie`). À un arrêt de phase, tu copies dans `docs/ref` les captures à me montrer.
 - Fin de tâche : mettre à jour `docs/STATE.md` en REMPLAÇANT ce qui est périmé (jamais empiler ; rester sous 150 lignes) et ajouter UNE ligne datée au journal de `docs/HISTORIQUE.md`. Mettre à jour `docs/DESIGN.md` si une règle de design a changé.
+- Toute modification après la dernière suite de tests oblige à recompiler les tests (compileDebugUnitTestKotlin --max-workers=1) avant d'annoncer une phase terminée.
 - Ne jamais commiter : Damien commite lui-même après validation.
 
 ## Modifier des fichiers

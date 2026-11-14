@@ -421,7 +421,13 @@ object DurationText {
      * Le dépassement est STRICT : à la limite exacte, il n'y a rien à dépasser. Un dépassement de moins d'une minute s'affiche « 0 min » : il compte comme atteint.
      */
     fun overLimit(excessMs: Long): String =
-        if (minutes(excessMs) <= 0L) "Limite atteinte" else "Limite dépassée de ${plain(excessMs)}"
+        if (!isOver(excessMs)) "Limite atteinte" else "Limite dépassée de ${plain(excessMs)}"
+
+    /** Vrai quand l'excès, arrondi à la minute inférieure, est d'au moins 1 min : la règle unique de « dépassé » / « atteint » ([overLimit], [overLimitShort], objectif). */
+    fun isOver(excessMs: Long): Boolean = minutes(excessMs) > 0L
+
+    /** Variante courte de [overLimit] (liste de causes) : « +12 min » (même arrondi), « limite atteinte » sous 1 min d'excès. */
+    fun overLimitShort(excessMs: Long): String = if (!isOver(excessMs)) "limite atteinte" else "+${plain(excessMs)}"
 
     /** Maximum de l'axe : 3 pas ronds ([NiceAxis.durationMax]) ; vue J : 20 / 40 / 60 min. */
     fun axisMax(dataMax: Long): Long = NiceAxis.durationMax(dataMax)

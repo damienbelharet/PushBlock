@@ -50,6 +50,7 @@ import kotlin.math.roundToInt
 import com.pushblock.app.progress.DaySource
 import com.pushblock.app.progress.FakeLimits
 import com.pushblock.app.progress.DurationText
+import com.pushblock.app.text.pompes
 import com.pushblock.app.progress.MetricInputs
 import com.pushblock.app.progress.MetricKind
 import com.pushblock.app.progress.ProgressDebug
@@ -189,6 +190,6 @@ private fun contextLine(src: DaySource, value: Long, hasData: Boolean, inputs: M
         MetricKind.DURATION ->
             if (value < goal) "Aujourd'hui · ${DurationText.plain(goal - value)} restantes" else "Aujourd'hui · ${DurationText.overLimit(value - goal).replaceFirstChar { it.lowercase() }}"
         else ->
-            if (value >= goal) "Aujourd'hui · objectif atteint" else "Aujourd'hui · encore ${fmt(goal - value)} pompe${if (goal - value > 1) "s" else ""}"
+            if (value >= goal) "Aujourd'hui · objectif atteint" else "Aujourd'hui · encore ${fmt(goal - value)} ${pompes(goal - value)}"
     }
 }

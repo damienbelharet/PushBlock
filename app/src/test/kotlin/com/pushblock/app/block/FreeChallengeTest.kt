@@ -26,19 +26,19 @@ class FreeChallengeTest {
         assertEquals(5 * min, FreeChallenge.gainMs(ten, 20 * min))
         assertEquals(10 * min, FreeChallenge.gainMs(twenty, 20 * min))
         assertEquals(10 * min, FreeChallenge.gainMs(thirty, 20 * min))
-        assertEquals("+10 min", FreeChallenge.gainLabel(FreeChallenge.gainMs(thirty, 20 * min)))
+        assertEquals("+10 min", FreeChallenge.gainLabel(FreeChallenge.gainMs(thirty, 20 * min)))
     }
 
     @Test fun at_the_cap_choices_remain_but_give_nothing() {
         listOf(ten, twenty, thirty).forEach { assertEquals(0L, FreeChallenge.gainMs(it, 30 * min)) }
-        assertEquals("0 min (plafond atteint)", FreeChallenge.gainLabel(0L))
+        assertEquals("0 min (plafond atteint)", FreeChallenge.gainLabel(0L))
         assertEquals(0L, FreeChallenge.remainingMs(45 * min)) // jamais négatif
     }
 
     @Test fun labels() {
-        assertEquals("Encore 25 min à gagner aujourd'hui", FreeChallenge.remainingLabel(5 * min))
-        assertEquals("Encore 30 min à gagner aujourd'hui", FreeChallenge.remainingLabel(0L))
+        assertEquals("Encore 25 min à gagner aujourd'hui", FreeChallenge.remainingLabel(5 * min))
+        assertEquals("Encore 30 min à gagner aujourd'hui", FreeChallenge.remainingLabel(0L))
         assertEquals("Plafond atteint pour aujourd'hui", FreeChallenge.remainingLabel(30 * min))
-        assertEquals("+12 min", FreeChallenge.gainLabel(12 * min))
+        assertEquals("+12 min", FreeChallenge.gainLabel(12 * min))
     }
 }

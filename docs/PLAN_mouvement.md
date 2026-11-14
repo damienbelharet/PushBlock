@@ -406,7 +406,7 @@ JVM purs : règles de départ (cascade de session / posée / glissement), regist
 **Appelants (lecture seule, avant de coder)** — `DurationText` : `ProgressModel` (source écran, phrases), `ProgressSources` (source appli, phrases, conditions), `WeekObjective.short`, `ProgressHubScreen` (phrase du bas). `durationLabel` : `TileValue.Duration` (tuiles de l'Accueil), `SettingsScreen` (limite d'écran), `AppSettings` (changements en attente), `DurationText.plain`.
 **Points non tenus ou à signaler** : voir le rapport de la 4a (tnum élargit les chiffres du hub ; étiquette « N min » du temps restant de l'Accueil garde une espace ordinaire ; U+202F à vérifier sur téléphone ; cartes du hub au-delà de 7 : plafond de retard de carte inchangé à 360 ms).
 
-## 24. Phase 4b — détail (G7) et objectif (G8) : réalisation (11/11/2026) — codée, en attente de validation
+## 24. Phase 4b — détail (G7) et objectif (G8) : réalisation (11/11/2026) — VALIDÉE par Damien et commitée le 11/11/2026
 **Contenu corrigé d'abord** : `DurationText.overLimit` (hub et détail, « Limite atteinte » si l'excès est < 1 min, strict) ; `NiceAxis` (axe = 3 pas ronds : durées 5 s … 12 h dont 1 h 30 ; nombres 1-5, 10/20/25/30/40/50 × 10^k) ; heures J 0/6/12/18 ; singulier « pompe » pour 0 et 1 (hub, listes, « pompe par jour », phrases).
 **G7** : `DetailMotion(open, chart, epoch)` + `rememberDetailAppearance` (horloge à une carte, `ui/components/DetailMotion.kt`). Ouverture : arc + grand nombre de 0 (un seul avancement, `rememberGauge` sans clé donc sans mémoire) ; graphique de 0, décalage `BarStagger`, sceaux en `Pop` ; ligne d'objectif, axe Y, libellés X et liste posés. Changement de période (J S M 3M A, ‹ ›, présent) : `epoch++` → graphique rejoué de 0 (nouvel exemplaire, aucune file), arc et nombre glissent. Donnée qui change : barres et nombre glissent. Retour sur un détail déjà ouvert : `ProgressRoute.played` → posé. Grand nombre en `tnum` + `StableText` (TalkBack = texte final) ; `DetailModel.bigNumber/bigFormat`.
 **G8** : `GoalCard(reveal = rememberDetailAppearance(...))`, sans mémoire, de 0 à CHAQUE ouverture (retour d'un détail de jour compris).
@@ -417,3 +417,104 @@ JVM purs : règles de départ (cascade de session / posée / glissement), regist
 - Libellé de `WeekObjective` (« a dépassé » dès 1 ms) : le faire passer par la même fonction que le hub et le détail (`DurationText.overLimit` : « Limite atteinte » sous 1 min de dépassement).
 - « 0 pompes » de l'Accueil, du Défi et des Badges : une seule fonction de pluriel (`pompes(n)`).
 - Mesure d'arc (4b) : jour sous la limite (arc 60 %), aux 4 échelles, écart −0,4 pt (ajouté le 11/11/2026).
+
+## 25. Phase 5 — badges, défi, migration vers `PbMotion`, tests-gardes : PROPOSITION (11/11/2026) — **5a codée (suite verte le 14/11/2026), en attente de la validation de Damien ; 5b pas commencée**
+Tout ce qui suit est lu dans le code (lecture seule) ; `fichier:ligne` relatifs à `app/src/main/kotlin/com/pushblock/app/`.
+
+### 25.1 Inventaire vérifié
+**Écarts avec le plan d'origine (à lire d'abord)**
+- **X8 n'a été traité dans aucune phase** (confirmé). Et le texte n'est pas celui du plan : l'écran Badges affiche « N paliers sur 23 » (`journey/BadgeText.kt:10`, utilisé `ui/screen/BadgesScreen.kt:~99`) et « +N XP gagnés avec les badges » (`BadgeText.kt:12`). « Badges N / 23 » (`BadgeText.kt:15`) est la PUCE de l'en-tête du Parcours, hors écran Badges.
+- Aucune mémoire de « dernière valeur vue » pour l'XP des badges : `XpShownRepository` ne stocke que niveau + XP dans le niveau, par surface `HOME` / `PARCOURS` (`xp/XpShown*.kt:16-25`). `xp.badgeXp` (X8) n'y est pas.
+- G9 : aujourd'hui les barres de palier (`BadgesScreen.kt:~211`, `XpBar` fixe) et les « N / seuil » (`BadgeText.progressLine`, utilisé `BadgesScreen.kt:~158` et `~203`) ne s'animent pas ; la seule animation est le rebond de la médaille (`BadgesScreen.kt:131-137`, ressort 0,35 / `StiffnessLow`, 0,82 → 1, une fois, pour une famille qui a un palier jamais vu). Les médailles de la feuille ne bougent pas.
+- G10 : `ChallengeRing` (`block/BlockScreens.kt:248-251`) : `animateFloatAsState(target, tween(250))` = 250 ms, **courbe par défaut FastOutSlowIn**, alors que le jeton prévu (§6) est `RingStep` « 250 ms, `Out` » : ce n'est PAS la même courbe (Q4).
+
+**Comptes par catégorie**
+| Catégorie | Nb | Éléments |
+|---|---|---|
+| G9 (badges) | 4 | rebond de médaille `BadgesScreen:131-137` ; barre de palier `:~211` ; « N / seuil » (tuile `:~158`, ligne de palier `:~203`) ; « N sur M paliers » de la feuille `:~178` |
+| X8 | 2 | `BadgeText.summary` (compteur de paliers) ; `BadgeText.xpEarned` (XP) |
+| G10 | 1 | `ChallengeRing` `BlockScreens:251` (compteur géant : ne défile pas, décidé) |
+| `tween(` | 6 | `Motion.kt:85` (respiration 1 200 ms, FastOutSlowIn) ; `:124` (zoom d'arène 300 ms, `Decelerate`) ; `:125` (halo 400 ms, FastOutSlowIn par défaut) ; `:132` (révélation 700 ms, délai 250, FastOutSlowIn) ; `:159` (tremblement 300 ms, linéaire) ; `BlockScreens:251` (250 ms, FastOutSlowIn par défaut) |
+| `spring(` | 2 | `Motion.kt:78` (repère du joueur, amortissement 0,4, `StiffnessLow`) ; `BadgesScreen:136` (0,35, `StiffnessLow`) |
+| `infiniteRepeatable` | 1 | `Motion.kt:84-85` (respiration du repère, absente sans animations) |
+| `animate*AsState` sans spec | 5 | `HomeTile.kt:156-159` ×4 (`animateColorAsState`, ressort par défaut) ; `HomeWidgets.kt:34` (`animateDpAsState`, ressort par défaut) |
+| `animate*AsState` avec spec | 1 | `BlockScreens:251` (déjà compté dans les `tween(`) |
+| Transitions par défaut cachées | 3 | `MainShell.kt:127-132` et `PermissionsScreen.kt:111-117` : `slideIn/OutHorizontally` + `fadeIn/Out` **sans spec** (= ressorts `StiffnessMediumLow`) et `SizeTransform` par défaut ; `EditHomeScreen.kt:96` `animateScrollToPage` (ressort `MediumLow` par défaut). Les `HorizontalPager` (`HomeModules:115`, `EditHomeScreen:121`) : défilement au doigt, aucune spec écrite. |
+| `AnimatedVisibility` / `Crossfade` / `animateContentSize` / `ObjectAnimator` / `ValueAnimator` | 0 | rien dans `main` |
+| `delay(` d'animation | 0 | les `delay(` sont des minuteurs : repos `FreeChallengeFlow:191` (1 s), compte à rebours `BlockScreens:146` (10 s), bips `BlockScreens:212`, sondage `HomeViewModel:78`, services, `UsageDebugPanel:73`. Seul `delayMillis = 250` (`Motion.kt:132`) est de l'animation. |
+| Internes à Material (aucune spec exposée) | 8 | `PbSnackbarHost`, `PbSheet` (`ModalBottomSheet`, `PbComponents:205`), `AlertDialog` ×4 (`EditHomeScreen`, `DetectorTestScreen`, `BlockScreens:150`, `SessionHistoryScreen`), `Switch` ×2 (`DeveloperToolsScreen:47`, `DetectorTestScreen:496`) : non migrables, listés pour que le garde ne les prenne pas pour un oubli |
+| Déjà en fonction pure sur `PbMotion` | — | LEVEL UP, `Glide`, `XpFill`, `ProgressFrames`, etc. : hors jeu |
+
+**Accords de « pompe(s) » faits à la main (inventaire de départ ; après la 5a : 24 appels de `pompes(n)` / `pompesCount(n)`, sur 22 lignes de 12 fichiers)**
+- Aide existante, mais `internal` et limitée aux `Long` / au mot seul : `progress/ProgressSources.kt:16` `pompes(n)` (utilisée `:91`, `:94`, `:105`, `:107`).
+- Accord inline `if (n > 1) "s"` : `ProgressSources.kt:99-101` (3), `ui/screen/ProgressHubScreen.kt:192` (1), `progress/HubValue.kt:45` (1, suffixes pluriel / singulier).
+- Aucun accord (« pompes » en dur, faux pour 0 et 1) : `home/HomeTiles.kt:35` (TalkBack de la tuile Pompes de l'Accueil : « 0 pompes sur 100 »), `block/BlockScreens.kt:107` (Défi : « $required pompes ») et `service/BlockOverlay.kt:89` (surcouche), `ui/screen/FreeChallengeFlow.kt:76`, `GoalDetailScreen.kt:98` et `:103`, `mouvement/ResultView.kt:17` (fin de défi), `SettingsScreen.kt:218` / `:224` (suffixes).
+- Autres mécanismes de pluriel, hors « pompes » (listés, non comptés) : `BadgeFamily.thresholdText` (`xp/BadgeFamilies.kt:38`), `GoalCoaching.plural` (`home/GoalCoaching.kt:44`, privé), `HomeLogic.jokersLabel`, `BadgeText.summary` / `chipDescription` (« palier(s) »), `WeekObjective.short` (jokers, défis).
+- « 0 pompes » dans Badges : introuvable dans le code actuel (aucun mot « pompes » accolé à un nombre dans `BadgesScreen` ; `thresholdText` donne « 100 pompes »). À re-vérifier sur capture ; pas d'élément compté.
+
+**Libellés de durée hors `HomeLogic.durationLabel` / `DurationText` (espace ordinaire, minutes seules)**
+- `block/FreeChallenge.kt:25` (`gainLabel`, « +12 min », « 0 min (plafond atteint) ») et `:30` (`remainingLabel`, « Encore 25 min… ») ; utilisés par `GoalDetailScreen:98/103` et `FreeChallengeFlow`.
+- `ui/screen/FreeChallengeFlow.kt:101` (« N min restantes », arrondi au-dessus) et `:211` (« +N min sur Instagram », fin de défi).
+- `mouvement/ResultView.kt:15` (« +N min sur X », fin de défi libre) et `:49` (cas de test « 0 min (plafond atteint) »).
+- `SettingsScreen.kt:191` (« → N min demain »), `:193` (« N min »), `:251` (suffixe « min » du stepper du Joker).
+- `ui/components/HomePreviews.kt:72-102` : 8 libellés en dur (« 1 h 12 », « 10 min », « 4 min », « 2 h 05 », « 1 h 40 »), aperçus seulement.
+- Hors périmètre : horloges `m:ss` (`HomeLogic.kt:210`, `MonitorNotificationModel.kt:53`, `UsageDebugPanel.kt:191`) et le panneau dév. (`UsageDebugPanel.kt:141`).
+- `WeekObjective` : **2 sites** n'appliquent pas la règle de `DurationText.overLimit` (`progress/ProgressModel.kt:423`, « Limite atteinte » quand l'excès arrondi à la minute est 0) : `progress/WeekObjective.kt:136` (`over > 0` → « Instagram +N min » dès 1 ms ; `short` n'a pas la forme « Limite dépassée de … » : il faut une variante courte de `overLimit`) et `:146` (« a dépassé sa limite » dès `usedMs > limitMs`, même de 1 ms ; doit dire « a atteint » quand l'excès arrondi est 0).
+
+### 25.2 Découpage : il tient, avec un déplacement
+- **5a = contenu + badges** : `pompes(n)` (24 appels), durées restantes (`FreeChallenge`, `FreeChallengeFlow`, `ResultView`, `SettingsScreen`, aperçus : une seule fonction), `WeekObjective` (2 sites), puis G9 + X8. Contenu d'abord, animation ensuite, comme en 4a / 4b.
+- **5b = G10 + migration de tout le reste + tests-gardes + DESIGN.md / STATE.md.**
+- Réserve : le garde des durées (et celui de pluriel) dépend de 5a ; je propose de les livrer en 5a pour verrouiller ce qu'on vient de corriger, et de garder le garde d'animations pour 5b.
+
+### 25.3 Migration : aucune durée ni courbe ne change
+Jetons à ajouter dans `PbMotion` (valeurs = celles du code actuel, pas celles du §6 quand elles diffèrent) :
+| Existant | Jeton | Valeur exacte |
+|---|---|---|
+| `tween(250)` anneau du défi | `RingStep` (déjà là, 250) + courbe `Standard` = FastOutSlowIn (0,4 / 0 / 0,2 / 1) | **250 ms, FastOutSlowIn** (≠ `Out` du §6 : Q4) |
+| respiration du repère | `MarkerBreath` | 1 200 ms, `Standard`, `RepeatMode.Reverse`, 1 ↔ 1,05 |
+| ressort du repère | `MarkerSpring` | amortissement 0,4, `StiffnessLow` |
+| ressort de la médaille | `BadgeBounceSpring` | amortissement 0,35, `StiffnessLow` (départ 0,82) |
+| arène : zoom / halo / révélation | `ArenaZoom` 300 + `Decelerate` ; `ArenaHalo` 400 + `Standard` ; `ArenaReveal` 700, délai 250, `Standard` | les `ArenaMotion.*_MILLIS` deviennent des alias |
+| tremblement d'une ligne | `RowShake` 300, `Linear` | `ShakeMotion.MILLIS` alias (≠ `PbMotion.Shake` 420 du cadenas de LEVEL UP : autre usage) |
+| `animateColorAsState` ×4, `animateDpAsState` | `DefaultSpring` = `spring()` de Compose (amortissement 1, raideur `StiffnessMedium`, seuil de visibilité par type) | nommée et passée explicitement ; équivalent exact au défaut |
+| `AnimatedContent` MainShell / Permissions | `SlideSpring`, `FadeSpring`, `SizeSpring` (`StiffnessMediumLow`, seuils `IntOffset` / `IntSize(1,1)`) | valeurs par défaut de Compose, écrites en jetons |
+| `animateScrollToPage` | `PageScroll` = `spring(StiffnessMediumLow)` | idem |
+- **Impossible à garder identique (listé)** : (1) les 8 composants internes à Material ; (2) `PbMotion.Dot = 200` existe comme **durée** alors que le point de pagination actuel est un ressort par défaut : migrer vers `tween(200)` changerait la courbe, donc le point passe sur `DefaultSpring` (Q5) ; (3) le ressort de la médaille et celui du repère ne sont pas des `Pop` (cubic-bezier) : les remplacer par `Pop`, comme le suggère §3.2 G9, change la forme du rebond : je garde les ressorts nommés (Q3) ; (4) les défauts de Compose peuvent changer avec une montée de version : un test compare chaque jeton `…Spring` à sa valeur littérale pour que ça casse bruyamment.
+- `LocalMotionEnabled` : inchangé ; état « sans animations » identique au pixel pour chaque élément migré (tests existants + un par élément).
+
+### 25.4 Tests-gardes (modèle : `TypographieTest.kt:80`, balayage de `src/main/kotlin`, commentaires et chaînes retirés avant recherche)
+**(a) Animations** — échoue si, hors `ui/theme/PbMotion.kt`, `mouvement/` et `levelup/` :
+- motif interdit : `\btween\(`, `\bspring\(`, `\bkeyframes\b`, `\binfiniteRepeatable\(`, `\bsnap\(`, `\b(FastOutSlowInEasing|LinearEasing|CubicBezierEasing|FastOutLinearInEasing|LinearOutSlowInEasing)\b`, `delayMillis\s*=`, `durationMillis\s*=` ;
+- **specs implicites** : tout `animate(Color|Dp|Float|Int|Offset|Size|Value)AsState(` doit porter `animationSpec =` ou un 2e argument `PbMotion.…` ; idem `animateTo(`, `animateScrollTo*(`, `animateItem`, et chaque `slideIn…` / `slideOut…` / `fadeIn` / `fadeOut` / `scaleIn` / `expand…` / `shrink…` d'un `transitionSpec` ; `AnimatedVisibility(`, `Crossfade(`, `animateContentSize(` interdits sans spec jeton ; `AnimatedContent(` exige un `transitionSpec` ET `contentSizeTransform`/`SizeTransform` explicite ;
+- dossiers / fichiers exclus : `app/src/test`, `service/`, `ui/screen/UsageDebugPanel.kt`, `DetectorTestScreen.kt`, `DeveloperToolsScreen.kt` (outils, pas de design) ; liste blanche des 8 composants Material internes, chacun avec une phrase de raison ;
+- faux positifs : commentaire ou KDoc qui cite `tween(` (retirés avant recherche) ; appel sur plusieurs lignes (lecture jusqu'à la parenthèse fermante équilibrée) ; `snapTo(` n'est pas `snap(` (frontière `\b` + `\(`). Faux négatifs connus : un `AnimationSpec` passé par une variable (exiger qu'elle vienne de `PbMotion.`) et le comportement par défaut de Material (liste blanche).
+**(b) Durées** — échoue si, hors `home/HomeLogic.kt` et `progress/ProgressModel.kt` (`DurationText`), une chaîne littérale contient :
+- un nombre interpolé ou un chiffre suivi de « min » ou « h » : `(\$\{[^}"]*\}|\$\w+|\d)\s?(min|h)\b` ; ou `/ 60_?000`, `% 60`, `/ 3_?600` dans une expression qui construit une chaîne ;
+- exclus : `UsageDebugPanel.kt`, `DetectorTestScreen.kt` (ms, degrés, « Alignement min »), horloges `m:ss` (`HomeLogic.kt:210`, `MonitorNotificationModel.kt:53`) ; les suffixes `" min"` des `IntStepperRow` ne sont PAS exclus (à remplacer par `durationLabel`) ;
+- faux positifs probables : « min » de « Alignement min » (écran déjà exclu), « h » d'un identifiant ou d'un `"%02d h"` d'axe ; le motif exige une frontière de mot et un chiffre ou une interpolation juste avant. Risque : moyen ; liste blanche courte et commentée si besoin.
+**(c) Pluriel** (à ta décision, un seul test) — échoue si `\$\w+ pompes` / `\} pompes` / `\bpompes"` apparaît dans une chaîne précédée d'un nombre interpolé, hors `Plural.kt` et outils. Risque : bas.
+
+### 25.5 Validation de 5b sur le téléphone (×1,3 uniquement, `/valider-telephone`)
+- **Un vrai défi libre à la caméra**, de bout en bout (non rejoué depuis la phase 2) : choix du défi, comptage de 3 à 5 pompes réelles (pas le panneau dév.), écran de fin animé (XP, minutes, libellés corrigés), « Terminer », retour sur l'Accueil sans cascade parasite.
+- Défi de blocage : anneau (`RingStep`) sur 2 à 3 pompes, passage au vert à la fin, texte « N pompe(s) ».
+- Une vidéo par élément migré et visible : onglets (`MainShell`), onboarding (`PermissionsScreen`), tuile (couleurs), points de l'Accueil, repère du joueur (respiration), arène, tremblement d'une ligne verrouillée. Comparaison avec l'état AVANT migration (captures prises en début de 5b sur le même appareil) ; critère unique : aucun changement visible, sinon on reprend.
+- Règles de CLAUDE.md : pas de `force-stop`, pas de `KEYCODE_BACK` / `HOME`.
+
+### 25.6 Questions (mon choix par défaut entre parenthèses)
+- **Q1. Badges : animés une fois par session** (comme l'Accueil et le hub, clés « badges/… » dans `HomeSessionViewModel`) **ou de 0 à chaque apparition ?** (**une fois par session** : on rouvre souvent la page depuis la puce du Parcours ; le retour de la feuille d'une famille ne rejoue pas ; un palier gagné pendant la session glisse de l'ancienne à la nouvelle valeur, comme G6.)
+- **Q2. Départ des chiffres de X8.** « N paliers sur 23 » : de 0 (**de 0**). « +N XP gagnés » : de 0 (**de 0, sans nouvelle persistance** : `badgeXp` change rarement ; « depuis la dernière valeur vue » demande `XpSurface.BADGES`, une clé `shown_badges_*` et son test).
+- **Q3. Rebond des médailles** : ressorts actuels en jetons nommés (**oui**) ou `Pop` comme §3.2 G9 (changement visible).
+- **Q4. Courbe de l'anneau du défi** : `RingStep` avec la courbe actuelle FastOutSlowIn (**oui**) ; le `Out` du §6 serait un changement visible.
+- **Q5. Jeton `Dot` (200 ms)** : le supprimer, remplacé par `DefaultSpring` (**supprimer**).
+- **Q6. Durées restantes** (« Encore N min », « N min restantes ») : passer par `durationLabel`, arrondi au-dessus gardé à l'appelant (**oui**).
+- **Q7. Gardes** : durées + pluriel livrés en 5a, animations en 5b (**oui**) ; garde de pluriel (**oui**).
+- **Q8. `Plural.kt`** : seulement `pompes(n)` en 5a, les autres accords listés mais non touchés (**oui**).
+- **Q9. Panneau dév. et écrans d'outils** exclus des gardes (**oui**).
+
+### 25.7 Décisions de Damien (11/11/2026)
+- **Q1 à Q9** : mes choix par défaut, tous retenus.
+- **Garde (a)** : seul `ui/theme/PbMotion.kt` est exclu. `mouvement/`, `levelup/` et `service/BlockOverlay.kt` sont balayés ; les littéraux qu'ils contiennent sont listés pour la 5b (§25.8).
+- **Garde (b)** : uniquement le motif sur les chaînes littérales ; aucune détection d'arithmétique (`/ 60000`, `% 60`).
+- **5b, « aucun changement visible »** : prouvé par captures JVM à horloge figée (début, milieu, fin) avant / après migration, comparaison pixel à pixel, 0 pixel différent. Les vidéos du téléphone complètent, elles ne décident pas.
+- **Garde (a), littéraux à traiter en 5b (§25.8)** : balayage de `mouvement/`, `levelup/` et `service/BlockOverlay.kt` (recherche faite à la main avant la 5b) : AUCUN `tween(` / `spring(` / `animate*AsState` / durée en dur ; seul résultat : un commentaire de `levelup/LevelUpFrame.kt:189` (« keyframes CSS »), que le garde retire avant recherche. `BlockOverlay.kt` n'a aucune animation.
+- **5a seulement d'abord** : contenu (`Plural.kt`, durées, `WeekObjective`), gardes (b) et (c), G9 + X8 (une fois par session, clés « badges/… », retour de la feuille posé, palier gagné = glissement, X8 de 0, rebond via `BadgeBounceSpring`).

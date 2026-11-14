@@ -72,7 +72,10 @@ private val oct12Day = LocalDate.of(2026, 10, 12).toEpochDay()
  * État de test : Pompes 750 (paliers I et II, partielle), Série (10 j, palier I), Semaines réussies (aucun palier mais 0 sur 1, famille « vide »),
  * Sans joker (2 semaines, palier I), Journées complètes (100, complète), Défis libres (aucun, 0 sur 1 : famille vide).
  */
-internal fun badgeFixture(): XpState {
+internal fun badgeFixture(): XpState = XpState.from(badgeEntries()).withStreak(10)
+
+/** Les écritures du journal derrière [badgeFixture] (la phase 5a y ajoute un palier gagné pendant la session). */
+internal fun badgeEntries(): MutableList<XpEntry> {
     val t = 1_730_000_000_000L
     val entries = mutableListOf(XpEntry("pushups:$t", oct12Day, t, XpSource.PUSHUPS_BLOCK, 100, "POMPE", 750))
     fun tier(f: String, n: Int, day: Long) = entries.add(XpEntry("badge:$f:$n", day, t + entries.size, XpSource.BADGE, BadgeFamilies.byId(f)!!.tiers[n - 1].xp))
@@ -83,7 +86,7 @@ internal fun badgeFixture(): XpState {
     tier("sans_joker", 1, oct12Day)
     repeat(100) { entries += XpEntry("day_complete:d$it", oct12Day, t + 100 + it, XpSource.DAY_COMPLETE, 20) }
     (1..3).forEach { tier("journees", it, oct30Day) }
-    return XpState.from(entries).withStreak(10)
+    return entries
 }
 
 @RunWith(RobolectricTestRunner::class)

@@ -95,12 +95,12 @@ fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, on
             SectionTitle("Défis suggérés", Modifier.padding(top = 32.dp))
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Suggestion(
-                    Icons.Filled.Bolt, "Défi rapide", "${quick.pushUps} pompes · ${FreeChallenge.gainLabel(quickGain)}", onQuick,
+                    Icons.Filled.Bolt, "Défi rapide", "${com.pushblock.app.text.pompesCount(quick.pushUps)} · ${FreeChallenge.gainLabel(quickGain)}", onQuick,
                     RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
                 )
                 Suggestion(
                     Icons.Filled.Repeat, "Séries",
-                    "${FreeChallenge.SERIES_SETS} × ${FreeChallenge.SERIES_PUSHUPS} pompes · ${FreeChallenge.gainLabel(seriesGain)}", onSeries,
+                    "${FreeChallenge.SERIES_SETS} × ${com.pushblock.app.text.pompesCount(FreeChallenge.SERIES_PUSHUPS)} · ${FreeChallenge.gainLabel(seriesGain)}", onSeries,
                     RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 28.dp, bottomEnd = 28.dp),
                 )
             }

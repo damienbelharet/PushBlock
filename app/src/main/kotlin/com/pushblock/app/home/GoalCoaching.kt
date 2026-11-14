@@ -11,7 +11,7 @@ object GoalCoaching {
     fun coaching(goal: WeeklyGoal, ctx: GoalContext): String = when (goal.kind) {
         GoalKind.FREE_CHALLENGES -> when {
             goal.reached -> "Objectif atteint : tes ${goal.target} défis libres de la semaine sont faits. Chaque défi de plus reste compté dans ton Parcours."
-            goal.done == 0 -> "Aucun défi libre pour l'instant cette semaine. Un défi rapide de 10 pompes prend moins de deux minutes et te rend 5 minutes de temps d'écran."
+            goal.done == 0 -> "Aucun défi libre pour l'instant cette semaine. Un défi rapide de ${com.pushblock.app.text.pompesCount(10)} prend moins de deux minutes et te rend 5 minutes de temps d'écran."
             goal.remaining == 1 -> "Plus qu'un défi libre pour finir l'objectif. Un défi rapide suffit."
             goal.remaining > ctx.daysLeft + 1 -> "Il reste ${goal.remaining} défis pour ${ctx.daysLeft + 1} ${plural(ctx.daysLeft + 1, "jour")} : vise un défi par jour pour finir à temps."
             else -> "Encore ${goal.remaining} défis. Chaque défi libre échange des pompes contre du temps d'écran, dans la limite de 30 minutes par jour."

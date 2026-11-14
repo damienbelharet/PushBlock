@@ -110,7 +110,7 @@ class ResultScreenTest {
         var now = 0L
         for (t in listOf(0L, 300L, 700L, 1000L, 1200L, 1400L, 2000L)) {
             rule.mainClock.advanceTimeBy(t - now); now = t
-            assertEquals("t=$t titre", "+12 min sur Instagram", desc("result_headline"))
+            assertEquals("t=$t titre", "+12 min sur Instagram", desc("result_headline"))
             assertEquals("t=$t résumé", "20 pompes · +45 XP", desc("result_summary"))
             assertEquals("t=$t niveau", "Niveau 10 · 20 / 250 XP", desc("result_level"))
             val range = node("result_bar").config[SemanticsProperties.ProgressBarRangeInfo]
@@ -121,7 +121,7 @@ class ResultScreenTest {
 
     @Test fun spokenSentenceUsesFinalValues() {
         val tl = ResultTimeline(rankCase.params)
-        assertEquals("+12 min sur Instagram. 20 pompes · +45 XP. Niveau 10 · 20 / 250 XP, Athlète.", ResultText.spoken(rankCase, tl.finalFrame()))
+        assertEquals("+12 min sur Instagram. 20 pompes · +45 XP. Niveau 10 · 20 / 250 XP, Athlète.", ResultText.spoken(rankCase, tl.finalFrame()))
     }
 
     @Test fun tapAnywhereElseJumpsToTheFinalState_andTerminerStaysUsableFromTheStart() {
@@ -136,18 +136,18 @@ class ResultScreenTest {
         rule.onNodeWithTag("result_headline").performTouchInput { click(center) }
         rule.mainClock.advanceTimeBy(32)
         assertEquals("Niveau 10 · 20 / 250 XP", text("result_level"))
-        assertEquals("+12 min sur Instagram", text("result_headline"))
+        assertEquals("+12 min sur Instagram", text("result_headline"))
         assertEquals("20 pompes · +45 XP", text("result_summary"))
         assertEquals("sauter ne ferme pas", 1, done)
     }
 
     @Test fun startValuesAtTimeZeroThenFinalValues() {
         show(simpleCase)
-        assertEquals("+0 min sur Instagram", text("result_headline"))
-        assertEquals("0 pompes · +0 XP", text("result_summary"))
+        assertEquals("+0 min sur Instagram", text("result_headline"))
+        assertEquals("0 pompe · +0 XP", text("result_summary")) // singulier à 0 (Plural)
         assertEquals("Niveau 11 · 20 / 275 XP", text("result_level"))
         rule.mainClock.advanceTimeBy(2000)
-        assertEquals("+5 min sur Instagram", text("result_headline"))
+        assertEquals("+5 min sur Instagram", text("result_headline"))
         assertEquals("10 pompes · +20 XP", text("result_summary"))
         assertEquals("Niveau 11 · 40 / 275 XP", text("result_level"))
     }
@@ -157,12 +157,12 @@ class ResultScreenTest {
         val labels = ResultPreviewController.cases.map { it.label }
         assertTrue(labels.toString(), "Plafond de minutes" in labels && "Plafond d'XP" in labels && "Plafond du jour atteint" !in labels)
         val minutes = ResultPreviewController.cases.first { it.label == "Plafond de minutes" }.view
-        assertEquals("0 min (plafond atteint)", ResultText.headline(minutes, 0)); assertEquals(null, minutes.reduced)
+        assertEquals("0 min (plafond atteint)", ResultText.headline(minutes, 0)); assertEquals(null, minutes.reduced)
         val tl = ResultTimeline(minutes.params).finalFrame()
         assertEquals("XP normale : +20", 20, tl.xpGained)
         val xp = ResultPreviewController.cases.first { it.label == "Plafond d'XP" }.view
         val f = ResultTimeline(xp.params).finalFrame()
-        assertEquals("+5 min sur Instagram", ResultText.headline(xp, f.minutes))
+        assertEquals("+5 min sur Instagram", ResultText.headline(xp, f.minutes))
         assertEquals("10 pompes · +0 XP", ResultText.summary(f.pushUps, f.xpGained))
         assertEquals("Plafond du jour atteint", ResultText.note(xp.reduced!!))
     }

@@ -51,7 +51,7 @@ class SettingsDraftTest {
             ),
         )
         fun find(label: String) = changes.single { it.label == label }
-        assertTrue(find("Seuil Instagram").immediate && find("Seuil Instagram").from == "15 min" && find("Seuil Instagram").to == "10 min")
+        assertTrue(find("Seuil Instagram").immediate && find("Seuil Instagram").from == "15 min" && find("Seuil Instagram").to == "10 min")
         assertFalse(find("Seuil Instagram Lite").immediate)
         assertTrue(find("Appli ajoutée").immediate)
         assertFalse(find("Pompes par défi").immediate)
@@ -82,15 +82,15 @@ class SettingsDraftTest {
 
     @Test fun pending_loosening_stays_visible_and_cancelling_it_is_immediate() {
         state = state.request(state.requested.copy(apps = mapOf(ig to 30, lite to 15), pushUps = 20 - 15))
-        assertEquals("15 → 30 min demain", state.pendingFor("Seuil Instagram")!!.text())
+        assertEquals("15 min → 30 min demain", state.pendingFor("Seuil Instagram")!!.text())
         assertEquals(30, state.pendingThresholdFor(ig))
 
         // Le brouillon part de l'état demandé (30) ; remettre 15 annule l'attente, et c'est immédiat.
         assertEquals(30, draft.current.apps.getValue(ig))
         draft.edit { it.copy(apps = it.apps + (ig to 15)) }
         val c = state.changes(draft.current).single { it.label == "Seuil Instagram" }
-        assertEquals("30 min", c.from)
-        assertEquals("15 min", c.to)
+        assertEquals("30 min", c.from)
+        assertEquals("15 min", c.to)
         assertTrue(c.immediate)
         state = state.request(draft.current)
         assertEquals(null, state.pendingThresholdFor(ig))
@@ -111,7 +111,7 @@ class SettingsDraftTest {
     @Test fun loosened_threshold_in_the_draft_after_a_pending_one_is_still_tomorrow() {
         state = state.request(state.requested.copy(apps = mapOf(ig to 10, lite to 15))) // actif 10
         val c = state.changes(state.requested.copy(apps = mapOf(ig to 12, lite to 15))).single()
-        assertEquals("10 min", c.from)
+        assertEquals("10 min", c.from)
         assertFalse(c.immediate) // 12 > 10 actif : demain
     }
 }

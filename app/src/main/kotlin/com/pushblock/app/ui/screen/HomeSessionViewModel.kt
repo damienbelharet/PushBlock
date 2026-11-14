@@ -30,6 +30,16 @@ class HomeSessionViewModel(private val app: Application) : AndroidViewModel(app)
      * session : une cascade par session, jamais de rejeu à l'aller-retour d'onglet. Ses valeurs mémorisées partagent [shown] sous des clés préfixées [PROGRESS].
      */
     val progressAppearance: Appearance = Appearance.session()
+
+    /**
+     * Apparition de l'écran Badges (docs/PLAN_mouvement.md §25) : une cascade par session, clés de mémoire préfixées [BADGES]. Les feuilles de famille ont chacune la leur
+     * ([badgeSheetAppearance]) : la première ouverture de la session anime, les suivantes (retour de la feuille) sont posées.
+     */
+    val badgesAppearance: Appearance = Appearance.session()
+    private val sheets = HashMap<String, Appearance>()
+
+    fun badgeSheetAppearance(familyId: String): Appearance = sheets.getOrPut(familyId) { Appearance.session().also { it.tracker.reportCard(0, 0, true, 0L) } }
+
     private val shown = HashMap<String, GaugeShown>()
 
     /** Faux tant que la dernière série vue n'est pas chargée (l'apparition attend, comme pour le « dernier niveau vu »). */
@@ -61,5 +71,7 @@ class HomeSessionViewModel(private val app: Application) : AndroidViewModel(app)
         const val FLAME = "flame"
         /** Préfixe des clés de mémoire du hub Progrès (« progres/<métrique>/value », « progres/<métrique>/bar:3 »…). */
         const val PROGRESS = "progres/"
+        /** Préfixe des clés de mémoire de l'écran Badges (« badges/tiers », « badges/pompes/count », « badges/pompes/sheet:bar »…). */
+        const val BADGES = "badges/"
     }
 }

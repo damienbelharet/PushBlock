@@ -151,7 +151,7 @@ class TypographieTest {
         File("${TypographieCaptureTest.OUT}/tnum_pixels.tsv").writeText(report.toString())
     }
 
-    /** Écran réel : « +11 min » et « +88 min » (même texte autour) ont exactement la même emprise d'encre ; idem « 11 pompes » et « 88 pompes ». */
+    /** Écran réel : « +11 min » et « +18 min » (idem « +1 h 28 min » et « +1 h 21 min ») ont exactement la même emprise d'encre ; « 11 pompes », « 88 pompes », « 81 pompes » et « 18 pompes » aussi. */
     @Test fun resultScreenHeadlineAndSummaryDoNotMoveWhenDigitsChange() {
         val view = mutableStateOf(ResultView(ResultParams(XpPos(11, 20), XpPos(11, 40), 11, 11, false), "Instagram", null, null))
         rule.setContent {
@@ -168,13 +168,19 @@ class TypographieTest {
         }
         for (sc in listOf(1.0f, 1.3f, 1.5f, 2.0f)) {
             scale.floatValue = sc
-            val spans = listOf(11 to 11, 88 to 88, 18 to 81, 81 to 18).map { (m, p) ->
+            val cases = listOf(11 to 11, 88 to 88, 18 to 81, 81 to 18)
+            val spans = cases.map { (m, p) ->
                 view.value = ResultView(ResultParams(XpPos(11, 20), XpPos(11, 40), m, p, false), "Instagram", null, null)
                 rule.waitForIdle()
                 ink("result_headline") to ink("result_summary")
             }
-            val h = spans.map { it.first }; val s = spans.map { it.second }
-            assertTrue("×$sc titre : $h", h.all { kotlin.math.abs(it.first - h[0].first) <= 1 && kotlin.math.abs(it.last - h[0].last) <= 1 })
+            val s = spans.map { it.second }
+            // Titre : « +11 min » / « +18 min » d'un côté, « +1 h 28 min » / « +1 h 21 min » de l'autre (durationLabel : autre texte, autre largeur) ;
+            // à l'intérieur d'une même forme de texte, l'emprise d'encre ne bouge pas.
+            for ((forme, groupe) in cases.indices.groupBy { cases[it].first >= 60 }) {
+                val h = groupe.map { spans[it].first }
+                assertTrue("×$sc titre (${if (forme) "≥ 1 h" else "< 1 h"}) : $h", h.all { kotlin.math.abs(it.first - h[0].first) <= 1 && kotlin.math.abs(it.last - h[0].last) <= 1 })
+            }
             // Le résumé commence par un chiffre : son bord gauche d'encre suit la forme du glyphe (« 1 » ou « 8 », ≤ 4 px) ; le bord droit, lui, ne bouge pas.
             assertTrue("×$sc résumé : $s", s.all { kotlin.math.abs(it.first - s[0].first) <= 4 && kotlin.math.abs(it.last - s[0].last) <= 1 })
         }

@@ -188,9 +188,9 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         SettingsSection("Applis et limites") {
             // Un seuil quotidien propre à chaque appli cochée.
             draft.apps.keys.sortedBy { AppLabels.of(it).lowercase() }.forEach { pkg ->
-                val pend = state.pendingThresholdFor(pkg)?.let { "${state.active.apps[pkg]} → $it min demain" }
+                val pend = state.pendingThresholdFor(pkg)?.let { "${HomeLogic.durationLabel((state.active.apps[pkg] ?: 0) * 60_000L)} → ${HomeLogic.durationLabel(it * 60_000L)} demain" }
                 StepperRow(
-                    AppLabels.of(pkg), "${draft.apps.getValue(pkg)} min", pend,
+                    AppLabels.of(pkg), HomeLogic.durationLabel(draft.apps.getValue(pkg) * 60_000L), pend,
                     canMinus = draft.apps.getValue(pkg) > AppSettings.THRESHOLD_RANGE.first,
                     canPlus = draft.apps.getValue(pkg) < AppSettings.THRESHOLD_RANGE.last,
                     onMinus = { change { it.copy(apps = it.apps + (pkg to AppSettings.stepThreshold(it.apps.getValue(pkg), -1))) } },
@@ -212,16 +212,16 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         }
 
         SettingsSection("Défi") {
-            IntStepperRow("Pompes par défi", draft.pushUps, AppSettings.PUSHUPS_RANGE, 1, "", state.pendingFor("Pompes par défi")?.text()) { v ->
+            IntStepperRow("Pompes par défi", draft.pushUps, AppSettings.PUSHUPS_RANGE, 1, { "$it" }, state.pendingFor("Pompes par défi")?.text()) { v ->
                 change { it.copy(pushUps = v) }
             }
-            IntStepperRow("Objectif quotidien", draft.dailyGoal, AppSettings.DAILY_GOAL_RANGE, AppSettings.DAILY_GOAL_STEP, " pompes", state.pendingFor("Objectif quotidien")?.text()) { v ->
+            IntStepperRow("Objectif quotidien", draft.dailyGoal, AppSettings.DAILY_GOAL_RANGE, AppSettings.DAILY_GOAL_STEP, { com.pushblock.app.text.pompesCount(it) }, state.pendingFor("Objectif quotidien")?.text()) { v ->
                 change { it.copy(dailyGoal = v) }
             }
             Column {
                 StepperRow(
                     "Objectif hebdomadaire",
-                    if (draft.weeklyGoal <= AppSettings.WEEKLY_GOAL_AUTO) "Auto · ${draft.effectiveWeeklyGoal}" else "${draft.weeklyGoal} pompes", null,
+                    if (draft.weeklyGoal <= AppSettings.WEEKLY_GOAL_AUTO) "Auto · ${draft.effectiveWeeklyGoal}" else com.pushblock.app.text.pompesCount(draft.weeklyGoal), null,
                     canMinus = draft.effectiveWeeklyGoal > AppSettings.WEEKLY_GOAL_RANGE.first,
                     canPlus = draft.effectiveWeeklyGoal < AppSettings.WEEKLY_GOAL_RANGE.last,
                     onMinus = { change { it.copy(weeklyGoal = (it.effectiveWeeklyGoal - AppSettings.WEEKLY_GOAL_STEP).coerceIn(AppSettings.WEEKLY_GOAL_RANGE)) } },
@@ -235,7 +235,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
                 Text("Sert seulement à l'anneau de la semaine, ne bloque jamais.", style = PbText.Badge, fontWeight = FontWeight.Normal, color = PbColors.TextSecondary, modifier = Modifier.padding(top = 2.dp))
             }
-            SwitchRow("Difficulté progressive (+5 pompes par défi, max 30)", draft.progressive, state.pendingFor("Difficulté progressive")?.text()) { v ->
+            SwitchRow("Difficulté progressive (+${com.pushblock.app.text.pompesCount(5)} par défi, max 30)", draft.progressive, state.pendingFor("Difficulté progressive")?.text()) { v ->
                 change { it.copy(progressive = v) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -245,10 +245,10 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         }
 
         SettingsSection("Jokers") {
-            IntStepperRow("Nombre par jour", draft.emergencyPerDay, AppSettings.EMERGENCY_PER_DAY_RANGE, 1, "", state.pendingFor("Jokers par jour")?.text()) { v ->
+            IntStepperRow("Nombre par jour", draft.emergencyPerDay, AppSettings.EMERGENCY_PER_DAY_RANGE, 1, { "$it" }, state.pendingFor("Jokers par jour")?.text()) { v ->
                 change { it.copy(emergencyPerDay = v) }
             }
-            IntStepperRow("Durée", draft.emergencyMin, AppSettings.EMERGENCY_MIN_RANGE, 1, " min", state.pendingFor("Durée d'un joker")?.text()) { v ->
+            IntStepperRow("Durée", draft.emergencyMin, AppSettings.EMERGENCY_MIN_RANGE, 1, { HomeLogic.durationLabel(it * 60_000L) }, state.pendingFor("Durée d'un joker")?.text()) { v ->
                 change { it.copy(emergencyMin = v) }
             }
         }
@@ -313,9 +313,9 @@ private fun StepperRow(
 }
 
 @Composable
-private fun IntStepperRow(label: String, value: Int, range: IntRange, step: Int, unit: String, pending: String?, onChange: (Int) -> Unit) {
+private fun IntStepperRow(label: String, value: Int, range: IntRange, step: Int, format: (Int) -> String, pending: String?, onChange: (Int) -> Unit) {
     StepperRow(
-        label, "$value$unit", pending,
+        label, format(value), pending,
         canMinus = value > range.first, canPlus = value < range.last,
         onMinus = { onChange((value - step).coerceIn(range)) },
         onPlus = { onChange((value + step).coerceIn(range)) },
@@ -385,7 +385,7 @@ internal fun AppPickerScreen(state: SettingsState, checked: Set<String>, onToggl
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Applis surveillées", style = MaterialTheme.typography.headlineMedium)
-        Text("Une appli ajoutée est surveillée tout de suite (15 min par défaut) ; une appli retirée l'est encore jusqu'à minuit. Les choix restent dans le brouillon jusqu'à « Valider ».", style = MaterialTheme.typography.bodySmall)
+        Text("Une appli ajoutée est surveillée tout de suite (${HomeLogic.durationLabel(AppSettings.DEFAULT_THRESHOLD_MIN * 60_000L)} par défaut) ; une appli retirée l'est encore jusqu'à minuit. Les choix restent dans le brouillon jusqu'à « Valider ».", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(query, { query = it }, label = { Text("Rechercher") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (apps == null) Text("Chargement…")
         LazyColumn(Modifier.weight(1f)) {

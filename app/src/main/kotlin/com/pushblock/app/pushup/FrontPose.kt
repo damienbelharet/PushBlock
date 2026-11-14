@@ -499,7 +499,7 @@ class FrontCounter(config: FrontConfig = FrontConfig()) {
         return state
     }
 
-    private fun calibMessage(done: Int) = "Calibration : fais ${config.calibrationReps} pompes ($done/${config.calibrationReps})"
+    private fun calibMessage(done: Int) = "Calibration : fais ${com.pushblock.app.text.pompesCount(config.calibrationReps)} ($done/${config.calibrationReps})"
 
     companion object {
         const val START_SAMPLES = 8

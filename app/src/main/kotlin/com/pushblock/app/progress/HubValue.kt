@@ -1,5 +1,7 @@
 package com.pushblock.app.progress
 
+import com.pushblock.app.text.pompes
+
 /** Style d'un morceau de la valeur d'une carte du hub : chiffres en grand, unité d'une durée en petit, unité d'un compteur (« pompes », « j »). */
 enum class HubStyle { DIGIT, SMALL, UNIT }
 
@@ -27,7 +29,7 @@ sealed interface HubValue {
     data class Count(val n: Int, val unit: String, val singular: String = unit) : HubValue {
         override val number get() = n
         /** Singulier pour 0 et 1 (« 0 pompe », « 1 pompe »), à CHAQUE image du défilement. */
-        override fun parts(n: Int) = listOf(HubPart(fmt(n.toLong()), HubStyle.DIGIT), HubPart(if (n <= 1) singular else unit, HubStyle.UNIT))
+        override fun parts(n: Int) = listOf(HubPart(fmt(n.toLong()), HubStyle.DIGIT), HubPart(com.pushblock.app.text.Plural.word(n.toLong(), singular, unit), HubStyle.UNIT))
     }
 
     /** Texte qui ne défile pas (« Pas de données »). */
@@ -42,7 +44,7 @@ sealed interface HubValue {
             !hasData -> Fixed("Pas de données")
             src.kind == MetricKind.DURATION -> Duration((value.coerceAtLeast(0L) / 60_000L).toInt())
             src.kind == MetricKind.YES_NO -> Count(streak, " j")
-            else -> Count(value.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), " pompes", " pompe")
+            else -> Count(value.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), " ${pompes(2)}", " ${pompes(1)}")
         }
     }
 }

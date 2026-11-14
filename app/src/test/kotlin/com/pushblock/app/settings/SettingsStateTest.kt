@@ -75,7 +75,7 @@ class SettingsStateTest {
         // Un assouplissement partiel reste en attente par rapport à l'actif.
         val partial = hard.request(hard.requested.allThresholds(12))
         assertEquals(10, partial.threshold())
-        assertEquals("10 → 12 min demain", partial.pendingFor("Seuil Instagram")!!.text())
+        assertEquals("10 min → 12 min demain", partial.pendingFor("Seuil Instagram")!!.text())
     }
 
     @Test fun removed_app_stays_monitored_and_readded_app_cancels_removal() {
@@ -158,7 +158,7 @@ class SettingsStateTest {
         val s = base.request(base.requested.copy(apps = mapOf(ig to 10, lite to 30)))
         assertEquals(10, s.threshold(ig)) // baissé : immédiat
         assertEquals(15, s.threshold(lite)) // monté : demain
-        assertEquals("15 → 30 min demain", s.pendingFor("Seuil Instagram Lite")!!.text())
+        assertEquals("15 min → 30 min demain", s.pendingFor("Seuil Instagram Lite")!!.text())
         assertEquals(30, s.applyMidnight().threshold(lite))
         assertEquals(30, s.pendingThresholdFor(lite))
         assertEquals(null, s.pendingThresholdFor(ig))

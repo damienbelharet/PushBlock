@@ -73,7 +73,7 @@ fun FreeChallengeSheet(earnedTodayMs: Long, onPick: (FreeOption) -> Unit, onDism
                     .clickable(role = Role.Button) { onPick(option) }.padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${option.pushUps} pompes", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.weight(1f))
+                Text(com.pushblock.app.text.pompesCount(option.pushUps), fontSize = 20.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.weight(1f))
                 Text(
                     FreeChallenge.gainLabel(gain), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                     color = if (gain > 0L) PbColors.AccentBlue else PbColors.TextSecondary,
@@ -98,7 +98,7 @@ internal fun AppPickerSheet(apps: List<Pair<String, Long>>, onPick: (String) -> 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(AppLabels.of(pkg), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
-                Text("${(remainingMs + 59_999L) / 60_000L} min restantes", style = PbText.Label, color = PbColors.TextSecondary)
+                Text("${com.pushblock.app.home.HomeLogic.durationLabel((remainingMs + 59_999L) / 60_000L * 60_000L)} restantes", style = PbText.Label, color = PbColors.TextSecondary)
             }
         }
     }
@@ -208,8 +208,8 @@ private fun FreeChallengeResult(gainedMs: Long, pkg: String?, pushUps: Int, xpBe
     val xp by XpRepository.state.collectAsStateWithLifecycle()
     val gain by XpRepository.lastGain.collectAsStateWithLifecycle()
     val headline = when {
-        gainedMs > 0L && pkg != null -> "+${gainedMs / 60_000L} min sur ${AppLabels.of(pkg)}"
-        gainedMs <= 0L && FreeChallenge.remainingMs(UsageTracker.state.value.freeCreditMs) <= 0L -> "0 min (plafond atteint)"
+        gainedMs > 0L && pkg != null -> "+${com.pushblock.app.home.HomeLogic.durationLabel(gainedMs)} sur ${AppLabels.of(pkg)}"
+        gainedMs <= 0L && FreeChallenge.remainingMs(UsageTracker.state.value.freeCreditMs) <= 0L -> FreeChallenge.gainLabel(0L)
         else -> "Défi libre réussi"
     }
     // Position d'XP d'arrivée figée à la première composition de l'écran ; départ = XP d'AVANT le défi (lue juste avant le crédit), sinon aucun défilement.
