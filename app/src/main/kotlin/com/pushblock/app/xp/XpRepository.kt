@@ -141,10 +141,11 @@ object XpRepository {
      * effacées, le jour de départ est [today], le niveau est 1 avec 0 XP.
      *
      * Avant la première publication :
-     * 1. [stats] fournies : les défis des jours >= jour de départ présents dans les statistiques et absents du journal sont crédités
-     *    (processus tué avant l'écriture de l'XP, P9 / P18 ; mêmes clés `pushups:<instant>`, donc sans double crédit) ;
+     * 1. [stats] fournies : les défis de la veille et d'aujourd'hui (jamais avant le jour de départ) présents dans les statistiques et
+     *    absents du journal sont crédités (processus tué avant l'écriture de l'XP, P9 / P18 ; mêmes clés `pushups:<instant>`) ;
      * 2. plancher (Q9) : si le journal relu est sous le plus haut total déjà publié, l'écart est recrédité (entrée de réparation).
-     * Une écriture qui échoue ici ne bloque pas le chargement (journalisée) : le rattrapage sera refait au chargement suivant.
+     * 1 et 2 sont écrits en une seule fois. Une écriture qui échoue ne bloque pas le chargement (journalisée) : rien n'est écrit, le
+     * plancher est tenu en mémoire et le rattrapage sera refait au chargement suivant.
      */
     suspend fun ensureLoaded(context: Context, today: Long, ledger: XpLedgerStore? = null, stats: StatsData? = null) {
         if (loaded) return
@@ -165,20 +166,26 @@ object XpRepository {
         val s = ledger ?: RoomXpLedger(database(ctx).dao())
         var entries = s.load()
         val hw = prefs[HIGH_WATER] ?: 0L
-        // 1. Rattrapage des défis comptés dans les statistiques mais absents du journal (garde d'horloge respectée, comme en direct).
-        if (stats != null && XpClock.check(clock(), hw).allowed) {
-            val missing = XpRebuild.missingChallenges(stats, start, today, XpLedgerView(entries), clock())
-            if (missing.isNotEmpty() && tryCredit(s, missing)) entries = entries + missing
-        }
-        // 2. Plancher : jamais sous le plus haut total publié. Même si l'écriture de la réparation échoue, elle est gardée en mémoire
-        //    (le plancher, lui, est sur le disque : la réparation sera recalculée au chargement suivant).
         val floor = prefs[PUBLISHED_MAX] ?: 0L
-        val total = entries.sumOf { it.amount.toLong() }
-        if (total < floor) {
-            val now = clock()
-            val repair = XpEntry("${XpSource.REPAIR}:$now", today, now, XpSource.REPAIR, (floor - total).toInt())
-            tryCredit(s, listOf(repair))
-            entries = entries + repair
+        val now = clock()
+        fun repairFor(list: List<XpEntry>): XpEntry? {
+            val total = list.sumOf { it.amount.toLong() }
+            return if (total >= floor) null else XpEntry("${XpSource.REPAIR}:$now", today, now, XpSource.REPAIR, (floor - total).toInt())
+        }
+        // 1. Rattrapage des défis comptés dans les statistiques mais absents du journal, la veille et aujourd'hui seulement (Q2 de la
+        //    phase 1), garde d'horloge respectée comme en direct.
+        val missing = if (stats != null && XpClock.check(now, hw).allowed) {
+            XpRebuild.missingChallenges(stats, maxOf(start, today - 1), today, XpLedgerView(entries), now)
+        } else emptyList()
+        // 2. Plancher : jamais sous le plus haut total publié. Rattrapage et réparation sont écrits en UNE fois (une transaction) : soit
+        //    tout, soit rien. Sinon un défi rattrapé en échec puis une réparation écrite le compteraient deux fois au chargement suivant.
+        val written = missing + listOfNotNull(repairFor(entries + missing))
+        if (written.isNotEmpty() && tryCredit(s, written)) {
+            entries = entries + written
+        } else {
+            // Rien d'écrit : les défis seront rattrapés au chargement suivant ; d'ici là, le plancher est tenu en mémoire seulement
+            // (la réparation, sur le disque, sera recalculée avec eux).
+            entries = entries + listOfNotNull(repairFor(entries))
         }
         val st = XpState.from(entries)
         if (st.totalXp > floor) tryWrite { ctx.journeyDataStore.edit { it[PUBLISHED_MAX] = st.totalXp.toLong() } }

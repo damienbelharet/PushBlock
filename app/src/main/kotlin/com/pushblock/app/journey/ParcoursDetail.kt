@@ -40,6 +40,7 @@ object ParcoursDetails {
         XpSource.DAY_COMPLETE -> "Journée complète"
         XpSource.WEEK_UNDER_LIMITS -> "7 jours sous tes limites"
         XpSource.BADGE -> "Badges"
+        XpSource.REPAIR -> "Correction" // plancher d'XP (Q9 du chantier horloge + série)
         else -> "Autre"
     }
 

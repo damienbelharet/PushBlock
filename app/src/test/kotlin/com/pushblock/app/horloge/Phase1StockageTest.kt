@@ -131,6 +131,7 @@ class Q9PlancherTest {
         XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger)
         assertEquals(500, XpRepository.state.value.totalXp)
         assertEquals(listOf(XpSource.REPAIR to 500), ledger.load().map { it.source to it.amount })
+        assertEquals("libellé du détail de l'XP du jour", listOf("Correction" to 500), com.pushblock.app.journey.ParcoursDetails.dayBreakdown(ledger.load()))
 
         XpRepository.resetForTest()
         XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger)
@@ -169,6 +170,90 @@ class P23SnackbarBadgeTest {
         XpRepository.resetForTest()
         XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger)
         assertEquals(listOf(TierId("defis_libres", 1)), XpRepository.pendingBadges.value)
+    }
+}
+
+/** Journal dont les [failures] prochaines écritures échouent (une écriture = un appel à credit). */
+private class LedgerEchecs(var failures: Int = 0) : XpLedgerStore {
+    val inner = InMemoryXpLedger()
+    var calls = 0
+    override suspend fun load(): List<XpEntry> = inner.load()
+    override suspend fun credit(entries: List<XpEntry>): List<XpEntry> {
+        calls++
+        if (failures > 0) { failures--; throw java.io.IOException("écriture impossible") }
+        return inner.credit(entries)
+    }
+    override suspend fun clear() = inner.clear()
+}
+
+/**
+ * Chargement : rattrapage et réparation du plancher en UNE écriture. Le défi perdu faisait déjà partie de l'XP publiée (plancher) :
+ * après un chargement en échec puis un chargement réussi, il ne doit pas être compté deux fois (une fois dans la réparation, une fois rattrapé).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ChargementUneEcritureTest {
+    @Before fun setUp() = runBlocking { propre() }
+    @After fun clean() = runBlocking { propre() }
+
+    @Test fun chargement_rattrapage_et_reparation_tout_ou_rien_sans_double_compte() = runBlocking {
+        val ledger = LedgerEchecs()
+        val now = System.currentTimeMillis()
+        val stats = StatsData(mapOf(600L to DayStats(freeChallenges = 1, freePushUps = 30, pushUps = 30, challengeLog = listOf(ChallengeEntry(now, 30)))))
+        XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger)
+        XpRepository.debugAddXp(appCtx, 440, 600)
+        XpRepository.recordChallenge(appCtx, free = true, reps = 30, atMs = now, inputs = inputs(stats = stats)) // 60 + badge 25
+        XpRepository.flush()
+        val floor = XpRepository.state.value.totalXp
+        assertEquals(525, floor)
+
+        // Journal perdu (base restaurée) ; le défi est encore dans les stats.
+        XpRepository.resetForTest()
+        ledger.clear()
+        ledger.failures = 1
+        ledger.calls = 0
+        XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger, stats = stats)
+        assertEquals("une seule écriture au chargement", 1, ledger.calls)
+        assertTrue("rien d'écrit après l'échec", ledger.inner.load().isEmpty())
+        assertEquals("plancher tenu en mémoire", floor, XpRepository.state.value.totalXp)
+
+        XpRepository.resetForTest()
+        XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger, stats = stats)
+        val reread = XpRepository.state.value.totalXp
+        assertEquals("ni sous le plancher ni défi compté deux fois", floor, reread)
+        assertEquals(reread, ledger.inner.load().sumOf { it.amount })
+        assertTrue(XpEngine.pushUpsKey(now) in ledger.inner.load().map { it.key })
+    }
+}
+
+/** Q2 de la phase 1 : le rattrapage au chargement ne remonte qu'à la veille ; un défi de l'avant-veille absent du journal n'est pas crédité. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RattrapageVeilleTest {
+    @Before fun setUp() = runBlocking { propre() }
+    @After fun clean() = runBlocking { propre() }
+
+    @Test fun rattrapage_limite_a_la_veille_et_a_aujourd_hui() = runBlocking {
+        val ledger = InMemoryXpLedger()
+        XpRepository.ensureLoaded(appCtx, today = 590, ledger = ledger) // jour de départ : 590
+        XpRepository.flush()
+        XpRepository.resetForTest()
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        val stats = StatsData(
+            mapOf(
+                598L to DayStats(challenges = 1, pushUps = 10, challengeLog = listOf(ChallengeEntry(now - 2 * day, 10))),
+                599L to DayStats(challenges = 1, pushUps = 10, challengeLog = listOf(ChallengeEntry(now - day, 10))),
+                600L to DayStats(challenges = 1, pushUps = 10, challengeLog = listOf(ChallengeEntry(now - 1_000, 10))),
+            ),
+        )
+        XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger, stats = stats)
+        assertEquals(
+            "avant-veille (598) non créditée",
+            setOf(XpEngine.pushUpsKey(now - day), XpEngine.pushUpsKey(now - 1_000)),
+            ledger.load().map { it.key }.toSet(),
+        )
+        assertEquals(40, XpRepository.state.value.totalXp)
     }
 }
 

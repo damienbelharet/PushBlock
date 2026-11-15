@@ -30,8 +30,9 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Décisions clés : jour sauté = ni compté ni cassant ; téléphone éteint = sauté, service coupé (même démarrage) = raté ; après un redémarrage, borne basse jusqu'à confirmation (les vrais minuits comptent, l'heure du téléphone non) ; jamais de réancrage en arrière sur l'heure du téléphone ; `BOOT_COUNT` en source principale ; défi libre option A (maquette de l'Accueil à valider avant la phase 5).
 - **Phase 1 faite le 15/11/2026 (en attente de Damien)**, sans horloge (`todayEpoch()` et `time/` intouchés) :
   - P20 : `XpRebuild.fromHistory` / `missingChallenges` partent du journal réel (`ledger`, paramètre obligatoire).
-  - P9 : `XpRepository` décide en mémoire puis écrit (Room) et ne publie l'état, `lastGain` et les badges en attente qu'APRÈS l'écriture (`commit`) ; écriture en échec journalisée, gardée (`unwritten`) et reprise à la décision suivante ; au chargement (`ensureLoaded(…, stats)`), défis des stats (jours ≥ départ) absents du journal crédités. L'écran de fin du défi libre attend `XpRepository.flush()` avant de figer l'XP d'arrivée.
-  - Q9 : plancher `xp_published_max` (DataStore « journey »), écrit avant toute publication qui le dépasse ; journal relu en dessous → entrée `repair:<ms>` (source `XpSource.REPAIR`, libellé « Autre » dans le détail du jour).
+  - P9 : `XpRepository` décide en mémoire puis écrit (Room) et ne publie l'état, `lastGain` et les badges en attente qu'APRÈS l'écriture (`commit`) ; écriture en échec journalisée, gardée (`unwritten`) et reprise à la décision suivante ; au chargement (`ensureLoaded(…, stats)`), défis des stats de la veille et d'aujourd'hui (jamais avant le départ) absents du journal crédités. L'écran de fin du défi libre attend `XpRepository.flush()` avant de figer l'XP d'arrivée.
+  - Q9 : plancher `xp_published_max` (DataStore « journey »), écrit avant toute publication qui le dépasse ; journal relu en dessous → entrée `repair:<ms>` (source `XpSource.REPAIR`, « Correction » dans le détail du jour). Au chargement, rattrapage et réparation en UNE écriture (tout ou rien) ; en échec, plancher tenu en mémoire seulement.
+  - Corrections du 15/11 après relecture (commit `374b6ff` + modifications non commitées) : Q1 « Correction », Q2 veille + aujourd'hui, écriture unique au chargement ; tests `ChargementUneEcritureTest`, `RattrapageVeilleTest`.
   - P4 : `StatsRepository.ensureLoaded` fusionne jour par jour (`StatsData.mergedWith`), sous verrou.
   - P18 : `UsageTracker.persistInOrder` : stats puis minuteur.
   - P23 : snackbar écrite avant l'entrée du journal ; au chargement, snackbar d'un badge absent du journal écartée.
@@ -46,7 +47,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Branche et tests
 - Branche `ui-5c`. Pas de commit par Claude.
-- Dernière suite complète : 1165 tests, 0 échec, 15 ignorés (tests de phase 0 des phases 3 à 5) (15/11/2026, fin de la phase 1, 5 min 9 s ; mémoire disponible minimale 1 911 Mo, pic du processus de test 1,5 Go). Toujours via `/suite-tests`.
+- Dernière suite complète : 1165 tests, 0 échec, 15 ignorés (tests de phase 0 des phases 3 à 5) (15/11/2026, fin de la phase 1, 5 min 9 s ; mémoire disponible minimale 1 911 Mo, pic du processus de test 1,5 Go). Toujours via `/suite-tests`. Depuis : corrections de la phase 1 (15/11), seules les classes touchées lancées (vertes), tests recompilés ; prochaine suite complète à la fin de la phase 3.
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 

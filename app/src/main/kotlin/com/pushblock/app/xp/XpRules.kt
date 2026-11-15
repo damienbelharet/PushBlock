@@ -54,7 +54,7 @@ object XpSource {
 
     /**
      * Réparation du plancher d'XP (Q9 du chantier horloge + série) : le journal relu est sous le plus haut total déjà publié (écriture
-     * perdue, base corrompue ou restaurée) ; l'écart est recrédité pour que l'XP affichée ne baisse jamais. Aucun compteur de badge.
+     * perdue, base corrompue ou restaurée) ; l'écart est recrédité pour que l'XP affichée ne baisse jamais. Aucun compteur de badge ; « Correction » dans le détail du jour.
      */
     const val REPAIR = "repair"
 

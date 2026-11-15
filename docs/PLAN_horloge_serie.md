@@ -327,3 +327,5 @@ Passe finale (décisions de Damien, 15/11) : plus aucune question ouverte sur la
 - **Inverser `XpStorageTest`** (P6 B).
 - **Série** : elle part du premier jour confirmé ; les jours d'avant (jour provisoire) ne sont ni ratés ni sautés.
 - **Grâce et joker** : mesurés sur `elapsedRealtime`, pas sur l'heure de confiance (qui peut stagner).
+- **Phases 3/4 (ajouté à la validation de la phase 1)** : test « horloge reculée sous la veille, défi refusé par la garde d'horloge puis rattrapé au chargement : jamais crédité au dégressif d'un jour passé » (fermé par R5).
+- **Phase 5 (ajouté à la validation de la phase 1)** : mesurer sur le téléphone le délai avant l'écran de fin du défi libre (`XpRepository.flush` attend toutes les écritures en cours).
