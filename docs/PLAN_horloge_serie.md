@@ -282,6 +282,18 @@ Prises par Damien à la validation du plan ; elles priment sur le reste du texte
   4. **Q20** : après un redémarrage, heure du téléphone à ±2 min de la borne basse = confirmation immédiate (rien à gagner). Au-delà : inchangé.
   5. **Q21** : oui, gardé (avant l'API 33, la première confirmation d'un jour provisoire repart aussi de l'heure du téléphone).
   6. **Point 5 de Gemini** (téléphone éteint en soirée hors ligne = jour vécu, validable) : rien n'est fait (§13).
+- **Amendement de la phase 3 (15/11, après relecture Damien, Claude, Gemini)** ; ces décisions priment sur le §13 et le §15 :
+  - **Q22 révisée** : redémarrage sur un jour provisoire, puis confirmation.
+    - Jour confirmé **en avant** du jour provisoire → cause `REBOOT` : remise à zéro ; les stats restent sur leur jour, rien n'est déplacé.
+    - Jour en arrière → `CORRECTION`, comme avant.
+    - Raison : sinon cumuls, blocages et jokers de la veille seraient gardés toute la journée.
+    - Fait dans `time/TrustedClock.kt` le 15/11.
+  - **Q25 révisée** : au redémarrage, la borne basse repart de l'heure réelle estimée (`wallMs + (lastElapsedMs − elapsedMs)` de l'ancre, plus le temps de ce démarrage), et non de `lastNowMs`.
+    - L'heure de confiance continue de stagner (elle ne recule jamais) au lieu d'avancer.
+    - Raison : un redémarrage pendant une stagnation faisait passer minuit en quelques minutes.
+    - Fait dans `time/TrustedClock.kt` le 15/11.
+  - **Q26** : l'ancre de migration n'est **pas** provisoire. L'heure réseau est adoptée au premier avancement, sans `CORRECTION` ni décalage de l'historique.
+  - **Q27 à Q33** : recommandations du §15.10 retenues. **Découpage** : 3a puis 3b.
 
 ## 13. Phase 2 : questions Q12 à Q25 tranchées (15/11)
 
@@ -313,14 +325,14 @@ Conséquences des dernières corrections, constatées par les tests :
 - Dans un démarrage déjà confirmé par le réseau, une heure réseau en arrière est ignorée jusqu'au redémarrage suivant.
 
 Passe finale (décisions de Damien, 15/11) : plus aucune question ouverte sur la phase 2.
-- **Q22 (ancre provisoire ET non confirmée)** : tranchée. `CORRECTION` gardé, aucun jour enjambé.
+- **Q22 (ancre provisoire ET non confirmée)** : tranchée. `CORRECTION` gardé, aucun jour enjambé. **Révisée le 15/11 (§12) : jour confirmé en avant = `REBOOT`.**
 - **Q23 (confirmation à ±2 min et jour provisoire)** : confirmé. ±2 min met fin à `unconfirmed`, pas à `provisional`.
 - **Q24 (jour provisoire confirmé sans changement de jour)** : tranchée. `TrustedTime.correctionMs` (`Long?`) est non nul seulement à l'avancement où un jour provisoire est confirmé avec un écart de plus de `TOLERANCE_MS`, même sans changement de jour. `DayChange.correctionMs` reste.
-- **Q25 (stagnation)** : tranchée. Grâce et joker sont mesurés sur `elapsedRealtime` en phase 3 ; après un redémarrage pendant une stagnation, la borne basse repart de la dernière heure de confiance (code inchangé).
+- **Q25 (stagnation)** : tranchée. Grâce et joker sont mesurés sur `elapsedRealtime` en phase 3 ; après un redémarrage pendant une stagnation, la borne basse repart de la dernière heure de confiance (code inchangé). **Révisée le 15/11 (§12) : elle repart de l'heure réelle estimée, et l'heure de confiance continue de stagner.**
 
 ## 14. À faire en phases 3 et 4 (décidé le 15/11)
 
-- **Sur `CORRECTION`** : déplacer (fusionner) les lignes de stats, les limites du jour et les entrées d'XP du jour provisoire vers le vrai jour ; décaler les instants stockés (`graceUntil`, `countedUntil`) de `TrustedTime.correctionMs` (présent aussi quand le jour ne change pas).
+- **Sur `CORRECTION`** : déplacer les lignes de stats et les limites du jour du jour provisoire vers le vrai jour (phase 3b, règles au §15.4). Les **entrées d'XP** du jour provisoire sont déplacées en **phase 4**, pas en phase 3. ~~Décaler `graceUntil` / `countedUntil` de `correctionMs`~~ : sans objet (amendement du 15/11, Q30). Grâce et durées sont en `elapsedRealtime`, et les instants des défis ne sont jamais décalés (ce sont les clés d'XP).
 - **Pendant `provisional`** : pas de clôture de jour ni d'XP de jour.
 - **Jours enjambés** : traités comme une plage (aucune ligne par jour).
 - **P10 en deux tests précis** : service coupé (même démarrage) = série 1 ; téléphone éteint = série 2.
@@ -330,9 +342,9 @@ Passe finale (décisions de Damien, 15/11) : plus aucune question ouverte sur la
 - **Phases 3/4 (ajouté à la validation de la phase 1)** : test « horloge reculée sous la veille, défi refusé par la garde d'horloge puis rattrapé au chargement : jamais crédité au dégressif d'un jour passé » (fermé par R5).
 - **Phase 5 (ajouté à la validation de la phase 1)** : mesurer sur le téléphone le délai avant l'écran de fin du défi libre (`XpRepository.flush` attend toutes les écritures en cours).
 
-## 15. Phase 3 : plan détaillé (15/11, en attente de Damien)
+## 15. Phase 3 : plan détaillé (15/11, amendé le 15/11 après relecture Damien, Claude, Gemini)
 
-Plan seulement, aucun code écrit. Lignes relevées sur `e879c46`. Chemins relatifs à `app/src/main/kotlin/com/pushblock/app/`. Questions Q26 à Q33 en fin de section.
+Lignes relevées sur `e879c46`. Chemins relatifs à `app/src/main/kotlin/com/pushblock/app/`. Questions Q26 à Q33 tranchées (§12, §15.10). Seul code déjà écrit : Q22 et Q25 révisées dans `time/TrustedClock.kt` (§12).
 
 ### 15.1 Lecture Android : un seul adaptateur
 
@@ -347,27 +359,27 @@ Plan seulement, aucun code écrit. Lignes relevées sur `e879c46`. Chemins relat
 - **`time/ClockState.kt`** (objet, pur côté JVM) : ce que les écrans lisent, sans jamais avancer l'horloge.
   - `today: StateFlow<Long>` (jour de confiance) et `status: StateFlow<ClockStatus>` (cohérente, `unconfirmed`, `provisional`, ancre : pour le panneau de la phase 6) ;
   - `elapsedNow()` (passe par la source) et `estimateNowMs()` = dernière heure de confiance + (elapsed − dernier elapsed), sans rien modifier (affichage seulement).
-  - Valeur initiale de `today` avant le premier avancement (quelques dixièmes de seconde) : jour mural. C'est la seule exception « jour » du test de source (§15.6).
+  - Avant le premier avancement, `today` vaut **null** (amendement du 15/11). Les écrans attendent le premier avancement et affichent leur état de chargement, comme avant le chargement des stats. Aucune valeur initiale au jour du téléphone, donc aucune exception « jour » dans le test de source.
 - **Remplacement dans les tests** : `UsageTracker.clockSource` (`internal var`, comme `XpRepository.clock`) et `ClockState.source`. Dans les sources de test, `FakeClockSource` (champs modifiables : mur, elapsed, numéro de démarrage, fuseau, heure réseau, heure auto, API).
 - Pour les tests purs du minuteur : `TimerHarness` (tests seulement). Il garde une ancre, avance `TrustedClock` depuis (mur, elapsed) et appelle le minuteur. Les tests existants gardent leur forme (`h.onTick(at(30, 5, 0))`) et leur sens ; seule la construction change.
 
 ### 15.2 Ancre : stockage, ordre d'écriture, migration
 
 - **Où** : DataStore `usage`, clé texte `trusted_anchor` (`TrustedAnchor.encode()`). Elle est écrite dans **le même `edit {}`** que l'instantané du minuteur (`usage/UsageStore.kt:78-92`), donc ancre et minuteur sont toujours cohérents entre eux. Clés ajoutées dans ce même `edit` :
-  - `provisional_since` (premier jour du jour provisoire, pour la correction, §15.4) ;
   - `apps_grace_elapsed` (§15.5).
 - **Ordre (logique de P18, `UsageTracker.persistInOrder`)** : stats d'abord, puis minuteur + ancre en une écriture.
   - Tué entre les deux : l'ancre relue est l'ancienne. L'avancement suivant refait le même calcul : même changement de jour, signalé à nouveau, sur un instantané du minuteur aussi ancien. Il est donc refait une fois, pas deux.
   - Côté stats : les lignes déjà écrites se fusionnent, et la clôture est idempotente (un jour n'est figé qu'une fois).
   - Seule opération à protéger : la correction (§15.4), rendue idempotente par une clé.
-- **Sauvegarde forcée** à chaque `dayChange` ou `correctionMs` non nul (aujourd'hui : seulement sur demande, à l'arrêt du comptage et toutes les 10 s). Sinon l'ancre n'est sauvegardée qu'avec le minuteur : au plus une minute de retard (battement de la notification). Ce n'est pas une perte : elle se recalcule.
+- **Sauvegarde forcée** à chaque `dayChange` ou `correctionMs` non nul, et **quand une appli devient bloquée** (amendement du 15/11). Aujourd'hui, on sauvegarde seulement sur demande, à l'arrêt du comptage et toutes les 10 s. Hors de ces cas, l'ancre n'est sauvegardée qu'avec le minuteur : au plus une minute de retard (battement de la notification). Ce n'est pas une perte : elle se recalcule.
+- **Cadence de sauvegarde** : `lastSaveMs` (`usage/UsageTracker.kt:83`, `:119`, `:329-334`) passe en `elapsedRealtime`. Un saut d'heure ne doit ni bloquer ni déclencher les sauvegardes périodiques.
 - **Publication** : le jour de confiance peut être publié (`ClockState.today`) avant l'écriture de l'ancre, parce qu'il se recalcule à l'identique. La règle « écrire avant de publier » du projet vise la mémoire d'XP (`level_seen`, XP vue), qui ne se recalcule pas ; elle reste respectée.
-- **Migration (téléphone déjà installé, pas de `trusted_anchor`)** :
-  - Graine : `TrustedAnchor(wallMs = lastWallMs, elapsedMs = lastElapsedMs, bootCount = null, zone actuelle, trustedDay = dayEpoch sauvegardé, lastElapsedMs, lastNowMs = lastWallMs, provisional = true)`, puis `TrustedClock.advance(graine, lecture)`. Le module applique ses règles sans cas particulier :
+- **Migration (téléphone déjà installé, pas de `trusted_anchor`)**, **non provisoire** (Q26, décision du 15/11) :
+  - Graine : `TrustedAnchor(wallMs = lastWallMs, elapsedMs = lastElapsedMs, bootCount = null, zone actuelle, trustedDay = dayEpoch sauvegardé, lastElapsedMs, lastNowMs = lastWallMs, provisional = false)`, puis `TrustedClock.advance(graine, lecture)`. Le module applique ses règles sans cas particulier :
     - même démarrage (elapsed plus grand) : R1 / R2 ;
-    - elapsed plus petit : redémarrage, borne basse ;
-    - `provisional` : la première heure réseau peut corriger le jour, en arrière aussi (Q26).
-  - `provisional_since` = `dayEpoch` sauvegardé.
+    - elapsed plus petit : redémarrage, borne basse.
+  - L'heure réseau est adoptée au premier avancement (graine sans `networkConfirmed`) : jamais de `CORRECTION`, jamais de décalage de l'historique. Le jour ne recule pas (R5).
+  - Pas de `provisional_since` : le jour provisoire n'existe que pour une installation neuve.
   - Sans `lastWallMs` / `lastElapsedMs` (très ancienne sauvegarde) ou sans sauvegarde : `advance(null, lecture)`, comme une installation neuve.
   - Fonction pure `time/AnchorMigration.kt`, testée seule. Les anciennes clés `last_wall_ms` / `last_elapsed_ms` sont lues une fois, puis plus écrites (Q27).
   - Ancienne grâce en heure murale : convertie une fois. Reste = grâce − heure murale, borné à [0, durée du joker réglée], d'où la fin en elapsed = elapsed actuel + reste.
@@ -400,22 +412,38 @@ Plan seulement, aucun code écrit. Lignes relevées sur `e879c46`. Chemins relat
 
 | Cause | Minuteur | Temps d'écran | Stats | Limites du jour (`DayLimitsRepository`) |
 |---|---|---|---|---|
-| `MIDNIGHT` (temps prouvé ; aussi la borne basse après un redémarrage) | remise à zéro ; l'intervalle compté est coupé au minuit de confiance (part d'avant à `from`, le reste à `to`) | même coupe | clôture des jours < `to` (sauf `provisional`) ; jours enjambés : aucune ligne, plage notée « non sautée » | `ensureDay(to)` après le minuit (comme aujourd'hui) |
-| `REBOOT` (heure confirmée après un redémarrage) | remise à zéro (c'est un vrai nouveau jour) ; l'intervalle en cours va entièrement à `to` (pas de coupe : l'heure d'avant était une borne basse) | tout à `to` | clôture des jours < `to` ; plage `crossed` notée « sautée » | `ensureDay(to)` |
-| `REANCHOR` (R4 en avant, heure réseau) | comme `REBOOT` | tout à `to` | comme `REBOOT` | `ensureDay(to)` |
-| `CORRECTION` (jour provisoire remplacé, en avant ou en arrière) | **pas** de remise à zéro (ce n'est pas un minuit) : `dayEpoch = to`, `weekStart = mondayOf(to)` (seul cas où la semaine peut reculer), jokers, cumuls, plafond gardés | `dayEpoch = to` | lignes des jours ≥ `provisional_since` décalées de `to − from` jours, fusionnées (`mergedWith`) avec ce qui existe ; clé d'idempotence (ci-dessous) | si `day == from` : `day = to` (idempotent) |
+| `MIDNIGHT` (temps prouvé ; aussi la borne basse après un redémarrage) | remise à zéro ; intervalle compté coupé par la formule ci-dessous | même coupe | clôture des jours < `to` (sauf `provisional`) ; jours enjambés : aucune ligne, plage notée « non sautée » | `ensureDay(to)` après le minuit (comme aujourd'hui) |
+| `REBOOT` (heure confirmée après un redémarrage, y compris sur un jour provisoire confirmé **en avant**, Q22 révisée) | remise à zéro (c'est un vrai nouveau jour) ; même formule de coupe (en pratique tout va à `to`) | même coupe | clôture des jours < `to` ; plage `crossed` notée « sautée » ; sur un jour provisoire : les lignes restent sur leur jour, **rien n'est déplacé** | `ensureDay(to)` |
+| `REANCHOR` (R4 en avant, heure réseau) | comme `REBOOT` | même coupe | comme `REBOOT` | `ensureDay(to)` |
+| `CORRECTION` (jour provisoire d'une **installation neuve** remplacé : même jour, ou jour en arrière ; en avant après un redémarrage c'est `REBOOT`) | **pas** de remise à zéro (ce n'est pas un minuit) : `dayEpoch = to`, `weekStart = mondayOf(to)` (seul cas où la semaine peut reculer), jokers, cumuls, plafond gardés ; l'intervalle en cours va entièrement à `to` | tout à `to` | jours écrits pendant le jour provisoire décalés de `to − from` (règles ci-dessous) ; clé d'idempotence | limites de chacun de ces jours décalées de même |
+
+- **Coupe d'un intervalle compté au changement de jour** (amendement du 15/11 ; minuteur et temps d'écran, même fonction pure) :
+  - `durée` = elapsed écoulé depuis le dernier point ;
+  - le nouveau jour reçoit `min(durée, max(0, nowMs − début du jour to dans Moment.zone))` ;
+  - l'ancien jour reçoit le reste.
+  - La somme vaut toujours la durée : aucun temps créé ni perdu, même si l'heure de confiance a sauté (fuseau, correction de 2 min) ou stagne.
+  - Tests : changement de fuseau vers l'est pendant le comptage ; saut de +2 min à 23 h 59 (dans la tolérance) ; stagnation.
+- **Règles de `CORRECTION` côté stats (phase 3b, amendement du 15/11)** :
+  - Seulement pour le jour provisoire d'une **installation neuve** (la migration n'est jamais provisoire, Q26).
+  - Ne décale **que les jours écrits pendant le jour provisoire**, notés explicitement : clé `provisional_days` du DataStore `stats`, un jour ajouté à chaque écriture faite pendant `provisional`, dans le même `edit` que les lignes. Jamais un jour clos : il n'y a aucune clôture pendant `provisional`, et un jour clos rencontré est laissé en place et journalisé (cas impossible, verrouillé par un test).
+  - Calcul **depuis une copie prise avant** : `nouvelles lignes = lignes hors provisional_days + {d + (to − from) : copie[d]}`, en une passe. Jamais de décalage en place jour par jour, donc pas de cascade J → J+1 → J+2 quand les jours provisoires se suivent.
+  - **Limites du jour** déplacées pour **tous** ces jours. Pendant `provisional`, `DayLimitsRepository` garde les limites de début de journée de chaque jour provisoire (petite table jour → limites, au lieu du seul jour courant), décalées avec les lignes. À la confirmation, chaque jour est clos avec ses propres limites.
+  - Les **entrées d'XP** du jour provisoire sont déplacées en **phase 4**, pas en phase 3 (§14).
+  - `provisional_days` est vidé dans la même écriture que la correction.
 
 - **Plage de jours enjambés** (§14) : aucune ligne par jour. Elle est notée dans les stats : clé `crossed` du DataStore `stats`, liste `de-à:sauté|non`, écrite dans le même `edit` que les jours. La phase 4 en tire l'état « sauté » ; la phase 3 l'écrit seulement (Q29).
-- **Pendant `provisional`** : `freezePastDays` ne clôt rien (donc pas de `day_valid`, pas d'XP de jour). Le minuteur suit l'heure du téléphone (`MIDNIGHT`, décision Q19). La clôture se fait à la première confirmation.
-- **Décalages (§14, « décaler `graceUntil` / `countedUntil` de `correctionMs` »)** : sans objet si grâce, joker et durées passent sur `elapsedRealtime` (§15.5), qu'une correction ne touche pas. Les instants des stats ne sont **pas** décalés :
+- **Pendant `provisional`** :
+  - `freezePastDays` ne clôt rien (donc pas de `day_valid`, pas d'XP de jour) ;
+  - **aucune purge des stats** : `StatsData.update(day)` purge sous le jour écrit (`stats/StatsData.kt:117`), donc un jour provisoire très en avance effacerait l'historique. Test : jour provisoire +400 jours, historique gardé ;
+  - le minuteur suit l'heure du téléphone (`MIDNIGHT`, décision Q19) ;
+  - la clôture se fait à la première confirmation.
+- **Décalages** (Q30, §14 amendé) : grâce, joker et durées sont en `elapsedRealtime` (§15.5), qu'une correction ne touche pas. Les instants des stats ne sont **pas** décalés :
   - `challengeLog.atMs` est la clé d'XP `pushups:<instant>` : la décaler ferait rattraper le défi une seconde fois au chargement ;
   - heures du graphique : seul l'affichage horaire du jour provisoire est imprécis.
-  - Q30 : amender le §14 en ce sens.
-- **Idempotence de la correction** : clé `correction_done = "<provisional_since>><from>><to>"`, écrite dans le même `edit` que les lignes décalées. Ordre :
+- **Idempotence de la correction** : clé `correction_done = "<from>><to>"`, écrite dans le même `edit` que les lignes décalées et le `provisional_days` vidé. Ordre :
   1. stats (lignes + clé) ;
   2. minuteur + ancre non provisoire.
-  - Tué entre les deux : l'ancre relue est encore provisoire, la correction revient, la clé est déjà là et rien n'est décalé deux fois.
-- **Correction sur un jour déjà clos** (seulement à la migration : l'historique existe avant `provisional_since`, et le jour visé est hier) : les nombres sont additionnés, le verdict figé reste (Q10 : figé = définitif).
+  - Tué entre les deux : l'ancre relue est encore provisoire et la correction revient, mais `provisional_days` est vide et la clé est là : rien n'est décalé deux fois.
 - `correctionMs` sans changement de jour : rien à faire en phase 3 (aucun instant de logique en heure de confiance n'est stocké). Il est seulement journalisé.
 
 ### 15.5 Grâce et joker sur `elapsedRealtime` (Q25)
@@ -431,11 +459,11 @@ Plan seulement, aucun code écrit. Lignes relevées sur `e879c46`. Chemins relat
   - `ui/screen/HomeViewModel.kt:70`, `:75`, `:113` (décompte du joker) ;
   - `ui/screen/UsageDebugPanel.kt:57`, `:71-75`.
 - **Notification** (`service/MonitorNotificationModel.from`) : `from(s, elapsedNow, wallNow)`. Le chronomètre système veut une heure murale : `endMs = wallNow + (fin − elapsedNow)`. Conversion d'affichage, exception légitime.
-- **Durées du minuteur** (P13) : mesurées en `elapsedRealtime` comme le temps d'écran (`usage/ScreenTimeTracker.kt:69`). `countedUntil` devient `countedSinceElapsed`. L'heure de confiance ne sert qu'à couper au minuit. Elle peut stagner (§13) ; l'elapsed, non.
+- **Durées du minuteur** (P13) : mesurées en `elapsedRealtime` comme le temps d'écran (`usage/ScreenTimeTracker.kt:69`). `countedUntil` devient `countedSinceElapsed`. L'heure de confiance ne sert qu'à couper au changement de jour, par la formule du §15.4 (nouveau jour = `min(durée, max(0, nowMs − début du jour))`, ancien jour = le reste). Elle peut stagner (§13) ; l'elapsed, non.
 - **À travers un redémarrage** (sauvegarde : `apps_grace_elapsed`, dans le même `edit` que l'ancre) :
   - reste au dernier avancement = fin − `ancre.lastElapsedMs` ;
   - après le redémarrage : fin = elapsed actuel + max(0, reste − elapsed actuel), puisqu'au moins le temps de ce démarrage s'est écoulé.
-  - Le temps entre le dernier avancement et l'arrêt est perdu en faveur de l'utilisateur : au plus une minute (battement). Pour savoir qu'il y a eu redémarrage, il faut ajouter **`TrustedTime.rebooted`** au module (champ de sortie, test ajouté à `TrustedClockTest`) ; c'est le seul changement du module en phase 3 (Q32).
+  - Le temps entre le dernier avancement et l'arrêt est perdu en faveur de l'utilisateur : au plus une minute (battement). Pour savoir qu'il y a eu redémarrage, il faut ajouter **`TrustedTime.rebooted`** au module (champ de sortie, test ajouté à `TrustedClockTest`) ; c'est le seul changement du module qui reste pour la phase 3a (Q32). Q22 et Q25 révisées sont déjà faites (15/11).
 
 ### 15.6 Inventaire complet des lectures d'heure (code principal)
 
@@ -444,9 +472,9 @@ Phase 3 = remplacé en phase 3 ; Phase 4 = côté XP et série (R7) ; Légitime 
 | Fichier:ligne | Lecture | Sort |
 |---|---|---|
 | `stats/StatsRepository.kt:30` | `todayEpoch()` = `LocalDate.now()` | Phase 3 : supprimé |
-| `stats/StatsRepository.kt:50` | `purge(todayEpoch())` au chargement | Phase 3 : plus de purge au chargement (P17) ; la purge reste dans `update(day)` (`stats/StatsData.kt:117`), sous le jour de confiance |
+| `stats/StatsRepository.kt:50` | `purge(todayEpoch())` au chargement | Phase 3 : plus de purge au chargement (P17) ; la purge reste dans `update(day)` (`stats/StatsData.kt:117`), sous le jour de confiance, et **jamais pendant `provisional`** |
 | `stats/StatsRepository.kt:55`, `:60` | `endMs = System.currentTimeMillis()` par défaut | Phase 3 : `endMs` et zone passés par le `Moment` |
-| `stats/StatsRepository.kt:67-68`, `:75-76` | instant et jour du défi | Phase 3 : `Moment.nowMs` (strictement croissant, voir risques) et `Moment.day` |
+| `stats/StatsRepository.kt:67-68`, `:75-76` | instant et jour du défi | Phase 3 : `max(Moment.nowMs, dernier instant + 1)`, strictement croissant même après un redémarrage du processus (dernier instant relu dans `challengeLog` au chargement des stats), et `Moment.day` |
 | `stats/StatsRepository.kt:93` | jour du joker | Phase 3 |
 | `stats/StatsData.kt:78`, `:88` | `zone = ZoneId.systemDefault()` par défaut | Phase 3 : paramètre obligatoire |
 | `usage/UsageTimer.kt:145`, `:190`, `:193` | fuseau figé, `dayOf`, `startOfDay` | Phase 3 : jour du `Moment`, coupe au minuit dans `Moment.zone` |
@@ -474,10 +502,11 @@ Phase 3 = remplacé en phase 3 ; Phase 4 = côté XP et série (R7) ; Légitime 
 | `service/ServiceJournal.kt:12`, `:59` | journal du service | Légitime : diagnostic |
 | `recording/SessionRecorder.kt:110` | nom de fichier vidéo | Légitime |
 | `ui/screen/HomeScreen.kt:418` | 7 appuis pour les outils développeur | Légitime : délai entre appuis |
-| `time/AndroidClockSource.kt`, `time/ClockState.kt` (valeur initiale) | — (nouveaux) | Légitime : l'adaptateur |
+| `time/AndroidClockSource.kt` | — (nouveau) | Légitime : l'adaptateur, seule exception de `time/` (`ClockState.today` vaut null avant le premier avancement : aucune lecture d'heure) |
 
 **Test de source** (`horloge/SourceHorlogeTest.kt`, sur le modèle de `mouvement/Phase5bGardesTest.kt`) :
-- Il parcourt `app/src/main/kotlin` et cherche `todayEpoch`, `LocalDate.now(`, `LocalDateTime.now(`, `Instant.now(`, `System.currentTimeMillis()`, `SystemClock.elapsedRealtime()`, `ZoneId.systemDefault()`, `TimeZone.getDefault(`, `currentNetworkTime`, `BOOT_COUNT`, `AUTO_TIME`, et `TrustedClock.advance(` (seulement dans `UsageTracker`).
+- Il parcourt `app/src/main/kotlin` et cherche `todayEpoch`, `LocalDate.now(`, `LocalDateTime.now(`, `Instant.now(`, `ZonedDateTime.now(`, `OffsetDateTime.now(`, `Calendar.getInstance(`, `Date(`, `System.currentTimeMillis()`, `System.nanoTime(`, `Clock.system`, `SystemClock.elapsedRealtime()`, `ZoneId.systemDefault()`, `TimeZone.getDefault(`, `currentNetworkTime`, `BOOT_COUNT`, `AUTO_TIME`, et `TrustedClock.advance(` (seulement dans `UsageTracker`).
+- `Date(` est cherché comme appel isolé (précédé d'un caractère qui n'est ni une lettre ni un chiffre), pour ne pas prendre `LocalDate(` ni `update(`.
 - Exceptions : une liste (fichier, motif, **nombre exact**, raison). Une occurrence de plus dans un fichier excepté fait échouer le test.
 - Fin de phase 3 : les lignes Légitime et Phase 4 du tableau (y compris `UsageDebugPanel.kt:62` jusqu'à la phase 6).
 - Phase 4 : les exceptions `xp/` et `journey/` disparaissent.
@@ -491,17 +520,25 @@ Phase 3 = remplacé en phase 3 ; Phase 4 = côté XP et série (R7) ; Légitime 
   - P2 : le test fait aujourd'hui `TimeZone.setDefault` (fuseau du processus). Il passe au fuseau de `FakeClockSource`, même attendu.
 - **Nouveaux** (§9 et ce plan) :
   - `AnchorMigrationTest` : même démarrage, redémarrage, sans `lastWallMs`, ancienne grâce convertie et bornée.
-  - `UsageStoreAnchorTest` : ancre, grâce elapsed et `provisional_since` relus.
-  - `DayCauseTimerTest` : les quatre causes du §15.4, une ligne du tableau par test, minuteur et temps d'écran.
-  - `CorrectionStatsTest` : en avant, en arrière, jours provisoires multiples, fusion avec un jour existant, jour clos gardé, rejouée sans double décalage (clé), `DayLimits` déplacées.
-  - `ProvisionalFreezeTest` : aucune clôture pendant `provisional`, clôture à la confirmation.
+  - `AnchorMigrationTest` (suite) : la migration n'est jamais provisoire ; heure réseau adoptée au premier avancement sans `CORRECTION` ni décalage de l'historique.
+  - `UsageStoreAnchorTest` : ancre et grâce elapsed relues.
+  - `DayCauseTimerTest` : les quatre causes du §15.4, une ligne du tableau par test, minuteur et temps d'écran. Plus : jour provisoire, nuit éteinte, réseau au matin → `REBOOT` et remise à zéro, lignes de stats laissées sur leur jour (Q22 révisée).
+  - `CoupeMinuitTest` (fonction pure de coupe, minuteur et temps d'écran) : changement de fuseau vers l'est pendant le comptage ; saut de +2 min à 23 h 59 ; stagnation ; dans tous les cas, somme des deux parts = durée elapsed.
+  - `CorrectionStatsTest` : même jour, jour en arrière ; jours provisoires consécutifs décalés sans cascade (copie prise avant) ; seuls les jours de `provisional_days` bougent ; jour clos jamais déplacé ; limites de chaque jour déplacées ; rejouée sans double décalage (clé).
+  - `ProvisionalFreezeTest` : aucune clôture ni purge pendant `provisional` (jour provisoire +400 jours : historique gardé) ; clôture à la confirmation, chaque jour avec ses limites.
+  - Sauvegarde : forcée quand une appli devient bloquée ; cadence `lastSaveMs` en elapsed (un saut d'heure ne déclenche ni ne bloque la sauvegarde périodique).
   - `CrossedRangeTest` : plage notée, sautée ou non, pas de ligne par jour.
   - Grâce : joker pendant un recul de 3 h (P7) ; joker à travers un redémarrage ; joker pendant une stagnation.
   - `onClockEvent` avance (P21) ; semaine après un changement d'heure (P24).
   - Purge : date +400 jours, historique gardé (P17). Écritures jamais sous un jour passé (P5 A et B : 1970 au démarrage).
-  - Instants de défi strictement croissants pendant une stagnation.
+  - Instants de défi strictement croissants pendant une stagnation, **et après un redémarrage du processus** (dernier instant relu dans les stats).
   - Test de source (§15.6) ; `TrustedClockTest` : `rebooted`.
   - Test d'ordre : stats puis (minuteur + ancre), tué entre les deux, état relu cohérent.
+  - **XP figée entre les phases 3 et 4** (§15.9) : défi daté en heure de confiance sous un recul d'horloge, refusé par `XpClock` comme aujourd'hui. Le test fige ce comportement ; la phase 4 l'inverse.
+  - **Tué juste après minuit, entre les stats et l'ancre, puis redémarrage hors ligne** :
+    - le défi est dans la ligne du nouveau jour des stats ; l'ancre relue est celle d'avant minuit, et la borne basse peut être encore la veille ;
+    - attendu : défi et XP **retardés, jamais perdus**, crédités quand le jour de confiance atteint ce jour (rattrapage « veille + aujourd'hui » du chargement) ;
+    - aucune écriture sous un jour passé entre-temps.
 - **Tests existants qui changent de sens** :
   - `ClockEmergencyTest.reboot_then_new_day_resets` (`usage/ClockEmergencyTest.kt:74`) : la borne basse (29 à 23 h 01) n'a pas passé minuit, donc plus de remise à zéro sans confirmation. Il devient « redémarrage + heure réseau → remise à zéro » ; sa version sans réseau devient « rien remis ».
   - `ClockEmergencyTest.clock_moved_forward_past_midnight_does_not_reset` (`:47`) et `clock_moved_backward_does_not_reset_either` (`:65`) : même attendu ; seul le message « horloge modifiée » (`onLog`) change de source (Q33). Même chose pour `restore_with_clock_changed_without_reboot_does_not_reset` (`:87`) et `FreeCreditTest.cap_is_not_reset_when_the_clock_is_changed`.
@@ -512,23 +549,23 @@ Phase 3 = remplacé en phase 3 ; Phase 4 = côté XP et série (R7) ; Légitime 
   - Tous les constructeurs `UsageTimer(zone, elapsedNow = …)` des 10 classes listées par `grep` (`UsageTimerTest`, `PerAppUsageTest`, `ClockEmergencyTest`, `ChallengesTodayTest`, `FreeCreditTest`, `ScreenTimeTrackerTest`, `SettingsStateTest`, `WeeklyGoalsTest`, `ReproMinuteurTest`, `ReproDefiLibreTest`) passent par `TimerHarness`. C'est un changement mécanique, sans changer d'attendu.
 - Captures : aucun écran ne change d'apparence en phase 3, donc pas de capture. Les tests de capture existants doivent rester identiques au pixel (jour figé par `FakeClockSource`).
 
-### 15.8 Découpage proposé : 3a puis 3b, un ARRÊT chacune
+### 15.8 Découpage : 3a puis 3b, un ARRÊT chacune (retenu le 15/11)
 
 La phase touche une vingtaine de fichiers principaux et une dizaine de classes de test. Le minuteur est réécrit en profondeur, et l'erreur la plus probable est un mélange de deux sources du jour. Couper permet de valider le cœur (jamais enfermé à tort, jamais débloqué sans pompes) avant de déplacer des données.
 
 - **3a — Horloge branchée, minuteur et temps d'écran.**
   - Adaptateur, `ClockState`, `TimerHarness` / `FakeClockSource`.
-  - Ancre dans `usage`, avec migration et sauvegarde forcée au changement de jour.
-  - `advanceClock()` unique (P21).
-  - `UsageTimer` et `ScreenTimeTracker` sur `Moment` : durées en elapsed (P13), grâce et joker en elapsed avec le redémarrage (P7), causes `MIDNIGHT` / `REBOOT` / `REANCHOR` / `CORRECTION` côté minuteur, semaine (P24).
-  - `todayEpoch()` renvoie déjà `ClockState.today.value` (une ligne) : **une seule source du jour dès 3a** (P2).
+  - Ancre dans `usage`, avec migration non provisoire. Sauvegarde forcée au changement de jour et au blocage ; `lastSaveMs` en elapsed.
+  - `advanceClock()` unique (P21) ; `TrustedTime.rebooted`.
+  - `UsageTimer` et `ScreenTimeTracker` sur `Moment` : durées en elapsed (P13), coupe au changement de jour (§15.4), grâce et joker en elapsed avec le redémarrage (P7), causes `MIDNIGHT` / `REBOOT` / `REANCHOR` / `CORRECTION` côté minuteur, semaine (P24).
+  - `todayEpoch()` renvoie déjà le jour de confiance (une ligne) : **une seule source du jour dès 3a** (P2). Avant le premier avancement, il n'est appelé par personne (chargement).
   - Réactive P1, P2, P7, P11, P13.
   - ARRÊT : tableau scénario / attendu / obtenu, classes touchées lancées, `TrustedClockTest`, compilation des tests.
 - **3b — Jours et stats.**
-  - Stats sous le `Moment` (jour, instants, zone) : P5, purge P17.
-  - Clôture suspendue pendant `provisional`.
-  - `CORRECTION` côté stats et limites (fusion, clé d'idempotence), plage `crossed` notée.
-  - `todayEpoch()` supprimé, écrans en flux.
+  - Stats sous le `Moment` (jour, instants strictement croissants, zone) : P5, purge P17.
+  - Clôture et purge suspendues pendant `provisional`.
+  - `CORRECTION` côté stats et limites (`provisional_days`, copie prise avant, limites par jour, clé d'idempotence), plage `crossed` notée.
+  - `todayEpoch()` supprimé, écrans en flux (attente du premier avancement).
   - Test de source et sa liste d'exceptions.
   - ARRÊT avec **suite complète** (`/suite-tests`).
 
@@ -536,17 +573,19 @@ Entre 3a et 3b, une correction de jour provisoire laisse les lignes de stats à 
 
 ### 15.9 Risques
 
-- **Stagnation** de l'heure de confiance (§13) : deux défis peuvent recevoir le même instant, donc la même clé d'XP `pushups:<instant>`, et le second ne serait pas crédité. Parade : l'instant du défi est `max(nowMs, dernier instant + 1)`, test dédié.
+- **Stagnation** de l'heure de confiance (§13) : deux défis peuvent recevoir le même instant, donc la même clé d'XP `pushups:<instant>`, et le second ne serait pas crédité. Parade : l'instant du défi est `max(nowMs, dernier instant + 1)`, le dernier instant étant relu dans les stats au chargement (le processus peut redémarrer pendant une stagnation). Test dédié.
 - **Phase 3 sans la phase 4** : l'XP reçoit le jour de confiance mais garde `XpClock` (heure murale). Sous un recul d'horloge, les crédits restent refusés comme aujourd'hui (P6 B, phase 4). Le défi est d'ailleurs daté en heure de confiance, donc « dans le futur » pour `XpClock` : même refus, pas de nouveau trou. À vérifier par un test qui fige ce comportement jusqu'à la phase 4.
 - **Coût de `currentNetworkTimeClock()`** à chaque tick : à mesurer sur le Pixel (Q31).
-- **Migration provisoire** : un téléphone hors ligne au premier lancement de la nouvelle version ne clôt plus de jour jusqu'à la confirmation (heure réseau, ou R4 après 24 h).
-- **Correction sur un jour clos** (migration seulement) : nombres additionnés, verdict gardé. Écart assumé à R5.
+- **Migration non provisoire** (Q26) : si l'heure du téléphone est en avance au moment de la mise à jour, le jour sauvegardé est gardé (R5), et l'heure réseau ne le fait pas reculer. Les jours changent de nouveau quand l'heure réelle le rattrape (stagnation). C'est le prix de « jamais de décalage de l'historique ».
+- **Tué entre les stats et l'ancre juste après minuit** : le défi peut se trouver dans un jour encore « à venir » pour l'ancre relue. Il est retardé, jamais perdu (test au §15.7).
 - **Avant chargement** : quelques dixièmes de seconde d'usage non comptés (Q28).
 - **Ampleur des tests** : environ 100 tests passent par `TimerHarness`. Le risque est d'en changer le sens sans le voir ; chaque test qui change d'attendu est listé au §15.7, tous les autres gardent leurs assertions mot pour mot.
 
-### 15.10 Questions pour Damien (chacune avec ma recommandation)
+### 15.10 Questions (tranchées par Damien le 15/11, §12)
 
-- **Q26. Migration : l'ancre de migration est-elle provisoire ?** Recommandation : **oui**. La première heure réseau peut alors corriger un jour faux au moment de la mise à jour, en arrière aussi. Contrepartie : pas de clôture tant que ce n'est pas confirmé (immédiat sur le Pixel).
+Décisions : Q22 et Q25 révisées (§12, déjà faites dans le module) ; **Q26 : non** (migration jamais provisoire) ; **Q27 à Q33 : recommandations retenues** ; **découpage 3a puis 3b**.
+
+- **Q26. Migration : l'ancre de migration est-elle provisoire ?** Recommandation d'alors : oui. **Décision : non.** L'heure réseau est adoptée au premier avancement, sans `CORRECTION` ni décalage de l'historique.
 - **Q27. Anciennes clés `last_wall_ms` / `last_elapsed_ms`** : les effacer à la première sauvegarde, ou les laisser ? Recommandation : **les effacer** (une seule vérité ; un retour à une version précédente repartirait de toute façon sur l'ancien comportement).
 - **Q28. Événements reçus avant la fin du chargement** : ne rien compter (recommandé), ou compter dans un jour mural provisoire puis fusionner ? Recommandation : **ne rien compter** (quelques dixièmes de seconde au pire, aucune écriture dans un jour inconnu).
 - **Q29. Noter la plage de jours enjambés dès la phase 3** (clé `crossed` des stats), pour que la phase 4 sache quels jours ont été sautés ? Recommandation : **oui** ; sinon les sauts vécus entre la phase 3 et la phase 4 sont perdus.

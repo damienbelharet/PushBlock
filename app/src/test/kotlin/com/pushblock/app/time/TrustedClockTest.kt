@@ -850,7 +850,8 @@ class TrustedClockTest {
         assertTrue(c.crossed.isEmpty())
     }
 
-    @Test fun q22_ancre_provisoire_redemarrage_puis_heure_reseau_3_jours_plus_tard_correction_sans_jour_enjambe() {
+    /** Q22 révisée : jour confirmé en avant du jour provisoire après un redémarrage = REBOOT (jours enjambés sautés), pas CORRECTION. */
+    @Test fun q22_ancre_provisoire_redemarrage_puis_heure_reseau_3_jours_plus_tard_reboot_jours_enjambes_sautes() {
         assertTrue(tick().provisional)
         reboot(3 * dayMs) // vrai 1er novembre à 14 h 02
         online = true
@@ -858,10 +859,50 @@ class TrustedClockTest {
         assertFalse(t.unconfirmed)
         assertFalse(t.provisional)
         assertEquals(real, t.nowMs)
+        assertNull("pas de correction", t.correctionMs)
         val c = t.dayChange!!
-        assertEquals("CORRECTION, pas REBOOT", DayChange(day(29), day(29) + 3, DayCause.CORRECTION, 3 * dayMs), c)
-        assertTrue("aucun jour enjambé", c.crossed.isEmpty())
-        assertFalse(c.crossedSkipped)
+        assertEquals("REBOOT, pas CORRECTION", DayChange(day(29), day(29) + 3, DayCause.REBOOT), c)
+        assertEquals(listOf(day(30), day(31)), c.crossed.toList())
+        assertTrue(c.crossedSkipped)
+    }
+
+    /** Q22 révisée : premier jour provisoire, nuit éteinte, heure réseau au matin : un vrai nouveau jour, donc remise à zéro (REBOOT). */
+    @Test fun q22_jour_provisoire_nuit_eteinte_reseau_au_matin_reboot_remise_a_zero() {
+        real = at(29, 22, 0)
+        val first = tick()
+        assertTrue(first.provisional)
+        assertEquals(day(29), first.day)
+        reboot(9 * hour) // vrai 30 à 7 h 02
+        var t = tick() // hors ligne : borne basse, toujours le 29
+        assertTrue(t.unconfirmed)
+        assertEquals(day(29), t.day)
+        sleep(min)
+        online = true
+        t = tick()
+        assertFalse(t.unconfirmed)
+        assertFalse(t.provisional)
+        assertEquals(real, t.nowMs)
+        assertEquals(day(30), t.day)
+        assertNull(t.correctionMs)
+        assertEquals("remise à zéro : REBOOT, aucun jour enjambé", DayChange(day(29), day(30), DayCause.REBOOT), t.dayChange)
+        assertTrue(t.dayChange!!.crossed.isEmpty())
+    }
+
+    /** Q22 révisée, sens inverse : jour provisoire en avance, redémarrage, heure réseau en arrière : CORRECTION, comme avant. */
+    @Test fun q22_jour_provisoire_en_avance_redemarrage_heure_reseau_en_arriere_correction() {
+        shift = 3 * dayMs
+        assertTrue(tick().provisional)
+        reboot(hour)
+        online = true
+        val t = tick()
+        assertFalse(t.unconfirmed)
+        assertFalse(t.provisional)
+        assertEquals(real, t.nowMs)
+        val c = t.dayChange!!
+        assertEquals(DayCause.CORRECTION, c.cause)
+        assertEquals(day(29) + 3, c.from)
+        assertEquals(day(29), c.to)
+        assertTrue(c.crossed.isEmpty())
     }
 
     @Test fun q23_ancre_provisoire_redemarrage_telephone_a_2_min_pres_de_la_borne_basse() {
@@ -875,7 +916,8 @@ class TrustedClockTest {
         assertNull(t.correctionMs)
     }
 
-    @Test fun q25_redemarrage_pendant_une_stagnation_l_heure_repart_de_l_heure_figee() {
+    /** Q25 révisée : au redémarrage, la borne basse repart de l'heure réelle estimée ; l'heure de confiance continue de stagner. */
+    @Test fun q25_redemarrage_pendant_une_stagnation_la_borne_basse_repart_de_l_heure_reelle_estimee() {
         start()
         shift = 3 * dayMs
         tick()
@@ -884,12 +926,47 @@ class TrustedClockTest {
         online = true
         val frozen = tick().nowMs // heure réseau en retard de 3 jours : l'heure de confiance stagne
         assertEquals(frozen, live(hour).nowMs)
-        reboot(10 * min) // second redémarrage, pendant la stagnation
+        online = false
+        reboot(10 * min) // second redémarrage, hors ligne, pendant la stagnation
         val t = tick()
-        assertEquals("heure figée + temps depuis le démarrage", frozen + 2 * min, t.nowMs)
-        assertFalse(t.unconfirmed)
-        assertEquals("l'ancre reste posée sur l'heure réseau", real, t.anchor.wallMs)
-        assertEquals("puis elle stagne de nouveau", frozen + 2 * min, live(hour).nowMs)
+        assertEquals("borne basse = heure réelle estimée (sans le temps éteint)", real - 10 * min, t.anchor.wallMs)
+        assertEquals("l'heure de confiance stagne, sans avancer du temps de démarrage", frozen, t.nowMs)
+        assertTrue("téléphone 3 jours en avance de la borne basse : non confirmé", t.unconfirmed)
+        assertNull(t.dayChange)
+        assertEquals("elle stagne encore une heure plus tard", frozen, live(hour).nowMs)
+    }
+
+    /**
+     * Q25 révisée : l'heure de confiance stagne à 23 h 52 (heure réseau en retard d'1 h) ; un redémarrage hors ligne de 11 min ne doit pas
+     * faire passer minuit (avec l'ancienne borne basse, lastNowMs + 10 min = 0 h 02). Le jour change seulement au vrai minuit.
+     */
+    @Test fun q25_stagnation_puis_redemarrage_hors_ligne_pas_de_minuit_avant_le_vrai_minuit() {
+        start() // vrai 29 à 14 h
+        shift = hour
+        tick()
+        live(24 * hour) // R4 : l'heure de confiance passe 1 h en avance (vrai 30 à 14 h)
+        live(at(30, 22, 50) - real) // vrai 30 à 22 h 50, confiance 23 h 50
+        assertEquals(at(30, 23, 50), previousNow)
+        reboot(min) // vrai 22 h 53
+        online = true
+        var t = tick()
+        val frozen = t.nowMs
+        assertEquals("stagnation : l'heure réseau est en retard d'1 h", at(30, 23, 52), frozen)
+        assertEquals(day(30), t.day)
+        online = false
+        changes.clear()
+        reboot(min, upMs = 10 * min) // vrai 23 h 04
+        t = tick()
+        assertEquals("stagne : pas de minuit en quelques minutes", frozen, t.nowMs)
+        assertEquals(day(30), t.day)
+        while (real < at(31, 0, 0) - min) {
+            sleep(min)
+            t = tick()
+        }
+        assertTrue("aucun changement de jour avant le vrai minuit", changes.isEmpty())
+        assertEquals(day(30), t.day)
+        t = live(2 * min, step = min) // vrai 31 à 0 h 00 passé
+        assertEquals(listOf(DayChange(day(30), day(31), DayCause.MIDNIGHT)), changes)
     }
 
     // ---------- Heure réseau ----------

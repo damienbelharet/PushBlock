@@ -107,7 +107,10 @@ enum class DayCause {
     /** Réancrage en avant (écart stable pendant H, heure réseau) : les jours enjambés sont « sautés ». */
     REANCHOR,
 
-    /** Le jour provisoire d'une première ancre est remplacé par le vrai jour (en avant ou en arrière). Ce n'est pas un minuit : aucun jour enjambé. */
+    /**
+     * Le jour provisoire d'une première ancre est remplacé par le vrai jour (en avant ou en arrière). Ce n'est pas un minuit : aucun jour
+     * enjambé. Exception (Q22 révisée) : après un redémarrage, un jour confirmé en avant du jour provisoire est un [REBOOT].
+     */
     CORRECTION,
 }
 
@@ -189,9 +192,11 @@ object TrustedClock {
         // R8 : numéro de démarrage différent, OU elapsedRealtime qui baisse (même quand le numéro est lisible).
         val reboot = (a.bootCount != null && r.bootCount != null && a.bootCount != r.bootCount) || r.elapsedMs < a.lastElapsedMs
         if (reboot) {
-            // Borne basse : depuis la dernière heure de confiance, il s'est écoulé au moins le temps de ce démarrage.
+            // Borne basse (Q25 révisée) : heure réelle estimée au dernier avancement (ancre + temps écoulé depuis l'ancre), plus le temps
+            // de ce démarrage. Jamais lastNowMs : pendant une stagnation il est en avance sur l'heure réelle, et un redémarrage ferait
+            // alors passer minuit en quelques minutes. L'heure de confiance, elle, ne recule pas (max avec lastNowMs plus bas) : elle stagne.
             a = a.copy(
-                wallMs = a.lastNowMs + r.elapsedMs, elapsedMs = r.elapsedMs, driftScaled = 0L,
+                wallMs = a.wallMs + (a.lastElapsedMs - a.elapsedMs) + r.elapsedMs, elapsedMs = r.elapsedMs, driftScaled = 0L,
                 aheadOffsetMs = null, aheadSinceMs = null, unconfirmed = true, networkConfirmed = false,
             )
         }
@@ -260,8 +265,12 @@ object TrustedClock {
         val day: Long
         val change: DayChange?
         var correctionMs: Long? = null
-        if (strong && wasProvisional) {
-            // Première confirmation d'un jour provisoire : seul cas où l'heure et le jour de confiance peuvent reculer.
+        // Q22 révisée : redémarrage sur un jour provisoire, puis confirmation d'un jour EN AVANT : c'est un vrai nouveau jour (REBOOT,
+        // remise à zéro), pas une correction. Sinon cumuls, blocages et jokers de la veille seraient gardés toute la journée.
+        val forwardAfterReboot = wasUnconfirmed && confirmed && dayOf(est, r.zone) > a.trustedDay
+        if (strong && wasProvisional && !forwardAfterReboot) {
+            // Première confirmation d'un jour provisoire (même jour, ou jour en arrière) : seul cas où l'heure et le jour de confiance
+            // peuvent reculer.
             now = est
             day = dayOf(now, r.zone)
             if (abs(est - before) > TOLERANCE_MS) correctionMs = est - before
