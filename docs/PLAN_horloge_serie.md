@@ -278,7 +278,7 @@ Prises par Damien à la validation du plan ; elles priment sur le reste du texte
 - **Dernières corrections de la phase 2 (15/11, après une seconde relecture Gemini)** ; elles priment sur la liste précédente (son point 3 est remplacé) :
   1. **Invariant** : l'heure de confiance ne recule jamais d'un avancement à l'autre. Une confirmation (heure réseau, « Heure automatique » avant l'API 33, R4) peut l'avancer, jamais la faire reculer : heure de confiance = max(heure actuelle, heure confirmée) ; si l'heure confirmée est en retard, l'ancre est posée sur elle et l'heure de confiance stagne jusqu'à ce qu'elle la rattrape. Seule exception : la correction d'un jour provisoire.
   2. **Heure réseau dans un même démarrage** : adoptée instantanément seulement si l'ancre est `unconfirmed`, `provisional`, ou pas encore confirmée par le réseau dans ce démarrage. Ensuite, un saut de l'heure réseau de plus de 2 min suit les règles de l'heure du téléphone (R4 en avant, ignoré en arrière).
-  3. **Jour provisoire (Q19)** : il dure jusqu'à la confirmation, pas jusqu'au premier changement de jour ; d'ici là les jours suivent l'heure du téléphone (`MIDNIGHT`). À la confirmation, si le jour diffère : `DayChange` de cause `CORRECTION`, sans jour enjambé, qui porte le décalage en ms (`correctionMs`). Ce n'est pas un minuit.
+  3. **Jour provisoire (Q19)** : il dure jusqu'à la confirmation, pas jusqu'au premier changement de jour ; d'ici là les jours suivent l'ancre provisoire (heure du téléphone à l'installation + temps écoulé, `MIDNIGHT`), et non l'heure du téléphone : un saut d'heure est traité par R1 / R2 / R4 (reformulé le 15/11). À la confirmation, si le jour diffère : `DayChange` de cause `CORRECTION`, sans jour enjambé, qui porte le décalage en ms (`correctionMs`). Ce n'est pas un minuit.
   4. **Q20** : après un redémarrage, heure du téléphone à ±2 min de la borne basse = confirmation immédiate (rien à gagner). Au-delà : inchangé.
   5. **Q21** : oui, gardé (avant l'API 33, la première confirmation d'un jour provisoire repart aussi de l'heure du téléphone).
   6. **Point 5 de Gemini** (téléphone éteint en soirée hors ligne = jour vécu, validable) : rien n'est fait (§13).
@@ -294,6 +294,11 @@ Prises par Damien à la validation du plan ; elles priment sur le reste du texte
     - Fait dans `time/TrustedClock.kt` le 15/11.
   - **Q26** : l'ancre de migration n'est **pas** provisoire. L'heure réseau est adoptée au premier avancement, sans `CORRECTION` ni décalage de l'historique.
   - **Q27 à Q33** : recommandations du §15.10 retenues. **Découpage** : 3a puis 3b.
+  - **Corrections du 15/11 (Damien, après relecture Gemini)** ; elles priment sur le §15 (reportées au §15.4 et au §15.7) :
+    - **Limites des jours provisoires** : la table jour → limites est stockée dans le DataStore `stats` (clé `provisional_limits`), dans le même `edit` que les lignes, `provisional_days` et `correction_done`. `day_limits` (DataStore des limites) n'est pas touché pendant le jour provisoire et reprend la main à la confirmation. La correction tient alors en **une seule écriture**, protégée par une seule clé. Test ajouté à `CorrectionStatsTest` : tué après l'écriture des stats, limites correctes à la relance.
+    - **Décalage sur un jour existant** : si la cible `d + (to − from)` existe déjà, les deux lignes sont fusionnées (`mergedWith`), jamais écrasées. Cas impossible sur une installation neuve, verrouillé par un test.
+    - **Q19 reformulée** : pendant le jour provisoire, les jours suivent l'**ancre provisoire** (heure du téléphone à l'installation + temps écoulé), et non l'heure du téléphone. Un saut d'heure est traité par R1 / R2 / R4 comme d'habitude. Code inchangé ; seul le texte change (point 3 ci-dessus, §13, §15.4).
+    - **Ligne `CORRECTION` du tableau du §15.4** : « même jour, en arrière, ou en avant sans redémarrage ». Test ajouté à `TrustedClockTest` : installation neuve, jour provisoire, pas de redémarrage, heure réseau un jour en avant → `CORRECTION` (pas `REBOOT`).
 
 ## 13. Phase 2 : questions Q12 à Q25 tranchées (15/11)
 
@@ -312,7 +317,7 @@ Conséquences des décisions, constatées par les tests (pas des choix du code) 
 - Nuit éteinte puis hors ligne : le nouveau jour commence en retard (minuit de la borne basse), puis l'heure est rattrapée 24 h plus tard par R4 (changement de jour en pleine journée).
 - Q4 (« téléphone éteint = sauté ») : hors ligne, le premier jour franchi par la borne basse est `MIDNIGHT` (non sauté) alors que le téléphone était éteint ; seuls les jours entre la borne basse et l'heure confirmée sont sautés.
 
-- **Q19 (jour provisoire corrigé)** : tranchée. `DayChange` de cause `CORRECTION` avec `correctionMs`, aucun jour enjambé ; le jour provisoire dure jusqu'à la confirmation. Ce que la phase 3 en fait : §14.
+- **Q19 (jour provisoire corrigé)** : tranchée. `DayChange` de cause `CORRECTION` avec `correctionMs`, aucun jour enjambé ; le jour provisoire dure jusqu'à la confirmation. D'ici là, les jours suivent l'ancre provisoire (heure du téléphone à l'installation + temps écoulé), pas l'heure du téléphone ; un saut d'heure suit R1 / R2 / R4 (reformulé le 15/11, §12). Ce que la phase 3 en fait : §14.
 - **Q20 (pendant `unconfirmed`)** : tranchée. Téléphone à ±2 min de la borne basse = confirmation immédiate ; au-delà, inchangé (R4 en avant après 24 h, jamais en arrière sans heure réseau).
 - **Q21 (jour provisoire avant l'API 33)** : oui, gardé.
 
@@ -415,7 +420,7 @@ Lignes relevées sur `e879c46`. Chemins relatifs à `app/src/main/kotlin/com/pus
 | `MIDNIGHT` (temps prouvé ; aussi la borne basse après un redémarrage) | remise à zéro ; intervalle compté coupé par la formule ci-dessous | même coupe | clôture des jours < `to` (sauf `provisional`) ; jours enjambés : aucune ligne, plage notée « non sautée » | `ensureDay(to)` après le minuit (comme aujourd'hui) |
 | `REBOOT` (heure confirmée après un redémarrage, y compris sur un jour provisoire confirmé **en avant**, Q22 révisée) | remise à zéro (c'est un vrai nouveau jour) ; même formule de coupe (en pratique tout va à `to`) | même coupe | clôture des jours < `to` ; plage `crossed` notée « sautée » ; sur un jour provisoire : les lignes restent sur leur jour, **rien n'est déplacé** | `ensureDay(to)` |
 | `REANCHOR` (R4 en avant, heure réseau) | comme `REBOOT` | même coupe | comme `REBOOT` | `ensureDay(to)` |
-| `CORRECTION` (jour provisoire d'une **installation neuve** remplacé : même jour, ou jour en arrière ; en avant après un redémarrage c'est `REBOOT`) | **pas** de remise à zéro (ce n'est pas un minuit) : `dayEpoch = to`, `weekStart = mondayOf(to)` (seul cas où la semaine peut reculer), jokers, cumuls, plafond gardés ; l'intervalle en cours va entièrement à `to` | tout à `to` | jours écrits pendant le jour provisoire décalés de `to − from` (règles ci-dessous) ; clé d'idempotence | limites de chacun de ces jours décalées de même |
+| `CORRECTION` (jour provisoire d'une **installation neuve** remplacé : même jour, en arrière, ou en avant sans redémarrage ; en avant après un redémarrage c'est `REBOOT`) | **pas** de remise à zéro (ce n'est pas un minuit) : `dayEpoch = to`, `weekStart = mondayOf(to)` (seul cas où la semaine peut reculer), jokers, cumuls, plafond gardés ; l'intervalle en cours va entièrement à `to` | tout à `to` | jours écrits pendant le jour provisoire décalés de `to − from` (règles ci-dessous) ; clé d'idempotence | limites de chacun de ces jours décalées de même |
 
 - **Coupe d'un intervalle compté au changement de jour** (amendement du 15/11 ; minuteur et temps d'écran, même fonction pure) :
   - `durée` = elapsed écoulé depuis le dernier point ;
@@ -427,7 +432,8 @@ Lignes relevées sur `e879c46`. Chemins relatifs à `app/src/main/kotlin/com/pus
   - Seulement pour le jour provisoire d'une **installation neuve** (la migration n'est jamais provisoire, Q26).
   - Ne décale **que les jours écrits pendant le jour provisoire**, notés explicitement : clé `provisional_days` du DataStore `stats`, un jour ajouté à chaque écriture faite pendant `provisional`, dans le même `edit` que les lignes. Jamais un jour clos : il n'y a aucune clôture pendant `provisional`, et un jour clos rencontré est laissé en place et journalisé (cas impossible, verrouillé par un test).
   - Calcul **depuis une copie prise avant** : `nouvelles lignes = lignes hors provisional_days + {d + (to − from) : copie[d]}`, en une passe. Jamais de décalage en place jour par jour, donc pas de cascade J → J+1 → J+2 quand les jours provisoires se suivent.
-  - **Limites du jour** déplacées pour **tous** ces jours. Pendant `provisional`, `DayLimitsRepository` garde les limites de début de journée de chaque jour provisoire (petite table jour → limites, au lieu du seul jour courant), décalées avec les lignes. À la confirmation, chaque jour est clos avec ses propres limites.
+  - Si la cible `d + (to − from)` existe déjà : fusion avec `mergedWith`, jamais d'écrasement (cas impossible sur une installation neuve, verrouillé par un test).
+  - **Limites du jour** déplacées pour **tous** ces jours (corrigé le 15/11, §12). Pendant `provisional`, les limites de début de journée de chaque jour provisoire sont stockées dans le DataStore `stats` (clé `provisional_limits`, table jour → limites), dans le **même `edit`** que les lignes, `provisional_days` et `correction_done`. `day_limits` n'est pas touché pendant le jour provisoire et reprend la main à la confirmation. La correction tient donc en une écriture, protégée par une seule clé. À la confirmation, chaque jour est clos avec ses propres limites.
   - Les **entrées d'XP** du jour provisoire sont déplacées en **phase 4**, pas en phase 3 (§14).
   - `provisional_days` est vidé dans la même écriture que la correction.
 
@@ -435,15 +441,15 @@ Lignes relevées sur `e879c46`. Chemins relatifs à `app/src/main/kotlin/com/pus
 - **Pendant `provisional`** :
   - `freezePastDays` ne clôt rien (donc pas de `day_valid`, pas d'XP de jour) ;
   - **aucune purge des stats** : `StatsData.update(day)` purge sous le jour écrit (`stats/StatsData.kt:117`), donc un jour provisoire très en avance effacerait l'historique. Test : jour provisoire +400 jours, historique gardé ;
-  - le minuteur suit l'heure du téléphone (`MIDNIGHT`, décision Q19) ;
+  - le minuteur suit l'ancre provisoire (heure du téléphone à l'installation + temps écoulé, `MIDNIGHT`, Q19 reformulée) ; un saut d'heure suit R1 / R2 / R4 ;
   - la clôture se fait à la première confirmation.
 - **Décalages** (Q30, §14 amendé) : grâce, joker et durées sont en `elapsedRealtime` (§15.5), qu'une correction ne touche pas. Les instants des stats ne sont **pas** décalés :
   - `challengeLog.atMs` est la clé d'XP `pushups:<instant>` : la décaler ferait rattraper le défi une seconde fois au chargement ;
   - heures du graphique : seul l'affichage horaire du jour provisoire est imprécis.
-- **Idempotence de la correction** : clé `correction_done = "<from>><to>"`, écrite dans le même `edit` que les lignes décalées et le `provisional_days` vidé. Ordre :
-  1. stats (lignes + clé) ;
+- **Idempotence de la correction** : clé `correction_done = "<from>><to>"`, écrite dans le même `edit` que les lignes décalées, `provisional_limits` décalé et `provisional_days` vidé. Ordre :
+  1. stats (lignes + limites provisoires + clé) ;
   2. minuteur + ancre non provisoire.
-  - Tué entre les deux : l'ancre relue est encore provisoire et la correction revient, mais `provisional_days` est vide et la clé est là : rien n'est décalé deux fois.
+  - Tué entre les deux : l'ancre relue est encore provisoire et la correction revient, mais `provisional_days` est vide et la clé est là : rien n'est décalé deux fois, et les limites relues sont celles de la même écriture.
 - `correctionMs` sans changement de jour : rien à faire en phase 3 (aucun instant de logique en heure de confiance n'est stocké). Il est seulement journalisé.
 
 ### 15.5 Grâce et joker sur `elapsedRealtime` (Q25)
@@ -524,7 +530,7 @@ Phase 3 = remplacé en phase 3 ; Phase 4 = côté XP et série (R7) ; Légitime 
   - `UsageStoreAnchorTest` : ancre et grâce elapsed relues.
   - `DayCauseTimerTest` : les quatre causes du §15.4, une ligne du tableau par test, minuteur et temps d'écran. Plus : jour provisoire, nuit éteinte, réseau au matin → `REBOOT` et remise à zéro, lignes de stats laissées sur leur jour (Q22 révisée).
   - `CoupeMinuitTest` (fonction pure de coupe, minuteur et temps d'écran) : changement de fuseau vers l'est pendant le comptage ; saut de +2 min à 23 h 59 ; stagnation ; dans tous les cas, somme des deux parts = durée elapsed.
-  - `CorrectionStatsTest` : même jour, jour en arrière ; jours provisoires consécutifs décalés sans cascade (copie prise avant) ; seuls les jours de `provisional_days` bougent ; jour clos jamais déplacé ; limites de chaque jour déplacées ; rejouée sans double décalage (clé).
+  - `CorrectionStatsTest` : même jour, jour en arrière ; jours provisoires consécutifs décalés sans cascade (copie prise avant) ; seuls les jours de `provisional_days` bougent ; jour clos jamais déplacé ; limites de chaque jour déplacées ; rejouée sans double décalage (clé) ; tué après l'écriture des stats, limites correctes à la relance ; cible déjà existante fusionnée (`mergedWith`), jamais écrasée.
   - `ProvisionalFreezeTest` : aucune clôture ni purge pendant `provisional` (jour provisoire +400 jours : historique gardé) ; clôture à la confirmation, chaque jour avec ses limites.
   - Sauvegarde : forcée quand une appli devient bloquée ; cadence `lastSaveMs` en elapsed (un saut d'heure ne déclenche ni ne bloque la sauvegarde périodique).
   - `CrossedRangeTest` : plage notée, sautée ou non, pas de ligne par jour.
@@ -532,7 +538,7 @@ Phase 3 = remplacé en phase 3 ; Phase 4 = côté XP et série (R7) ; Légitime 
   - `onClockEvent` avance (P21) ; semaine après un changement d'heure (P24).
   - Purge : date +400 jours, historique gardé (P17). Écritures jamais sous un jour passé (P5 A et B : 1970 au démarrage).
   - Instants de défi strictement croissants pendant une stagnation, **et après un redémarrage du processus** (dernier instant relu dans les stats).
-  - Test de source (§15.6) ; `TrustedClockTest` : `rebooted`.
+  - Test de source (§15.6) ; `TrustedClockTest` : `rebooted` ; installation neuve, jour provisoire, pas de redémarrage, heure réseau un jour en avant → `CORRECTION` (pas `REBOOT`).
   - Test d'ordre : stats puis (minuteur + ancre), tué entre les deux, état relu cohérent.
   - **XP figée entre les phases 3 et 4** (§15.9) : défi daté en heure de confiance sous un recul d'horloge, refusé par `XpClock` comme aujourd'hui. Le test fige ce comportement ; la phase 4 l'inverse.
   - **Tué juste après minuit, entre les stats et l'ancre, puis redémarrage hors ligne** :
