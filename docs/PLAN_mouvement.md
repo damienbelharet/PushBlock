@@ -174,7 +174,7 @@ Pur et testable : `Count.value(from, to, t)` (entier interpolé), `CountFormat` 
 
 `docs/ref/mouvement/carte_rang/` (JVM, ×1,3) : `comparaison_x1_3.png` (5 rangs) et une capture par rang ; à gauche l'actuelle (fond #284777), à droite la variante teintée (fond = couleur du rang à 16 % sur le fond de l'appli, comme la puce de rareté ; titre et pourcentage = couleur du rang mélangée à 80 % de blanc, texte secondaire à 60 %). Contraste des textes mesuré sur les pixels (`docs/ref/tools/measure_carte_rang.py`, `contrastes.txt`) : **teintée ≥ 10,8:1 sur tous les rangs** (exigé 4,5), actuelle 5,25:1. Doomscroller : fond gris neutre (#C4C7C5 à 16 %). Gigachad : n'a PAS de carte de progression dans l'appli (le chemin s'arrête à la finale) ; cas hypothétique montré avec un dégradé du prisme à 16 %. `ProgressCard` est devenue `internal` (seule modification de code de production pour ces captures).
 
-## 16. Carte teintée appliquée, prisme, et PROPOSITION de la phase 2 (01/11/2026) — **en attente de validation, aucun code de la phase 2**
+## 16. Carte teintée appliquée, prisme, et PROPOSITION de la phase 2 (01/11/2026) — **validée par Damien, phase 2 codée (§17) et validée**
 
 ### 16.1 Fait avant la phase 2
 - **Carte de progression teintée par le rang appliquée** (`ui/components/RankCardStyle.kt`, `ProgressCard`) : fond = couleur du rang à 16 % sur le fond de l'appli (prisme : 4 arrêts à 16 % en dégradé horizontal), titre et pourcentage = rang + 80 % de blanc, texte secondaire = 60 % ; Doomscroller gris neutre. Au changement de rang, la carte fond avec la barre (même image d'XP, `PbMotion.Color` 300 ms ; avec le prisme bascule à la moitié) et change de niveau au même instant que forme, nom et chiffres. Tests `RankCardStyleTest` : contraste ≥ 4,5:1 du titre et du texte secondaire sur le pire arrêt du fond, **pour chaque rang et pour chaque fondu entre deux rangs consécutifs (11 pas)** ; mesuré aussi sur les pixels de la vraie carte (`measure_carte_rang.py`) : **≥ 10,8:1 sur les 5 rangs** (ancienne carte 5,25:1).
@@ -281,7 +281,7 @@ Comptes par fichier (lecture seule : `Text(` / références aux familles `Health
 - **Q6.** Valeurs des jetons du §6 (900 / 800 / 700 / 500 ms, décalage 30 ms) ? (oui)
 - **Q7.** Un léger retour haptique à chaque « Niveau N → N+1 » de l'écran de fin (comme LEVEL UP) ? (non : l'écran de LEVEL UP vibre déjà juste après)
 
-## 19. Phase 3 — Accueil (G1 à G5) : vérifications et PROPOSITION (09/11/2026) — **en attente de validation, aucun code**
+## 19. Phase 3 — Accueil (G1 à G5) : vérifications et PROPOSITION (09/11/2026) — **validée par Damien et codée ; phase 3 VALIDÉE sur téléphone le 10/11/2026 (§22)**
 
 ### 19.1 Vérifié dans le code (ce qui confirme, précise ou contredit tes décisions)
 
@@ -347,7 +347,7 @@ L'horloge s'arrête quand plus rien n'est en cours et repart à chaque départ d
 - **Q6.** Sceau « Objectif atteint » d'une carte d'objectif : `Pop` au départ de la carte (il n'y a pas de remplissage à attendre) ? (oui)
 - **Q7.** Les sceaux de tuile passent du ressort actuel à la courbe `Pop` (fonction pure du temps, `PopBadge` 480 ms), y compris quand l'objectif est atteint pendant que l'écran est ouvert ? (oui)
 
-## 21. Phase 3, règle « une cascade par session » (10/11/2026) — PROPOSITION, en attente de validation, aucun code
+## 21. Phase 3, règle « une cascade par session » (10/11/2026) — PROPOSITION — **validée par Damien et codée (§21.6), VALIDÉE le 10/11/2026 (§22)**
 
 ### 21.1 Vérifié dans le code
 - **Le processus survit** : `AndroidManifest.xml` déclare le service d'accessibilité ET un service de premier plan (`MonitorForegroundService`, `specialUse`). Fermer l'appli depuis les récentes détruit l'activité mais pas le processus ; les singletons de processus (`XpShownRepository`, `LevelSeenRepository`, `UsageTracker`…) gardent leurs valeurs et ne marquent PAS la fin d'une session. Non vérifié sur le téléphone (hors ligne à cet instant) : à confirmer par `pidof` après fermeture depuis les récentes.
@@ -418,7 +418,7 @@ JVM purs : règles de départ (cascade de session / posée / glissement), regist
 - « 0 pompes » de l'Accueil, du Défi et des Badges : une seule fonction de pluriel (`pompes(n)`).
 - Mesure d'arc (4b) : jour sous la limite (arc 60 %), aux 4 échelles, écart −0,4 pt (ajouté le 11/11/2026).
 
-## 25. Phase 5 — badges, défi, migration vers `PbMotion`, tests-gardes : PROPOSITION (11/11/2026) — **5a codée (suite verte le 14/11/2026), en attente de la validation de Damien ; 5b pas commencée**
+## 25. Phase 5 — badges, défi, migration vers `PbMotion`, tests-gardes : PROPOSITION (11/11/2026) — **décisions validées le 11/11/2026 (§25.7) ; 5a VALIDÉE par Damien le 14/11/2026, commitée en 96b2fe4 ; 5b en cours**
 Tout ce qui suit est lu dans le code (lecture seule) ; `fichier:ligne` relatifs à `app/src/main/kotlin/com/pushblock/app/`.
 
 ### 25.1 Inventaire vérifié
@@ -478,7 +478,7 @@ Jetons à ajouter dans `PbMotion` (valeurs = celles du code actuel, pas celles d
 | tremblement d'une ligne | `RowShake` 300, `Linear` | `ShakeMotion.MILLIS` alias (≠ `PbMotion.Shake` 420 du cadenas de LEVEL UP : autre usage) |
 | `animateColorAsState` ×4, `animateDpAsState` | `DefaultSpring` = `spring()` de Compose (amortissement 1, raideur `StiffnessMedium`, seuil de visibilité par type) | nommée et passée explicitement ; équivalent exact au défaut |
 | `AnimatedContent` MainShell / Permissions | `SlideSpring`, `FadeSpring`, `SizeSpring` (`StiffnessMediumLow`, seuils `IntOffset` / `IntSize(1,1)`) | valeurs par défaut de Compose, écrites en jetons |
-| `animateScrollToPage` | `PageScroll` = `spring(StiffnessMediumLow)` | idem |
+| `animateScrollToPage` | `PageScroll` = `spring()` (amortissement 1, `StiffnessMedium`) | défaut réel de `animateScrollToPage`, établi par la preuve pixel du 14/11/2026 (`StiffnessMediumLow` écartait 2 M de pixels à 150 ms) |
 - **Impossible à garder identique (listé)** : (1) les 8 composants internes à Material ; (2) `PbMotion.Dot = 200` existe comme **durée** alors que le point de pagination actuel est un ressort par défaut : migrer vers `tween(200)` changerait la courbe, donc le point passe sur `DefaultSpring` (Q5) ; (3) le ressort de la médaille et celui du repère ne sont pas des `Pop` (cubic-bezier) : les remplacer par `Pop`, comme le suggère §3.2 G9, change la forme du rebond : je garde les ressorts nommés (Q3) ; (4) les défauts de Compose peuvent changer avec une montée de version : un test compare chaque jeton `…Spring` à sa valeur littérale pour que ça casse bruyamment.
 - `LocalMotionEnabled` : inchangé ; état « sans animations » identique au pixel pour chaque élément migré (tests existants + un par élément).
 

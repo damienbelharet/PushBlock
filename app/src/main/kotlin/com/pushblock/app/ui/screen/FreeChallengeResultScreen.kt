@@ -57,6 +57,11 @@ import com.pushblock.app.ui.theme.tnumStyle
  */
 @Composable
 fun FreeChallengeResultScreen(view: ResultView, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    // Décision du 14/11/2026 : 0 pompe n'existe pas en vrai (un abandon ne crédite rien et n'affiche rien) → on referme tout de suite, sans écran.
+    if (view.params.pushUps <= 0) {
+        LaunchedEffect(view) { onDone() }
+        return
+    }
     val motion = LocalMotionEnabled.current
     val timeline = remember(view) { ResultTimeline(view.params) }
     val final = remember(timeline) { timeline.finalFrame() }

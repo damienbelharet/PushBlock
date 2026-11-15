@@ -93,7 +93,7 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
     // Une page ajoutée s'affiche tout de suite.
     var lastCount by remember { mutableIntStateOf(ui.pages.size) }
     LaunchedEffect(ui.pages.size) {
-        if (ui.pages.size > lastCount) pager.animateScrollToPage(ui.pages.size - 1)
+        if (ui.pages.size > lastCount) pager.scrollToPageAnimated(ui.pages.size - 1)
         lastCount = ui.pages.size
     }
 
@@ -195,6 +195,9 @@ fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
 
 /** Marge visible autour de l'aperçu pour le débordement des boutons « − » (≥ 5 dp de débordement mesuré). */
 private val BLEED = 8.dp
+
+/** Défilement animé vers une page (page ajoutée, retour de l'éditeur). */
+internal suspend fun androidx.compose.foundation.pager.PagerState.scrollToPageAnimated(page: Int) = animateScrollToPage(page, animationSpec = com.pushblock.app.ui.theme.PbMotion.PageScroll)
 
 /** Élargit la zone de [by] de chaque côté (le contenu déborde dans la marge de l'écran sans changer la mise en page). */
 private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->

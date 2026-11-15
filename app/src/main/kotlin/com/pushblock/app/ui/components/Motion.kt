@@ -3,15 +3,8 @@ package com.pushblock.app.ui.components
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -71,18 +64,18 @@ val EmphasizedDecelerate = PbMotion.Decelerate
  */
 @Composable
 fun rememberMarkerScale(motion: Boolean = LocalMotionEnabled.current): Float {
-    val arrival = remember { Animatable(if (motion) 0.6f else 1f) }
+    val arrival = remember { Animatable(if (motion) PbMotion.MarkerFrom else 1f) }
     LaunchedEffect(motion) {
         if (motion) {
-            arrival.snapTo(0.6f)
-            arrival.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessLow))
+            arrival.snapTo(PbMotion.MarkerFrom)
+            arrival.animateTo(1f, PbMotion.MarkerSpring)
         } else {
             arrival.snapTo(1f)
         }
     }
     val breath = if (motion) {
         rememberInfiniteTransition(label = "marker").animateFloat(
-            1f, 1.05f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath",
+            1f, PbMotion.MarkerBreathTo, PbMotion.MarkerBreathSpec, label = "breath",
         ).value
     } else 1f
     return arrival.value * breath
@@ -92,9 +85,9 @@ fun rememberMarkerScale(motion: Boolean = LocalMotionEnabled.current): Float {
 object ArenaMotion {
     const val ZOOM_FROM = 0.9f
     const val DIM = 0.38f
-    const val ZOOM_MILLIS = 300
-    const val HALO_MILLIS = 400
-    const val REVEAL_MILLIS = 700
+    const val ZOOM_MILLIS = PbMotion.ArenaZoom
+    const val HALO_MILLIS = PbMotion.ArenaHalo
+    const val REVEAL_MILLIS = PbMotion.ArenaReveal
 
     fun zoomStart(motion: Boolean) = if (motion) ZOOM_FROM else 1f
     fun haloStart(motion: Boolean) = if (motion) 0f else 1f
@@ -121,15 +114,15 @@ fun rememberArenaAnim(unseen: Boolean, onRevealed: () -> Unit, motion: Boolean =
             zoom.snapTo(1f)
             halo.snapTo(1f)
         } else {
-            launch { zoom.animateTo(1f, tween(ArenaMotion.ZOOM_MILLIS, easing = EmphasizedDecelerate)) }
-            halo.animateTo(1f, tween(ArenaMotion.HALO_MILLIS))
+            launch { zoom.animateTo(1f, PbMotion.ArenaZoomSpec) }
+            halo.animateTo(1f, PbMotion.ArenaHaloSpec)
         }
     }
     LaunchedEffect(unseen, motion) {
         if (!unseen) return@LaunchedEffect
         if (motion) {
             reveal.snapTo(ArenaMotion.DIM)
-            reveal.animateTo(1f, tween(ArenaMotion.REVEAL_MILLIS, delayMillis = 250, easing = FastOutSlowInEasing))
+            reveal.animateTo(1f, PbMotion.ArenaRevealSpec)
         } else {
             reveal.snapTo(1f)
         }
@@ -140,7 +133,7 @@ fun rememberArenaAnim(unseen: Boolean, onRevealed: () -> Unit, motion: Boolean =
 
 /** Tremblement horizontal d'une ligne verrouillée touchée : 3 oscillations qui s'amortissent en ~300 ms (pur, testé). */
 object ShakeMotion {
-    const val MILLIS = 300
+    const val MILLIS = PbMotion.RowShake
     const val OSCILLATIONS = 3
     const val AMPLITUDE_DP = 6f
 
@@ -156,6 +149,6 @@ suspend fun Animatable<Float, androidx.compose.animation.core.AnimationVector1D>
         return
     }
     snapTo(0f)
-    animateTo(1f, tween(ShakeMotion.MILLIS, easing = androidx.compose.animation.core.LinearEasing))
+    animateTo(1f, PbMotion.RowShakeSpec)
     snapTo(0f)
 }

@@ -103,6 +103,7 @@ Même langage, **sans curseur** : sections en cartes groupées (rayon 28 dp, fon
 - **Limite d'écran indicative** (section Applis et limites, défaut 3 h, 30 min à 8 h par pas de 30 min) : sert UNIQUEMENT à colorer la carte « Écran total » de Progrès, ne bloque jamais. Hors règle durcir/assouplir : appliquée tout de suite dans les deux sens (jamais de « → demain »).
 - **Objectif quotidien de pompes** (défaut 50) : règle durcir/assouplir (monter = immédiat, baisser = demain). Compte toutes les pompes du jour (défis et défis libres). **Objectif hebdomadaire** (`weeklyGoal`, 0 = « Auto » = quotidien × 7) : appliqué tout de suite dans les deux sens, affichage seulement.
 - Section « En attente pour demain » en tête quand le brouillon contient des assouplissements ; message rouge « Blocage en cours : les réglages sont consultables… » quand une appli est bloquée.
+- **Changements en attente** (section « En attente pour demain », lignes « 15 min → 30 min demain » sous les réglages, « retrait demain » du sélecteur d'applis ; décision du 14/11/2026) : JAMAIS de rouge. Texte en `#C2E7FF` (`PbColors.PendingText`), précédé d'une icône horloge (`Icons.Filled.Schedule`, Material, même famille que les autres icônes) de la taille du texte, en sp donc suivant l'échelle de police (composable `PendingText`, aligné sur la première ligne). Le rouge (`StatusRed`) reste réservé à « Blocage en cours… » (et à « Manque : … » de l'onboarding).
 
 ## Défi libre — UI-3
 
@@ -122,7 +123,7 @@ Système d'XP (`docs/PLAN_parcours.md`, package `xp/`) ; ancien système « pomp
 
 ## Mouvement — jetons (`ui/theme/PbMotion.kt`, 01/11/2026)
 
-Source unique des courbes et durées de mouvement (chantier Mouvement : phases 1 et 2 faites, phase 3 codée en attente de validation ; l'existant de `ui/components/Motion.kt` sera migré en phase 5). Valeurs du code de `docs/ref/levelup/maquette_levelup.dc.html`.
+Source unique des courbes et durées de mouvement (chantier Mouvement : phases 1 à 5a validées, 5b en attente de validation ; depuis la 5b TOUTE animation passe par ces jetons). Valeurs du code de `docs/ref/levelup/maquette_levelup.dc.html`.
 
 | Courbe | cubic-bezier | Usage |
 |---|---|---|
@@ -136,6 +137,10 @@ Source unique des courbes et durées de mouvement (chantier Mouvement : phases 1
 | `InOut` | 0,42 / 0 / 0,58 / 1 | va-et-vient (tremblement) |
 
 Durées (ms) : `Scrim` 220 · `Fade` 200 · `PopTitle` 420 · `PopBadge` 480 · `PopUnlock` 520 · `Bounce` 380 · `Exit` 360 · `RingEntry` 900 · `RingFlash` 700 · `Color` 300 · `Halo` 400 · `ShapeFade` 450 · `Shake` 420 · `LockGone` 420 · `RankText` 420 · `Cta` 300 · `ChevronCycle` 1 400. « Supprimer les animations » (`LocalMotionEnabled` faux) : aucune animation, état final posé directement.
+
+### Mouvement — migration de la phase 5b (docs/PLAN_mouvement.md §25.3, 14/11/2026)
+- **Règle** : hors `ui/theme/PbMotion.kt`, aucun `tween(` / `spring(` / `keyframes` / `infiniteRepeatable(` / `snap(`, aucune courbe nommée de Compose, aucun `durationMillis =` / `delayMillis =` ; tout `animate*AsState`, `animateTo`, `animateScrollTo*`, `slideIn/Out`, `fadeIn/Out`, `scaleIn/Out`, `expand*`, `shrink*`, `AnimatedVisibility`, `Crossfade`, `animateContentSize` reçoit une spec citant `PbMotion.` ; chaque `AnimatedContent` a son `transitionSpec` et chaque `togetherWith` son `using` (transition de taille). Garde : `Phase5bGardesTest` (seul PbMotion.kt est exclu). Composants internes à Material sans spec exposée (feuille, boîtes de dialogue, `Switch`, snackbar) : non visés.
+- **Valeurs inchangées** (preuve : 90 captures JVM à horloge figée avant / après, 0 pixel différent) : `Standard` = FastOutSlowIn (0,4 / 0 / 0,2 / 1, le défaut d'un `tween`) ; `RingSpec` 250 ms `Standard` (anneau du défi ; PAS `Out`) ; `MarkerSpring` (0,4 / `StiffnessLow`, départ `MarkerFrom` 0,6) et `MarkerBreathSpec` (1 200 ms `Standard`, aller-retour, 1 ↔ 1,05) ; `ArenaZoomSpec` 300 `Decelerate`, `ArenaHaloSpec` 400 `Standard`, `ArenaRevealSpec` 700 + délai 250 `Standard` ; `RowShakeSpec` 300 `Linear` (≠ `Shake` 420 du cadenas) ; `ColorSpring` (tuile), `DpSpring` (points de pagination ; remplace le jeton `Dot`, supprimé) ; `SlideSpring`, `FadeSpring`, `SizeSpring` (`StiffnessMediumLow`, onglets et onboarding, transition de taille nommée `PbSizeTransform`) ; `PageScroll` = `spring()` (`StiffnessMedium` : le défaut de `animateScrollToPage`, pas `MediumLow`). `Phase5bGardesTest` fige chaque jeton « défaut de Compose » à sa valeur littérale.
 
 ### Chantier Mouvement — barres d'XP (docs/PLAN_mouvement.md, 01/11/2026)
 Toute barre d'XP prend la couleur du rang actuel : Doomscroller **blanc `#FFFFFF`** (la forme reste grise), PNJ `#8FD8A0`, Civil `#A8C7FA`, Athlète `#6FD8E8`, Machine `#CDB4FF`, Master `#FFB2BC`, Légende `#F6C944`, Gigachad prisme étalé sur la piste. Rail du Parcours : chaque tronçon dans la couleur de son rang. Jetons ajoutés : `Decelerate`, `XpFill` 900, `XpFillMin` 300, `XpWrap` 450, `XpLevelTurn` 620 / `XpLevelTurnFast` 70, `GaugeFill` 800, `CountXp` 900, `CountUp` 700, `BarRise` 500, `Stagger` 30 (max 300), `RailFillPerRow` 40 (600–1 400), `RingStep` 250, `Dot` 200. Barres et chiffres d'XP partent de la dernière valeur vue (persistée par surface) ; tout le reste part de 0 à chaque apparition.

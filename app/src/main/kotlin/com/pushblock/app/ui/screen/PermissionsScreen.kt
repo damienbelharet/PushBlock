@@ -8,11 +8,14 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import com.pushblock.app.ui.theme.PbMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -111,10 +114,7 @@ fun OnboardingScreen(done: Boolean, onDone: () -> Unit, onClose: (() -> Unit)?) 
         AnimatedContent(
             targetState = index,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            transitionSpec = {
-                val dir = if (targetState >= previous) 1 else -1
-                (slideInHorizontally { it / 4 * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it / 4 * dir } + fadeOut())
-            },
+            transitionSpec = { onboardingTransition(previous) },
             label = "onboarding",
         ) { i ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -167,6 +167,13 @@ fun OnboardingScreen(done: Boolean, onDone: () -> Unit, onClose: (() -> Unit)?) 
             }
         }
     }
+}
+
+/** Transition entre étapes de l'onboarding : glissement d'1/4 de la largeur dans le sens du parcours ([previous] = étape quittée), avec fondu. */
+internal fun AnimatedContentTransitionScope<Int>.onboardingTransition(previous: Int): ContentTransform {
+    val dir = if (targetState >= previous) 1 else -1
+    return (slideInHorizontally(PbMotion.SlideSpring) { it / 4 * dir } + fadeIn(PbMotion.FadeSpring)) togetherWith
+        (slideOutHorizontally(PbMotion.SlideSpring) { -it / 4 * dir } + fadeOut(PbMotion.FadeSpring)) using PbSizeTransform
 }
 
 @Composable

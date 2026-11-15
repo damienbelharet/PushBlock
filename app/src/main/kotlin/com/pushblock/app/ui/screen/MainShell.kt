@@ -2,11 +2,15 @@ package com.pushblock.app.ui.screen
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
+import com.pushblock.app.ui.theme.PbMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -126,10 +130,7 @@ fun MainShell(
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
             CompositionLocalProvider(LocalPbSnackbar provides snackbar) { AnimatedContent(
                 targetState = tab,
-                transitionSpec = {
-                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                    (slideInHorizontally { dir * it / 6 } + fadeIn()) togetherWith (slideOutHorizontally { -dir * it / 6 } + fadeOut())
-                },
+                transitionSpec = { tabTransition() },
                 label = "tab",
             ) { t ->
                 TintedBackground(t.tint) {
@@ -146,6 +147,16 @@ fun MainShell(
         PbNavigationBar(tab, selectTab)
     }
 }
+
+/** Transition entre onglets : glissement de 1/6 de la largeur dans le sens de l'onglet, avec fondu. */
+internal fun AnimatedContentTransitionScope<Tab>.tabTransition(): ContentTransform {
+    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+    return (slideInHorizontally(PbMotion.SlideSpring) { dir * it / 6 } + fadeIn(PbMotion.FadeSpring)) togetherWith
+        (slideOutHorizontally(PbMotion.SlideSpring) { -dir * it / 6 } + fadeOut(PbMotion.FadeSpring)) using PbSizeTransform
+}
+
+/** Transition de taille de l'`AnimatedContent` (rognage actif) : ressort [PbMotion.SizeSpring]. */
+internal val PbSizeTransform = SizeTransform(clip = true) { _, _ -> PbMotion.SizeSpring }
 
 /** Plafond de l'échelle de police des libellés de la barre du bas (mesuré : docs/ref/typographie/barre_du_bas_largeurs.tsv). */
 internal const val NAV_LABEL_MAX_FONT_SCALE = 1.85f

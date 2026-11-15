@@ -17,6 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -180,7 +185,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         val pending = state.pending()
         if (pending.isNotEmpty()) {
             SettingsSection("En attente pour demain") {
-                pending.forEach { Text("${it.label} : ${it.text()}", color = StatusRed, style = PbText.Badge) }
+                pending.forEach { PendingText("${it.label} : ${it.text()}", PbText.Badge) }
                 PbPillButton("Annuler les changements en attente", onClick = { change { state.cancelPendingIn(it) } }, filled = false, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -308,7 +313,22 @@ private fun StepperRow(
             Spacer(Modifier.width(8.dp))
             RoundStepButton(Icons.Filled.Add, "Plus", canPlus, onPlus)
         }
-        pending?.let { Text(it, color = StatusRed, style = PbText.Badge, modifier = Modifier.padding(top = 2.dp)) }
+        pending?.let { PendingText(it, PbText.Badge, Modifier.padding(top = 2.dp)) }
+    }
+}
+
+/**
+ * Changement en attente pour demain : texte en [PbColors.PendingText] précédé d'une icône horloge (Material, même famille que les autres icônes) dont la taille
+ * est celle du texte (en sp : elle suit l'échelle de police). Le rouge reste réservé à « Blocage en cours… ». L'icône est décorative (le texte dit tout à TalkBack).
+ */
+@Composable
+internal fun PendingText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val iconSize = with(density) { style.fontSize.toDp() }
+    val lineHeight = with(density) { style.lineHeight.takeIf { it.isSpecified }?.toDp() ?: iconSize }
+    Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(Icons.Filled.Schedule, null, Modifier.padding(top = (lineHeight - iconSize).coerceAtLeast(0.dp) / 2).size(iconSize).testTag("pending_icon"), tint = PbColors.PendingText)
+        Text(text, color = PbColors.PendingText, style = style, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
@@ -335,7 +355,7 @@ private fun SwitchRow(title: String, checked: Boolean, pending: String?, onChang
                 ),
             )
         }
-        pending?.let { Text(it, color = StatusRed, style = PbText.Badge) }
+        pending?.let { PendingText(it, PbText.Badge) }
     }
 }
 
@@ -398,7 +418,7 @@ internal fun AppPickerScreen(state: SettingsState, checked: Set<String>, onToggl
                     Checkbox(checked = on, onCheckedChange = { onToggle(app.pkg, it) })
                     Column {
                         Text(app.label + if (!app.installed) " (non installée)" else "")
-                        if (app.pkg in removing) Text("retrait demain (après validation)", color = StatusRed, style = MaterialTheme.typography.bodySmall)
+                        if (app.pkg in removing) PendingText("retrait demain (après validation)", MaterialTheme.typography.bodySmall)
                         else Text(app.pkg, style = MaterialTheme.typography.bodySmall)
                         // Appli dont la catégorie ne rapporte pas d'XP de jour validé : indication discrète, sans morale (docs/PLAN_parcours.md §1bis-B).
                         if (app.pkg !in removing && !AppEligibility.isEligible(app.pkg)) {

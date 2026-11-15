@@ -2,10 +2,19 @@ package com.pushblock.app.ui.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.animation.core.VisibilityThreshold
 
 /**
  * Jetons de mouvement de PushBlock (docs/DESIGN.md, « Mouvement — jetons »). Une seule source pour les courbes et les durées nommées ;
@@ -32,6 +41,9 @@ object PbMotion {
 
     /** Défilement continu. */
     val Linear: Easing = LinearEasing
+
+    /** Courbe standard de Material (FastOutSlowIn) : cubic-bezier(0.4, 0, 0.2, 1). Celle que Compose applique par défaut à un `tween`. */
+    val Standard: Easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
     /** Fondus et translations sans courbe particulière (ease CSS) : cubic-bezier(0.25, 0.1, 0.25, 1). */
     val Ease: Easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
@@ -145,11 +157,47 @@ object PbMotion {
     /** Variation de barre (part de 0..1) en dessous de laquelle une valeur qui change écran visible est suivie directement, sans animation. */
     const val FollowDirect = 0.02f
 
-    /** Anneau du défi en direct. */
+    /** Anneau du défi en direct : 250 ms, courbe [Standard] (FastOutSlowIn : la courbe d'origine du code, pas le `Out` du plan §6, décision Q4 du 11/11/2026). */
     const val RingStep = 250
+    val RingSpec: TweenSpec<Float> = tween(RingStep, easing = Standard)
 
-    /** Point de pagination qui s'allonge. */
-    const val Dot = 200
+    // ——— Migration de la phase 5b (docs/PLAN_mouvement.md §25.3) : valeurs INCHANGÉES, reprises du code d'origine ———
+
+    /** Repère du joueur : arrivée en ressort (amortissement 0,4, raideur basse, départ à [MarkerFrom]) puis respiration 1 ↔ [MarkerBreathTo] (1 200 ms, [Standard], aller-retour). */
+    val MarkerSpring: SpringSpec<Float> = spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessLow)
+    const val MarkerFrom = 0.6f
+    const val MarkerBreathTo = 1.05f
+    const val MarkerBreath = 1200
+    val MarkerBreathSpec: InfiniteRepeatableSpec<Float> = infiniteRepeatable(tween(MarkerBreath, easing = Standard), RepeatMode.Reverse)
+
+    /** Arène : zoom de la forme ([Decelerate]), halo ([Standard]), révélation de la forme atteinte (délai [ArenaRevealDelay], [Standard]). */
+    const val ArenaZoom = 300
+    const val ArenaHalo = 400
+    const val ArenaReveal = 700
+    const val ArenaRevealDelay = 250
+    val ArenaZoomSpec: TweenSpec<Float> = tween(ArenaZoom, easing = Decelerate)
+    val ArenaHaloSpec: TweenSpec<Float> = tween(ArenaHalo, easing = Standard)
+    val ArenaRevealSpec: TweenSpec<Float> = tween(ArenaReveal, delayMillis = ArenaRevealDelay, easing = Standard)
+
+    /** Tremblement d'une ligne verrouillée touchée (linéaire) ; autre usage que [Shake], le cadenas de LEVEL UP. */
+    const val RowShake = 300
+    val RowShakeSpec: TweenSpec<Float> = tween(RowShake, easing = Linear)
+
+    /**
+     * Ressorts par défaut de Compose, nommés et passés explicitement (valeur identique au défaut ; un test les compare à leur valeur littérale pour que
+     * tout changement d'une montée de version de Compose casse bruyamment) : couleurs de la tuile, point de pagination (remplace l'ancien jeton `Dot`, Q5).
+     */
+    val ColorSpring: SpringSpec<androidx.compose.ui.graphics.Color> = spring()
+    val DpSpring: SpringSpec<Dp> = spring(visibilityThreshold = Dp.VisibilityThreshold)
+
+    /**
+     * Transitions d'écran (onglets, onboarding) : ressorts `StiffnessMediumLow` (défauts de Compose pour glissement, fondu, taille). Défilement animé d'une page :
+     * `spring()` de Compose (raideur `StiffnessMedium`) : la preuve pixel du 14/11/2026 a montré que le défaut de `animateScrollToPage` n'est PAS `StiffnessMediumLow`.
+     */
+    val SlideSpring: SpringSpec<IntOffset> = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+    val FadeSpring: SpringSpec<Float> = spring(stiffness = Spring.StiffnessMediumLow)
+    val SizeSpring: SpringSpec<IntSize> = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
+    val PageScroll: SpringSpec<Float> = spring()
 
     /** Rebond d'une médaille de badge (un palier jamais vu) : ressort, amortissement 0,35, raideur basse ; départ à [BadgeBounceFrom]. */
     val BadgeBounceSpring: SpringSpec<Float> = spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessLow)

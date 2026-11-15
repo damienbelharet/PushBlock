@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Lock
@@ -246,9 +245,9 @@ fun ChallengeScreen(vm: ChallengeViewModel, onModeChosen: (ViewMode) -> Unit, on
 
 /** Anneau (départ en haut, sens horaire) sur un disque translucide, compteur géant « n » au centre et « sur N » dessous. */
 @Composable
-private fun ChallengeRing(count: Int, required: Int, faceMode: Boolean, modifier: Modifier = Modifier) {
+internal fun ChallengeRing(count: Int, required: Int, faceMode: Boolean, modifier: Modifier = Modifier) {
     val target = if (required <= 0) 0f else (count.toFloat() / required).coerceIn(0f, 1f)
-    val fraction by animateFloatAsState(target, tween(250), label = "challengeRing")
+    val fraction by animateFloatAsState(target, com.pushblock.app.ui.theme.PbMotion.RingSpec, label = "challengeRing")
     val done = count >= required
     val size = if (faceMode) 280.dp else 240.dp
     Box(modifier.size(size), contentAlignment = Alignment.Center) {

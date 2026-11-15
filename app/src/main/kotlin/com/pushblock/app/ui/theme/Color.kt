@@ -15,6 +15,8 @@ object PbColors {
     /** Fond de la snackbar (texte = [Background]). */
     val SnackbarContainer = Color(0xFFE2E2E2)
     val TextSecondary = Color(0xFFC4C7C5)
+    /** Changement de réglage en attente pour demain (texte + icône horloge) : jamais de rouge, réservé à « Blocage en cours… ». */
+    val PendingText = Color(0xFFC2E7FF)
 
     val ButtonFill = Color(0xFF004A77)
     val OnButtonFill = Color(0xFFC2E7FF)

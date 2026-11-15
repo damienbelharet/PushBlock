@@ -153,10 +153,10 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
     val seal = rememberUpdatedState(sealValue)
     val spin = rememberUpdatedState(18f * sealValue)
     val valueText = value?.text(shown.number.roundToInt()) ?: tile.value
-    val background = animateColorAsState(palette.background, label = "bg")
-    val light = animateColorAsState(palette.gaugeLight, label = "light")
-    val shapeColor = animateColorAsState(if (rewarded) palette.icon else palette.capsule, label = "shape")
-    val iconColor = animateColorAsState(if (rewarded) palette.capsule else palette.icon, label = "icon")
+    val background = animateColorAsState(palette.background, PbMotion.ColorSpring, label = "bg")
+    val light = animateColorAsState(palette.gaugeLight, PbMotion.ColorSpring, label = "light")
+    val shapeColor = animateColorAsState(if (rewarded) palette.icon else palette.capsule, PbMotion.ColorSpring, label = "shape")
+    val iconColor = animateColorAsState(if (rewarded) palette.capsule else palette.icon, PbMotion.ColorSpring, label = "icon")
     // Android Path réutilisé à chaque image ; sa version Compose partage le même objet.
     val androidPath = remember { android.graphics.Path() }
     val composePath = remember { androidPath.asComposePath() }

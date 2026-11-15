@@ -31,7 +31,7 @@ fun PageIndicator(count: Int, current: Int, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         repeat(count) { i ->
             val active = i == current
-            val w = animateDpAsState(if (active) 20.dp else 8.dp, label = "dot").value
+            val w = animateDpAsState(if (active) 20.dp else 8.dp, com.pushblock.app.ui.theme.PbMotion.DpSpring, label = "dot").value
             Box(Modifier.width(w).height(8.dp).clip(CircleShape).background(if (active) PbColors.TextPrimary else PbColors.PagerDotInactive))
         }
     }
