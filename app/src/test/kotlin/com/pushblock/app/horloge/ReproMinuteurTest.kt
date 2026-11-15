@@ -151,6 +151,25 @@ class ReproMinuteurTest {
         assertEquals("jokers rechargés", 2, s.emergencyLeft)
     }
 
+    /**
+     * Triche (décision Q2 du 15/11) : le 29 à 14 h 05, tout est consommé ; date avancée d'un jour, puis redémarrage du téléphone.
+     * Le minuteur est restauré après ce redémarrage, sans aucune confirmation du nouveau jour (ni heure réseau, ni heure automatique).
+     * Attendu : cumuls, blocage, jokers et plafond intacts.
+     */
+    @Ignore("P11 — corrigé en phase 3")
+    @Test fun p11_redemarrage_date_avancee_non_confirmee_ne_remet_rien_a_zero() {
+        val day29 = java.time.Instant.ofEpochMilli(at(29, 12, 0)).atZone(zone).toLocalDate().toEpochDay()
+        val snap = UsageSnapshot(
+            used = mapOf(ig to 5 * min), dayEpoch = day29, thresholds = mapOf(ig to 5 * min), graceUntil = mapOf(ig to 0L),
+            lastWallMs = at(29, 14, 5), lastElapsedMs = 10 * 60 * min, emergencyLeft = 0, emergencyPerDay = 2,
+            freeCreditMs = 10 * min,
+        )
+        elapsed = 2 * min // redémarrage : elapsedRealtime repart de zéro
+        val t = UsageTimer(zone, elapsedNow = { elapsed })
+        t.restore(snap, at(30, 14, 8))
+        assertNothingReset(t)
+    }
+
     @Ignore("P13 — corrigé en phase 3")
     @Test fun p13_saut_d_horloge_pendant_le_comptage_ne_compte_pas_de_temps() {
         val t = UsageTimer(zone, elapsedNow = { elapsed })

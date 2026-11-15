@@ -61,9 +61,8 @@ Il y a donc **deux sources du jour** (le minuteur, fuseau figé ; `LocalDate.now
 
 **P3 — Avancer l'horloge fabrique des jours validés, de la série et de l'XP (nouveau : c'était la « limite connue »)**
 - Où : `stats/StatsRepository.kt:27`, `usage/UsageTracker.kt:133-145` (clôture sur `LocalDate.now()`), `xp/XpEngine.kt:145-152` (+30 par jour clos) et `:186-190`, `home/HomeLogic.kt:134` (jour sans ligne = validé) et `:135` (verdict figé, même pour aujourd'hui), `ui/screen/HomeScreen.kt:197` (record sauvegardé).
-- Scénario A (un jour) : J 14 h, sous les limites. Régler la date sur J+1 puis revenir. J est clos et figé validé (+30). De retour sur J, « aujourd'hui » porte déjà un verdict figé : dépasser la limite, faire des défis de blocage ne le change plus.
+- Scénario A (un jour, ou jour par jour ; l'ancien scénario C y est fusionné le 15/11) : J 14 h, sous les limites. Régler la date sur J+1 puis revenir. J est clos et figé validé (+30). De retour sur J, « aujourd'hui » porte déjà un verdict figé : dépasser la limite, faire des défis de blocage ne le change plus. Répété jour par jour (avancer d'un jour, ouvrir une appli une seconde, 30 fois) : chaque faux jour a une ligne, close et validée au pas suivant : 30 × 30 XP, 4 semaines × 75 XP, badges « Semaines réussies » et « Série » ; de retour à la vraie date, les 30 jours à venir sont **déjà validés**.
 - Scénario B (plusieurs jours, d'un coup) : régler J+30. Aucune ligne pour ces jours, donc la série prend +30 : badges Série I et II (+250 XP), record de série sauvegardé pour toujours.
-- Scénario C (jour par jour) : avancer d'un jour, ouvrir une appli une seconde, recommencer 30 fois. Chaque faux jour a une ligne, close et validée au pas suivant : 30 × 30 XP, 4 semaines × 75 XP, badges « Semaines réussies » et « Série ». De retour à la vraie date, les 30 jours à venir sont **déjà validés**.
 - Attendu (décision 1) : rien avant le vrai minuit ; jours sautés sans XP ni série.
 - Actuel : tout ce qui précède. Seul le minuteur résiste (cumuls gardés, `ClockEmergencyTest:47`). Avec un redémarrage du téléphone après le saut, le minuteur cède aussi (question Q2).
 - Correction : §5 (R2, R4, R5) + état « sauté » d'un jour (§6).
@@ -103,7 +102,7 @@ Il y a donc **deux sources du jour** (le minuteur, fuseau figé ; `LocalDate.now
 - Scénario B : Instagram à 8 min, 20 pompes (+12). Actuel : 8 min retirées, écran « +12 min », plafond +12.
 - Scénario C : deux applis, processus tué (ou état du défi perdu) sur « Où mettre ton temps ? » : plafond consommé, rien attribué.
 - Scénario D : deux appuis dans la même image sur deux lignes : deux crédits pour un seul gain compté.
-- Scénario E : dernière pompe à 00 h 01 : gain compté sur J+1, dont le cumul est 0.
+- (Scénario E, dernière pompe à 00 h 01, retiré le 15/11 : l'option A le règle.)
 - Appli bloquée : non atteignable par l'interface aujourd'hui (le défi libre n'est proposé que sans blocage), mais `applyFreeCredit` renvoie alors 0 en silence.
 - Correction : options au §7, à trancher par Damien.
 
@@ -122,9 +121,10 @@ Il y a donc **deux sources du jour** (le minuteur, fuseau figé ; `LocalDate.now
 **P11 — Redémarrage non reconnu : minuit refusé, bloqué à tort toute la journée (nouveau)**
 - Où : `usage/UsageTimer.kt:202` (un redémarrage n'est reconnu que si `elapsedRealtime` est plus petit que le dernier sauvegardé).
 - Scénario : le téléphone s'éteint 3 min après un démarrage (batterie vide). Il redémarre dans la nuit sur le chargeur ; déverrouillage le matin, 6 h après ce démarrage. `elapsedRealtime` (6 h) dépasse le dernier sauvegardé (3 min) : pas vu comme un redémarrage ; écart mural de 10 h contre 6 h : « horloge modifiée ». Le jour est adopté sans remise à zéro.
-- Attendu : nouveau jour, cumuls à 0, jokers rechargés.
+- Attendu (reformulé le 15/11 avec Q2) : le redémarrage est reconnu ; nouveau jour, cumuls à 0 et jokers rechargés **dès que le jour est confirmé** (heure réseau à partir de l'API 33, « Heure automatique » avant). Tant qu'il ne l'est pas : rien n'est remis à zéro.
 - Actuel : cumuls, blocage, jokers et plafond de la veille gardés jusqu'au minuit suivant. Pour se débloquer il faut un défi de blocage : **jour raté, série cassée à tort**.
-- Correction : numéro de démarrage (`Settings.Global.BOOT_COUNT`) dans l'ancre.
+- Versant triche (même cause, sens inverse) : date avancée d'un jour puis redémarrage. `elapsedRealtime` baisse, le changement de jour est accepté : cumuls à 0, applis débloquées, jokers et plafond rechargés. Attendu : rien de remis à zéro sans confirmation. Test `p11_redemarrage_date_avancee_non_confirmee_ne_remet_rien_a_zero` (vu rouge le 15/11, ignoré jusqu'à la phase 3).
+- Correction : numéro de démarrage (`Settings.Global.BOOT_COUNT`) dans l'ancre ; jour « à confirmer » après un redémarrage.
 
 **P12 — Le temps gagné au défi libre n'entre pas dans la validation du jour (F9)**
 - Où : `home/HomeLogic.kt:152` (temps brut de la ligne contre la limite) ; le blocage, lui, utilise le cumul diminué (`usage/UsageTimer.kt:369-376`).
@@ -195,15 +195,17 @@ Avant la phase 5, Damien valide une maquette de l'Accueil (limite du jour + gain
 
 **Recommandation : A**, parce que c'est la seule option où des pompes faites d'avance valent quelque chose, et qu'elle corrige P12 par construction. Si A paraît trop large pour ce chantier : C tout de suite (rien d'affiché n'est faux, plafond juste), A plus tard.
 
-Dans les trois cas : garde « déjà crédité » (scénario D), crédit en attente sauvegardé et attribué au retour (scénario C), jour de début du défi mémorisé (scénario E), `freeMinutes` des stats = gain réel.
+Dans les trois cas : garde « déjà crédité » (scénario D), crédit en attente sauvegardé et attribué au retour (scénario C), `freeMinutes` des stats = gain réel.
 
 ## 8. Phases
 
-Chaque phase finit par un **ARRÊT** avec un tableau « scénario / attendu / obtenu ». Captures et mesures (±5 %, ×1,0 / 1,3 / 1,5 / 2,0) seulement quand un écran change (phases 5 et 6). Suite complète par `/suite-tests` à chaque arrêt.
+Chaque phase finit par un **ARRÊT** avec un tableau « scénario / attendu / obtenu ». Captures et mesures (±5 %, ×1,0 / 1,3 / 1,5 / 2,0) seulement quand un écran change (phases 5 et 6). Suite complète par `/suite-tests` à chaque arrêt (sauf phase 2 : seulement `TrustedClockTest` et `ReproMinuteurTest`).
+
+**Ordre (décidé le 15/11) : 0 (validée), 2 (faite le 15/11, en attente), 1, puis 3 à 6.**
 
 - **Phase 0 — Reproduire.** Tests rouges sur le code actuel pour P1, P2, P3, P4, P6, P7, P8, P9, P10 (selon Q4 modifié), P11, P13. Chaque test est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec. Vérifications : `BOOT_COUNT` lisible sans permission, fuseau par défaut d'un processus vivant, `SystemClock.currentNetworkTimeClock()` (Q2). **ARRÊT** : liste des tests rouges, problèmes confirmés ou retirés.
 - **Phase 1 — Pertes de données, sans horloge.** P4 (fusion au chargement), P9 (écrire puis publier, rattrapage au chargement, erreurs), P20, P18, P23. **ARRÊT.**
-- **Phase 2 — Module pur.** `TrustedClock` (R1 à R8) et ses tests, branché nulle part. **ARRÊT.**
+- **Phase 2 — Module pur (avant la phase 1).** `time/TrustedClock` (R1 à R8) et `TrustedClockTest`, branché nulle part ; ancre encodée en texte. Choix d'écriture et questions ouvertes : §13. **ARRÊT.**
 - **Phase 3 — Minuteur, temps d'écran, stats, limites du jour.** Tout prend l'heure et le jour du module ; suppression des deux `isRealDayChange` ; l'ancre remplace `lastWallMs` / `lastElapsedMs` ; plus aucun `todayEpoch()` dans la logique ; `onClockEvent` déclenche un avancement. Corrige P1, P2, P5, P7, P11, P13, P17, P21, P24. **ARRÊT.**
 - **Phase 4 — XP et série.** État « sauté », `catchUp`, série et semaine ; `XpClock` remplacé ; P3, P6, P10 (selon Q4), P14, P15, P16, P19 ; test qui verrouille la décision 2. Mise à jour de `DESIGN.md` (« un seul jour, celui de l'horloge de confiance »). **ARRÊT.**
 - **Phase 5 — Défi libre.** Option A (§7), précédée de la maquette de l'Accueil validée par Damien ; P8, P12. Écrans touchés : feuille « Défi libre », écran de fin, et avec A l'Accueil. **ARRÊT** avec captures et mesures.
@@ -217,8 +219,8 @@ Tous en JVM, purs, avec horloge murale, `elapsedRealtime`, numéro de démarrage
 - `UsageTimerTest`, `ClockEmergencyTest`, `FreeCreditTest`, `ScreenTimeTrackerTest` : scénarios de P1 jusqu'au minuit suivant ; joker sous recul (P7) ; saut pendant le comptage (P13).
 - `StatsRepositoryTest` (P4 : ajout avant chargement puis chargement) ; `StatsDataTest` (nouveau champ, anciennes lignes, aucune écriture sous un jour passé, purge au jour de confiance).
 - `XpRepositoryTest` : processus « tué » entre le crédit et l'écriture (stockage factice qui échoue), puis redémarrage : l'XP relue n'est jamais inférieure à la dernière publiée ; rattrapage sans double crédit ; XP créditée sous horloge incohérente (P6).
-- `XpEngineTest`, `XpAntiCheatTest`, `HomeLogicTest`, `WeekObjectiveTest`, `StreakDayTest` : jour sauté (ni `day_valid`, ni série, « pas de données ») ; scénarios A, B, C de P3 ; P10, P15, P16 ; décision 2 verrouillée.
-- `FreeChallengeTest` + test d'interface de l'écran de fin : scénarios A à E de P8, plafond = gain réel, texte = gain réel ; P12.
+- `XpEngineTest`, `XpAntiCheatTest`, `HomeLogicTest`, `WeekObjectiveTest`, `StreakDayTest` : jour sauté (ni `day_valid`, ni série, « pas de données ») ; scénarios A et B de P3 ; P10, P15, P16 ; décision 2 verrouillée.
+- `FreeChallengeTest` + test d'interface de l'écran de fin : scénarios A à D de P8, plafond = gain réel, texte = gain réel ; P12.
 - Défi à cheval sur minuit (P14).
 - Test de source : aucun `LocalDate.now()`, `System.currentTimeMillis()` ni `ZoneId.systemDefault()` dans la logique de jour hors du module.
 - Sémantique TalkBack et « Supprimer les animations » pour les écrans de la phase 5.
@@ -264,3 +266,16 @@ Prises par Damien à la validation du plan ; elles priment sur le reste du texte
 - **§6 stockage** : `split('|', limit = 6)`, nouveau champ lu seulement si `f.size >= 6` ; test qui relit une ancienne ligne à 5 morceaux et une nouvelle à 6 (applis éligibles intactes).
 - **Phase 0** : chaque test de reproduction est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec.
 - **Phase 6** : le service d'accessibilité de la release 1.0.0 est désactivé par Damien pendant les essais d'heure.
+- **Validation de la phase 0 (15/11)** : P11 reformulé (attendu soumis à la confirmation du jour, versant triche ajouté) ; scénario E de P8 retiré (l'option A le règle) ; scénario C de P3 fusionné avec A. Ordre des phases : 0, 2, 1, puis 3 à 6.
+
+## 13. Phase 2 : choix d'écriture et questions ouvertes (15/11)
+
+Module `time/TrustedClock.kt` : `TrustedClock.advance(ancre ou null, lecture)` → heure et jour de confiance, cohérence, jour « à confirmer », changement de jour (cause `MIDNIGHT` / `REBOOT` / `REANCHOR`, jours enjambés, sautés ou non). Rien n'est tranché ici : chaque point est ce que le code fait aujourd'hui, à confirmer par Damien.
+
+- **Q12. Redémarrage sans date en avant.** Le plan ne bloque les remises à zéro que pour une « date en avant ». Régler 23 h 59 du même jour, redémarrer, attendre une minute passerait. Écrit : après **tout** redémarrage, le jour de confiance ne change pas tant que l'heure n'est pas confirmée.
+- **Q13. API 33+ sans heure réseau.** Un téléphone jamais en ligne après un redémarrage garde le même jour indéfiniment (défi de blocage toujours possible). Faut-il une sortie (24 h de temps réel dans le même démarrage, « Heure automatique »…) ?
+- **Q14. R8 contre Q5.** R8 : « heure avant l'ancre : incohérente » ; Q5 : « réancrage en arrière au redémarrage suivant ». Écrit : au redémarrage, heure du téléphone **après l'ancre** (dernier point cohérent) : on repart de l'heure du téléphone, même si elle est en arrière de l'heure de confiance (le jour ne recule pas) ; **avant l'ancre** : incohérente, heure de confiance = dernière heure de confiance + temps depuis le démarrage.
+- **Q15. Heure réseau.** Écrit : quand elle existe (API 33+), elle fait autorité à chaque lecture, en avant comme en arrière, pas seulement pour confirmer un jour.
+- **Q16. Budget de 5 min par 24 h.** Écrit : écart **net** (signé : +2 min puis −2 min = 0), reconstitué linéairement ; budget dépassé = incohérente. Autre lecture possible : somme des valeurs absolues.
+- **Q17. « Écart stable » (R4).** Écrit : l'écart reste à ±2 min de sa valeur de départ pendant 24 h de temps réel ; sinon H repart.
+- **Q18. Jours enjambés.** Écrit : seuls les jours strictement entre l'ancien et le nouveau jour sont signalés ; le jour en cours au moment du saut ne l'est pas. Un jour resté « à confirmer » plusieurs jours avec le téléphone allumé est signalé `REBOOT` (sauté) à la confirmation. À regarder en phase 4.
