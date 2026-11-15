@@ -270,20 +270,27 @@ Prises par Damien à la validation du plan ; elles priment sur le reste du texte
 - **Corrections de la phase 2 (15/11, après relecture Claude + Gemini)** ; elles remplacent Q2 (modifiée) ci-dessus et l'ancienne lecture de Q5 au redémarrage :
   1. **Redémarrage** : toujours la borne basse (dernière heure de confiance + temps vu avant l'arrêt depuis l'ancre + temps depuis le démarrage), `unconfirmed`, heure du téléphone ignorée jusqu'à confirmation. Pendant ce temps le jour avance sur la borne basse (`MIDNIGHT`). À la confirmation : heure confirmée, jours entre les deux `REBOOT` (sautés). R4 en avant (écart stable 24 h) vaut confirmation sans réseau.
   2. **Avant l'API 33** : la confirmation par « Heure automatique » repart de l'heure du téléphone, jamais de l'heure de confiance. Seul trou connu : mode avion.
-  3. **Première ancre sans heure réseau** : jour provisoire ; la première confirmation peut le corriger, en arrière aussi, tant qu'aucun changement de jour n'a été émis.
+  3. **Première ancre sans heure réseau** : jour provisoire ; la première confirmation peut le corriger, en arrière aussi (durée et forme du signal : remplacées par les dernières corrections, point 3).
   4. **Budget** : reconstitution indépendante de la fréquence des avancements.
   5. **Fuseau** : R6 inchangé (décalage borné accepté, journée longue vers l'ouest).
   6. **R8** : numéro différent OU baisse d'`elapsedRealtime`.
   7. **P11 honnête** : nouveau jour par la borne basse, sans confirmation.
+- **Dernières corrections de la phase 2 (15/11, après une seconde relecture Gemini)** ; elles priment sur la liste précédente (son point 3 est remplacé) :
+  1. **Invariant** : l'heure de confiance ne recule jamais d'un avancement à l'autre. Une confirmation (heure réseau, « Heure automatique » avant l'API 33, R4) peut l'avancer, jamais la faire reculer : heure de confiance = max(heure actuelle, heure confirmée) ; si l'heure confirmée est en retard, l'ancre est posée sur elle et l'heure de confiance stagne jusqu'à ce qu'elle la rattrape. Seule exception : la correction d'un jour provisoire.
+  2. **Heure réseau dans un même démarrage** : adoptée instantanément seulement si l'ancre est `unconfirmed`, `provisional`, ou pas encore confirmée par le réseau dans ce démarrage. Ensuite, un saut de l'heure réseau de plus de 2 min suit les règles de l'heure du téléphone (R4 en avant, ignoré en arrière).
+  3. **Jour provisoire (Q19)** : il dure jusqu'à la confirmation, pas jusqu'au premier changement de jour ; d'ici là les jours suivent l'heure du téléphone (`MIDNIGHT`). À la confirmation, si le jour diffère : `DayChange` de cause `CORRECTION`, sans jour enjambé, qui porte le décalage en ms (`correctionMs`). Ce n'est pas un minuit.
+  4. **Q20** : après un redémarrage, heure du téléphone à ±2 min de la borne basse = confirmation immédiate (rien à gagner). Au-delà : inchangé.
+  5. **Q21** : oui, gardé (avant l'API 33, la première confirmation d'un jour provisoire repart aussi de l'heure du téléphone).
+  6. **Point 5 de Gemini** (téléphone éteint en soirée hors ligne = jour vécu, validable) : rien n'est fait (§13).
 
-## 13. Phase 2 : questions Q12 à Q18 tranchées (15/11), et ce qui reste ouvert
+## 13. Phase 2 : questions Q12 à Q21 tranchées (15/11), et ce qui reste ouvert
 
 Module `time/TrustedClock.kt` : `TrustedClock.advance(ancre ou null, lecture)` → heure et jour de confiance, cohérence, `unconfirmed`, `provisional`, changement de jour (cause `MIDNIGHT` / `REBOOT` / `REANCHOR`, jours enjambés, sautés ou non).
 
 - **Q12 (redémarrage sans date en avant)** : tranchée par la borne basse. L'heure du téléphone est ignorée après tout redémarrage ; 23 h 59 + redémarrage ne donne rien.
 - **Q13 (API 33+ sans heure réseau)** : tranchée. Le jour avance sur la borne basse ; R4 en avant confirme après 24 h de temps réel.
 - **Q14 (R8 contre Q5)** : tranchée. Plus de distinction avant / après l'ancre : borne basse dans tous les cas.
-- **Q15 (heure réseau)** : gardé. Elle fait autorité à chaque lecture (API 33+), en avant comme en arrière.
+- **Q15 (heure réseau)** : modifié. Elle n'est adoptée instantanément qu'à la première confirmation d'un démarrage (ou sur une ancre `unconfirmed` / `provisional`) ; ensuite elle suit les règles de l'heure du téléphone. Elle ne fait jamais reculer l'heure de confiance.
 - **Q16 (budget)** : gardé. Écart net signé ; reconstitution exacte (une unité par ms, `driftScaled`).
 - **Q17 (écart stable)** : gardé. ±2 min autour de la valeur de départ pendant 24 h de temps réel.
 - **Q18 (jours enjambés)** : seuls les jours strictement entre l'ancien et le nouveau jour sont signalés. Le cas « à confirmer plusieurs jours » disparaît : ces jours passent en `MIDNIGHT` sur la borne basse.
@@ -293,7 +300,28 @@ Conséquences des décisions, constatées par les tests (pas des choix du code) 
 - Nuit éteinte puis hors ligne : le nouveau jour commence en retard (minuit de la borne basse), puis l'heure est rattrapée 24 h plus tard par R4 (changement de jour en pleine journée).
 - Q4 (« téléphone éteint = sauté ») : hors ligne, le premier jour franchi par la borne basse est `MIDNIGHT` (non sauté) alors que le téléphone était éteint ; seuls les jours entre la borne basse et l'heure confirmée sont sautés.
 
-Questions ouvertes (posées à l'arrêt du 15/11) :
-- **Q19. Correction en arrière d'un jour provisoire** : le code émet un `DayChange` avec `to < from` (cause `REANCHOR`, aucun jour enjambé). Faut-il l'émettre, et que fait la phase 3 de ce qui a été écrit sous le jour provisoire ?
-- **Q20. Pendant `unconfirmed`** : l'heure du téléphone est ignorée même quand elle est à moins de 2 min de la borne basse ; tout écart en avant, même d'une seconde, confirme après 24 h (R4) ; un téléphone en arrière de la borne basse n'est jamais confirmé sans heure réseau. Application littérale de la correction 1 : à confirmer.
-- **Q21. Jour provisoire avant l'API 33** : la correction 2 (repartir de l'heure du téléphone) est aussi appliquée à la première confirmation d'un jour provisoire par « Heure automatique ». À confirmer.
+- **Q19 (jour provisoire corrigé)** : tranchée. `DayChange` de cause `CORRECTION` avec `correctionMs`, aucun jour enjambé ; le jour provisoire dure jusqu'à la confirmation. Ce que la phase 3 en fait : §14.
+- **Q20 (pendant `unconfirmed`)** : tranchée. Téléphone à ±2 min de la borne basse = confirmation immédiate ; au-delà, inchangé (R4 en avant après 24 h, jamais en arrière sans heure réseau).
+- **Q21 (jour provisoire avant l'API 33)** : oui, gardé.
+
+Non traité, volontairement : **point 5 de Gemini**. Un téléphone éteint en soirée puis rallumé hors ligne : la borne basse fait vivre la soirée comme du temps du même jour, et ce jour reste un jour vécu, donc validable. Rien n'est fait dans le module ; à revoir avec la série (phase 4) si besoin.
+
+**`currentNetworkTimeClock()` quand « Heure automatique » est désactivée (source AOSP, branche `main`, lue le 15/11)** : oui, elle renvoie une heure. `SystemClock.currentNetworkTimeMillis()` appelle `TimeDetectorService.latestNetworkTime()`, qui rend la dernière suggestion réseau (`TimeDetectorStrategyImpl.getLatestNetworkSuggestion()`) et ne lève `DateTimeException` que s'il n'y en a aucune. `suggestNetworkTime()` enregistre la suggestion avant tout test du réglage ; ce réglage ne sert qu'à décider si l'horloge système est modifiée (`doAutoTimeDetection` : `setSystemClockAndConfidenceIfRequired` seulement si la détection automatique est activée). `NetworkTimeUpdateService` interroge le serveur NTP périodiquement et à chaque connexion réseau, sans regarder le réglage (activer le réglage ne fait qu'ajouter une interrogation). Limites : lu sur `main`, pas sur la branche Android 13 (où le même appel lisait le cache `NtpTrustedTime`) ; pas vérifié sur le Pixel ; après un redémarrage il n'y a pas d'heure réseau avant la première synchronisation.
+
+Conséquences des dernières corrections, constatées par les tests :
+- Une heure confirmée en retard fait **stagner** `nowMs` (jusqu'à plusieurs jours si l'heure de confiance avait pris de l'avance) : pendant ce temps `nowMs` ne mesure plus les durées.
+- Dans un démarrage déjà confirmé par le réseau, une heure réseau en arrière est ignorée jusqu'au redémarrage suivant.
+
+Questions ouvertes (posées à l'arrêt du 15/11, après les dernières corrections) :
+- **Q22. Jour provisoire ET redémarrage non confirmé.** La correction 1 de la première liste dit « jours entre la borne basse et l'heure confirmée = `REBOOT` (sautés) », la correction 3 dit « `CORRECTION`, sans jour enjambé ». Quand l'ancre est à la fois `provisional` et `unconfirmed`, le code émet `CORRECTION`. À trancher.
+- **Q23. Confirmation à ±2 min (Q20) et jour provisoire.** Le code met fin à `unconfirmed` mais pas à `provisional` (l'heure du téléphone qui confirme vient de la même source que l'ancre provisoire). À confirmer.
+- **Q24. Jour provisoire confirmé sans changement de jour.** Si l'heure est corrigée de quelques heures dans le même jour, aucun `DayChange` n'est émis : `correctionMs` n'est pas transmis. La phase 3 en a-t-elle besoin pour décaler les instants stockés ?
+- **Q25. Durées pendant la stagnation.** Grâce et joker mesurés sur `nowMs` ne s'écouleraient plus tant que l'heure stagne. Faut-il les mesurer sur `elapsedRealtime` en phase 3 ? Et après un redémarrage pendant une stagnation, la borne basse repart de l'heure qui stagnait (application littérale de « dernière heure de confiance ») : à confirmer.
+
+## 14. À faire en phases 3 et 4 (décidé le 15/11)
+
+- **Sur `CORRECTION`** : déplacer (fusionner) les lignes de stats, les limites du jour et les entrées d'XP du jour provisoire vers le vrai jour ; décaler les instants stockés (`graceUntil`, `countedUntil`) de `correctionMs`.
+- **Pendant `provisional`** : pas de clôture de jour ni d'XP de jour.
+- **Jours enjambés** : traités comme une plage (aucune ligne par jour).
+- **P10 en deux tests précis** : service coupé (même démarrage) = série 1 ; téléphone éteint = série 2.
+- **Inverser `XpStorageTest`** (P6 B).

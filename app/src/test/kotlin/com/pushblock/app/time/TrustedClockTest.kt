@@ -27,9 +27,10 @@ class TrustedClockTest {
 
     private fun day(d: Int, month: Int = 10) = LocalDate.of(2026, month, d).toEpochDay()
 
-    // Le monde factice. L'heure du téléphone = heure réelle + décalage choisi par l'utilisateur.
+    // Le monde factice. Heure du téléphone = heure réelle + shift ; heure réseau = heure réelle + netShift (si en ligne).
     private var real = at(29, 14, 0)
     private var shift = 0L
+    private var netShift = 0L
     private var elapsed = 5_000_000L
     private var boot: Int? = 97
     private var zone = paris
@@ -39,15 +40,31 @@ class TrustedClockTest {
 
     private var anchor: TrustedAnchor? = null
     private val changes = mutableListOf<DayChange>()
+    private var previousNow = Long.MIN_VALUE
 
-    private fun reading() = ClockReading(real + shift, elapsed, boot, zone, if (online) real else null, autoTime, api)
+    private fun reading() = ClockReading(real + shift, elapsed, boot, zone, if (online) real + netShift else null, autoTime, api)
 
-    /** Une lecture : l'ancre passe par son texte à chaque fois, comme si elle était sauvegardée puis relue. */
+    /**
+     * Une lecture : l'ancre passe par son texte à chaque fois, comme si elle était sauvegardée puis relue.
+     * Invariant vérifié à CHAQUE lecture de CHAQUE test : l'heure de confiance ne recule jamais, sauf à la correction d'un jour provisoire.
+     */
     private fun tick(): TrustedTime {
+        val wasProvisional = anchor?.provisional == true
         val t = TrustedClock.advance(anchor, reading())
         anchor = TrustedAnchor.decode(t.anchor.encode())
         assertEquals("aller-retour de l'ancre", t.anchor, anchor)
+        if (!(wasProvisional && !t.provisional)) assertTrue("l'heure de confiance a reculé", t.nowMs >= previousNow)
+        previousNow = t.nowMs
         t.dayChange?.let { changes += it }
+        return t
+    }
+
+    /** Première ancre confirmée par l'heure réseau (ni provisoire ni à confirmer), puis hors ligne. */
+    private fun start(): TrustedTime {
+        online = true
+        val t = tick()
+        online = false
+        assertFalse(t.provisional)
         return t
     }
 
@@ -107,7 +124,7 @@ class TrustedClockTest {
     }
 
     @Test fun r1_horloge_coherente_l_ancre_avance() {
-        tick()
+        start()
         val t = live(3 * hour)
         assertTrue(t.coherent)
         assertEquals(real, t.nowMs)
@@ -117,7 +134,7 @@ class TrustedClockTest {
     }
 
     @Test fun r2_recul_l_ancre_ne_bouge_pas_et_l_heure_de_confiance_est_l_heure_attendue() {
-        tick()
+        start()
         live(hour) // 15 h
         setPhone(at(29, 9, 0))
         sleep(10 * min)
@@ -129,7 +146,7 @@ class TrustedClockTest {
     }
 
     @Test fun r3_retour_dans_la_tolerance_coherente_sans_trace() {
-        tick()
+        start()
         live(hour)
         setPhone(at(29, 9, 0))
         live(30 * min)
@@ -142,20 +159,26 @@ class TrustedClockTest {
         assertTrue(changes.isEmpty())
     }
 
-    @Test fun petite_correction_reseau_acceptee() {
-        tick()
+    @Test fun petite_correction_en_arriere_acceptee_l_heure_de_confiance_stagne_sans_reculer() {
+        start()
         live(hour)
+        val before = real
         shift = -30 * sec
-        val t = tick()
+        var t = tick()
         assertTrue(t.coherent)
-        assertEquals(real - 30 * sec, t.nowMs)
-        assertEquals(real - 30 * sec, t.anchor.wallMs)
+        assertEquals("l'ancre suit le téléphone", real - 30 * sec, t.anchor.wallMs)
+        assertEquals("l'heure de confiance ne recule pas", before, t.nowMs)
+        sleep(10 * sec)
+        assertEquals("elle stagne", before, tick().nowMs)
+        sleep(min)
+        t = tick()
+        assertEquals("puis elle suit de nouveau", real - 30 * sec, t.nowMs)
     }
 
     // ---------- Budget d'écart ----------
 
     @Test fun derive_lente_par_petits_sauts_bornee_par_le_budget() {
-        tick()
+        start()
         var t: TrustedTime? = null
         repeat(30) { // +1 min 50 s toutes les 10 min, chaque saut sous la tolérance : le téléphone finit 55 min en avance
             shift += 110 * sec
@@ -169,7 +192,7 @@ class TrustedClockTest {
     }
 
     @Test fun budget_en_arriere_puis_reconstitution_sur_24_h() {
-        tick()
+        start()
         shift = -110 * sec
         assertTrue(tick().coherent)
         shift = -220 * sec
@@ -193,7 +216,7 @@ class TrustedClockTest {
     }
 
     @Test fun reconstitution_du_budget_independante_de_la_frequence_des_avancements() {
-        tick()
+        start()
         shift = 60 * sec
         val start = tick().anchor
         assertEquals(60 * sec * TrustedClock.DRIFT_SCALE, start.driftScaled)
@@ -208,7 +231,7 @@ class TrustedClockTest {
     // ---------- Recul ----------
 
     @Test fun horloge_reglee_sur_23h59_du_meme_jour_puis_minuit_le_jour_ne_change_pas() {
-        tick()
+        start()
         live(5 * min)
         setPhone(at(29, 23, 59))
         sleep(sec)
@@ -221,7 +244,7 @@ class TrustedClockTest {
     }
 
     @Test fun recul_a_la_veille_puis_minuit_le_jour_ne_recule_pas_et_ne_change_pas() {
-        tick()
+        start()
         live(5 * min)
         setPhone(at(28, 23, 50))
         sleep(sec)
@@ -232,7 +255,7 @@ class TrustedClockTest {
     }
 
     @Test fun recul_durable_de_3_jours_les_jours_changent_au_vrai_minuit_sans_reancrage() {
-        tick()
+        start()
         shift = -3 * dayMs
         var t = live(10 * hour + min, step = 30 * min) // vrai 30 à 0 h 01
         assertEquals(day(30), t.day)
@@ -251,7 +274,7 @@ class TrustedClockTest {
     // ---------- Avance (R2, R4) ----------
 
     @Test fun avance_d_un_jour_puis_retour_rien_ne_change_avant_le_vrai_minuit() {
-        tick()
+        start()
         shift = dayMs
         var t = tick()
         assertFalse(t.coherent)
@@ -268,7 +291,7 @@ class TrustedClockTest {
     }
 
     private fun avanceStable(days: Long) {
-        tick()
+        start()
         shift = days * dayMs
         tick()
         var t = live(23 * hour + 50 * min)
@@ -292,7 +315,7 @@ class TrustedClockTest {
     @Test fun r4_avance_de_400_jours_reancrage_apres_h_jours_enjambes_sautes() = avanceStable(400)
 
     @Test fun r4_ecart_en_avant_qui_change_h_repart() {
-        tick()
+        start()
         shift = 3 * dayMs
         tick()
         live(23 * hour)
@@ -308,7 +331,7 @@ class TrustedClockTest {
     }
 
     @Test fun meme_demarrage_trois_jours_sans_lecture_jours_enjambes_non_sautes() {
-        tick()
+        start()
         sleep(3 * dayMs) // service coupé, téléphone allumé
         val c = tick().dayChange!!
         assertEquals(DayChange(day(29), day(29) + 3, DayCause.MIDNIGHT), c)
@@ -320,7 +343,7 @@ class TrustedClockTest {
 
     @Test fun fuseau_vers_l_est_date_en_avant_adoptee() {
         real = at(29, 20, 0)
-        tick()
+        start()
         zone = ZoneId.of("Asia/Tokyo") // 30 à 4 h
         var t = tick()
         assertEquals(day(30), t.day)
@@ -335,7 +358,7 @@ class TrustedClockTest {
 
     @Test fun fuseau_vers_l_ouest_date_en_arriere_ignoree() {
         real = at(29, 1, 0)
-        tick()
+        start()
         zone = ZoneId.of("America/New_York") // 28 à 20 h
         assertEquals(day(29), tick().day)
         var t = live(4 * hour + min) // 29 à 0 h 01 à New York : déjà le jour de confiance
@@ -348,7 +371,7 @@ class TrustedClockTest {
 
     @Test fun fuseau_aller_retour_un_seul_debut_de_journee_gagne() {
         real = at(29, 13, 0)
-        tick()
+        start()
         zone = kiritimati // 30 à 2 h
         assertEquals(day(30), tick().day)
         zone = paris
@@ -363,7 +386,7 @@ class TrustedClockTest {
 
     @Test fun fuseau_aller_retour_chaque_apres_midi_pendant_7_jours_au_plus_un_jour_de_plus() {
         real = at(29, 9, 0)
-        tick()
+        start()
         repeat(7) {
             live(6 * hour, step = hour) // 15 h à Paris
             zone = kiritimati
@@ -381,7 +404,7 @@ class TrustedClockTest {
 
     @Test fun heure_d_ete_jour_de_23_h() {
         real = at(28, 12, 0, month = 3)
-        tick()
+        start()
         assertEquals(day(28, 3), live(11 * hour + 59 * min + 59 * sec).day)
         assertEquals(day(29, 3), live(sec).day)
         assertEquals(day(29, 3), live(22 * hour + 59 * min + 59 * sec).day) // le 29 mars 2026 dure 23 h
@@ -391,7 +414,7 @@ class TrustedClockTest {
 
     @Test fun heure_d_hiver_jour_de_25_h() {
         real = at(24, 12, 0)
-        tick()
+        start()
         assertEquals(day(24), live(11 * hour + 59 * min + 59 * sec).day)
         assertEquals(day(25), live(sec).day)
         assertEquals(day(25), live(24 * hour + 59 * min + 59 * sec).day) // le 25 octobre 2026 dure 25 h
@@ -402,7 +425,7 @@ class TrustedClockTest {
     // ---------- Redémarrage (R8) : borne basse, puis confirmation ----------
 
     @Test fun redemarrage_heure_de_confiance_egale_borne_basse_heure_du_telephone_ignoree() {
-        tick()
+        start()
         reboot(5 * hour)
         val t = tick()
         assertTrue(t.unconfirmed)
@@ -412,13 +435,28 @@ class TrustedClockTest {
         assertNull(t.dayChange)
     }
 
+    @Test fun redemarrage_a_2_min_pres_de_la_borne_basse_confirmation_immediate() {
+        start()
+        reboot(90 * sec) // éteint 1 min 30 : le téléphone est 1 min 30 en avance sur la borne basse
+        var t = tick()
+        assertFalse("rien à gagner : confirmé tout de suite", t.unconfirmed)
+        assertTrue(t.coherent)
+        assertEquals(real, t.nowMs)
+        // Au-delà de 2 min : inchangé.
+        reboot(3 * min)
+        t = tick()
+        assertTrue(t.unconfirmed)
+        assertEquals(real - 3 * min, t.nowMs)
+    }
+
     @Test fun redemarrage_apres_plusieurs_heures_incoherentes_la_borne_basse_compte_ces_heures() {
-        tick()
+        start()
         live(hour) // 15 h : dernier point cohérent
         setPhone(at(29, 9, 0))
         val before = live(3 * hour) // 18 h réelles, ancre restée à 15 h
         assertEquals(at(29, 15, 0), before.anchor.wallMs)
         assertEquals(3 * hour, before.anchor.lastElapsedMs - before.anchor.elapsedMs)
+        assertEquals(at(29, 18, 0), before.nowMs)
         reboot(2 * hour, upMs = 5 * min)
         val t = tick()
         assertEquals("15 h + 3 h vues avant l'arrêt + 5 min depuis le démarrage", at(29, 18, 5), t.nowMs)
@@ -427,7 +465,7 @@ class TrustedClockTest {
 
     @Test fun redemarrage_dans_la_nuit_confirme_par_l_heure_reseau_nouveau_jour() {
         real = at(29, 21, 0)
-        tick()
+        start()
         reboot(9 * hour + 58 * min)
         online = true
         val t = tick()
@@ -440,7 +478,7 @@ class TrustedClockTest {
 
     @Test fun telephone_eteint_3_jours_jours_enjambes_sautes() {
         real = at(29, 21, 0)
-        tick()
+        start()
         reboot(3 * dayMs)
         online = true
         val c = tick().dayChange!!
@@ -452,7 +490,7 @@ class TrustedClockTest {
     @Test fun p11_redemarrage_avec_elapsed_plus_grand_nouveau_jour_par_la_borne_basse() {
         real = at(29, 21, 0)
         elapsed = 3 * min
-        tick()
+        start()
         real = at(30, 7, 0)
         elapsed = 6 * hour // plus grand que le dernier sauvegardé
         boot = 98
@@ -471,7 +509,7 @@ class TrustedClockTest {
         boot = null
         real = at(29, 21, 0)
         elapsed = 3 * min
-        tick()
+        start()
         real = at(30, 7, 0)
         elapsed = 6 * hour // redémarrage invisible : pas de numéro, elapsedRealtime plus grand
         val t = tick()
@@ -482,14 +520,14 @@ class TrustedClockTest {
 
     @Test fun baisse_d_elapsed_egale_redemarrage_meme_avec_un_numero_identique() {
         elapsed = 10 * hour
-        tick()
+        start()
         sleep(hour)
         elapsed = 2 * min // le numéro lu reste 97
         assertTrue(tick().unconfirmed)
     }
 
     @Test fun numero_de_demarrage_qui_devient_illisible() {
-        tick()
+        start()
         boot = null
         var t = live(hour)
         assertFalse("pas de faux redémarrage", t.unconfirmed)
@@ -508,7 +546,7 @@ class TrustedClockTest {
     }
 
     @Test fun redemarrage_date_avancee_non_confirmee_seuls_les_vrais_minuits_changent_le_jour() {
-        tick()
+        start()
         shift = dayMs // triche : date avancée d'un jour, puis redémarrage
         reboot(min)
         var t = tick()
@@ -525,7 +563,7 @@ class TrustedClockTest {
     }
 
     @Test fun redemarrage_date_avancee_puis_heure_reseau_la_triche_ne_donne_rien() {
-        tick()
+        start()
         shift = dayMs
         reboot(min)
         assertEquals(day(29), tick().day)
@@ -542,25 +580,28 @@ class TrustedClockTest {
 
     @Test fun redemarrage_hors_ligne_puis_heure_reseau_jours_jusqu_a_l_heure_confirmee_sautes() {
         real = at(29, 21, 0)
-        tick()
+        start()
         reboot(2 * dayMs) // vrai 31 à 21 h 02, sans réseau
-        var t = tick()
-        assertEquals(at(29, 21, 2), t.nowMs)
-        t = live(3 * hour) // la borne basse passe minuit
+        assertEquals(at(29, 21, 2), tick().nowMs)
+        live(3 * hour) // la borne basse passe minuit
         assertEquals(listOf(DayChange(day(29), day(30), DayCause.MIDNIGHT)), changes)
         online = true
-        t = tick() // vrai 1er novembre à 0 h 02
+        val t = tick() // vrai 1er novembre à 0 h 02
         assertEquals(real, t.nowMs)
-        assertEquals(DayChange(day(30), day(29) + 3, DayCause.REBOOT), t.dayChange)
         val c = t.dayChange!!
+        assertEquals(DayChange(day(30), day(29) + 3, DayCause.REBOOT), c)
         assertEquals(listOf(day(31)), c.crossed.toList())
         assertTrue(c.crossedSkipped)
     }
 
     @Test fun hors_ligne_48_h_apres_un_redemarrage_deux_minuits_non_sautes() {
-        tick()
-        reboot(min) // vrai 29 à 14 h 03, API 34, jamais d'heure réseau
-        val t = live(48 * hour, step = hour)
+        start()
+        reboot(10 * min) // vrai 29 à 14 h 12, API 34, jamais d'heure réseau
+        var t = tick()
+        assertTrue(t.unconfirmed)
+        t = live(23 * hour, step = hour)
+        assertTrue("toujours la borne basse", t.unconfirmed)
+        t = live(25 * hour, step = hour)
         assertEquals(day(31), t.day)
         assertEquals(listOf(DayChange(day(29), day(30), DayCause.MIDNIGHT), DayChange(day(30), day(31), DayCause.MIDNIGHT)), changes)
         assertTrue(changes.none { it.crossedSkipped })
@@ -568,7 +609,7 @@ class TrustedClockTest {
 
     @Test fun r4_ecart_en_avant_stable_24_h_vaut_confirmation_sans_reseau() {
         real = at(29, 21, 0)
-        tick()
+        start()
         reboot(8 * hour) // nuit éteinte : vrai 30 à 5 h 02, borne basse 29 à 21 h 02
         tick()
         var t = live(23 * hour + 50 * min)
@@ -583,7 +624,7 @@ class TrustedClockTest {
     }
 
     @Test fun redemarrage_a_23h59_du_meme_jour_non_confirme_minuit_ne_change_pas_le_jour() {
-        tick()
+        start()
         setPhone(at(29, 23, 59))
         reboot(0, upMs = 30 * sec)
         var t = tick()
@@ -597,8 +638,8 @@ class TrustedClockTest {
 
     @Test fun fuseau_change_pendant_un_redemarrage_non_confirme() {
         real = at(29, 20, 0)
-        tick()
-        reboot(min)
+        start()
+        reboot(10 * min)
         assertEquals(day(29), tick().day)
         zone = ZoneId.of("Asia/Tokyo") // borne basse 20 h 02 à Paris = 30 à 4 h 02 à Tokyo
         var t = tick()
@@ -612,7 +653,7 @@ class TrustedClockTest {
     }
 
     @Test fun redemarrage_heure_avant_l_ancre_1970_borne_basse_puis_heure_reseau() {
-        tick()
+        start()
         live(hour) // 15 h
         reboot(8 * hour)
         setPhone(100_000L) // pile vide : 1970
@@ -635,9 +676,9 @@ class TrustedClockTest {
     @Test fun avant_l_api_33_heure_automatique_confirme_en_repartant_de_l_heure_du_telephone() {
         api = 32
         online = true // ignorée avant l'API 33
-        autoTime = false
         real = at(29, 21, 0)
-        tick()
+        assertFalse(tick().provisional) // « Heure automatique » activée : première ancre confirmée
+        autoTime = false
         reboot(9 * hour + 58 * min)
         shift = 5 * min
         var t = tick()
@@ -671,73 +712,165 @@ class TrustedClockTest {
         assertTrue("aucun nouveau jour", changes.isEmpty())
     }
 
-    // ---------- Première ancre : jour provisoire ----------
-
-    @Test fun premiere_ancre_3_jours_en_avance_puis_heure_reseau_jour_reel_puis_minuits_normaux() {
-        shift = 3 * dayMs
+    @Test fun avant_l_api_33_heure_reculee_heure_auto_reactivee_hors_ligne_redemarrage_jamais_sous_la_borne_basse() {
+        api = 32
+        tick() // 14 h, « Heure automatique » activée
+        autoTime = false
+        setPhone(at(29, 8, 0))
+        tick()
+        autoTime = true // hors ligne : le téléphone reste à 8 h
+        assertEquals(real, tick().nowMs)
+        reboot(min)
+        val lower = at(29, 14, 2)
         var t = tick()
-        assertEquals(day(29) + 3, t.day)
+        assertFalse("« Heure automatique » confirme", t.unconfirmed)
+        assertEquals("l'ancre est posée sur l'heure du téléphone", at(29, 8, 3), t.anchor.wallMs)
+        assertEquals("l'heure de confiance ne descend pas sous la borne basse", lower, t.nowMs)
+        var steps = 0
+        while (real + shift < lower) { // le téléphone met 6 h à rattraper la borne basse
+            t = live(10 * min)
+            assertEquals("stagne tant que le téléphone est en retard", maxOf(lower, real + shift), t.nowMs)
+            steps++
+        }
+        assertTrue(steps > 30)
+        t = live(hour)
+        assertEquals("puis suit le téléphone", real + shift, t.nowMs)
+        assertEquals(day(29), t.day)
+        assertTrue(changes.isEmpty())
+    }
+
+    // ---------- Première ancre : jour provisoire (jusqu'à la première confirmation) ----------
+
+    @Test fun premiere_ancre_30_jours_en_avance_un_minuit_puis_heure_reseau_correction_vers_le_vrai_jour() {
+        shift = 30 * dayMs
+        var t = tick()
+        assertEquals(day(29) + 30, t.day)
         assertTrue(t.provisional)
+        t = live(10 * hour + min, step = hour) // un minuit du téléphone
+        assertEquals(listOf(DayChange(day(29) + 30, day(29) + 31, DayCause.MIDNIGHT)), changes)
+        assertTrue("toujours provisoire après un changement de jour", t.provisional)
+        online = true
+        t = tick() // vrai 30 à 0 h 01
+        assertEquals(real, t.nowMs)
+        assertEquals(day(30), t.day)
+        assertFalse(t.provisional)
+        val c = t.dayChange!!
+        assertEquals(DayChange(day(29) + 31, day(30), DayCause.CORRECTION, -30 * dayMs), c)
+        assertTrue("ce n'est pas un minuit : aucun jour enjambé", c.crossed.isEmpty())
+        assertFalse(c.crossedSkipped)
+        changes.clear()
+        t = live(24 * hour) // minuits normaux ensuite
+        assertEquals(day(31), t.day)
+        t = live(24 * hour)
+        assertEquals(day(29) + 3, t.day)
+        assertEquals(listOf(DayChange(day(30), day(31), DayCause.MIDNIGHT), DayChange(day(31), day(29) + 3, DayCause.MIDNIGHT)), changes)
+    }
+
+    @Test fun premiere_ancre_en_1970_puis_heure_reseau_correction_sans_jour_enjambe() {
+        setPhone(100_000L)
+        assertEquals(0L, tick().day)
         live(hour)
         online = true
-        t = tick()
+        val t = tick()
         assertEquals(real, t.nowMs)
-        assertEquals("jour corrigé en arrière", day(29), t.day)
+        assertEquals(day(29), t.day)
+        val c = t.dayChange!!
+        assertEquals(DayChange(0L, day(29), DayCause.CORRECTION, real - (100_000L + hour)), c)
+        assertTrue(c.crossed.isEmpty())
         assertFalse(t.provisional)
-        assertEquals(DayChange(day(29) + 3, day(29), DayCause.REANCHOR), t.dayChange)
-        assertTrue(t.dayChange!!.crossed.isEmpty())
-        changes.clear()
-        t = live(9 * hour + min) // vrai 30 à 0 h 01
-        assertEquals(day(30), t.day)
-        t = live(24 * hour)
-        assertEquals(day(31), t.day)
-        assertEquals(listOf(DayChange(day(29), day(30), DayCause.MIDNIGHT), DayChange(day(30), day(31), DayCause.MIDNIGHT)), changes)
     }
 
-    @Test fun jour_provisoire_fini_au_premier_changement_de_jour_puis_le_jour_ne_recule_jamais() {
-        shift = 3 * dayMs // première ancre prise avec un téléphone en avance de 3 jours
-        assertEquals(day(29) + 3, tick().day)
-        var t = live(10 * hour + min, step = hour) // un minuit du téléphone : changement de jour émis
-        assertEquals(day(29) + 4, t.day)
-        assertFalse(t.provisional)
-        online = true
-        t = tick()
-        assertEquals(real, t.nowMs)
-        assertEquals("le jour de confiance ne recule plus", day(29) + 4, t.day)
-        assertFalse(t.coherent)
-        t = live(4 * dayMs, step = hour) // vrai 3 novembre à 0 h 01
-        assertEquals(day(29) + 5, t.day)
-        assertEquals("un seul changement de plus : quand la date rattrape le jour de confiance", 2, changes.size)
-    }
-
-    @Test fun premiere_ancre_en_1970_corrigee_apres_h() {
+    @Test fun premiere_ancre_en_1970_sans_reseau_corrigee_par_r4_apres_h() {
         setPhone(100_000L)
         assertEquals(0L, tick().day)
         shift = 0 // l'heure du téléphone devient juste, sans heure réseau
         assertEquals(0L, tick().day)
         var t = live(23 * hour + 50 * min)
         assertFalse(t.coherent)
+        assertTrue(t.provisional)
         t = live(10 * min)
         assertTrue(t.coherent)
+        assertFalse(t.provisional)
         assertEquals(real, t.nowMs)
         assertEquals(day(30), t.day)
-        assertEquals(DayCause.REANCHOR, t.dayChange!!.cause)
+        val c = t.dayChange!!
+        assertEquals(DayCause.CORRECTION, c.cause)
+        assertTrue(c.crossed.isEmpty())
+    }
+
+    @Test fun jour_provisoire_meme_jour_a_la_confirmation_aucun_changement() {
+        shift = hour
+        tick()
+        online = true
+        val t = tick()
+        assertEquals(real, t.nowMs)
+        assertFalse(t.provisional)
+        assertNull(t.dayChange)
     }
 
     // ---------- Heure réseau ----------
 
-    @Test fun heure_reseau_en_avant_reancrage_avec_jours_enjambes_sautes() {
-        shift = -3 * dayMs // première ancre prise avec un téléphone en retard de 3 jours
-        assertEquals(day(26), tick().day)
-        var t = live(10 * hour + min, step = hour) // un minuit du téléphone : le jour n'est plus provisoire
-        assertEquals(listOf(DayChange(day(26), day(27), DayCause.MIDNIGHT)), changes)
+    @Test fun heure_reseau_qui_saute_d_un_jour_dans_un_demarrage_deja_confirme_rien_avant_24_h() {
         online = true
-        t = tick()
+        tick()
+        live(min)
+        netShift = dayMs // l'heure réseau saute de +1 jour en 1 min
+        var t = tick()
         assertEquals(real, t.nowMs)
-        val c = t.dayChange!!
-        assertEquals(DayChange(day(27), day(30), DayCause.REANCHOR), c)
-        assertEquals(listOf(day(28), day(29)), c.crossed.toList())
+        assertEquals(day(29), t.day)
+        t = live(23 * hour + 50 * min)
+        assertEquals("heure de confiance = heure réelle", real, t.nowMs)
+        assertEquals(listOf(DayChange(day(29), day(30), DayCause.MIDNIGHT)), changes)
+        t = live(10 * min) // écart stable pendant 24 h : R4
+        assertEquals(real + dayMs, t.nowMs)
+        assertEquals(DayChange(day(30), day(31), DayCause.REANCHOR), t.dayChange)
+    }
+
+    @Test fun heure_reseau_qui_saute_de_3_jours_reancrage_apres_24_h_jours_enjambes_sautes() {
+        online = true
+        tick()
+        netShift = 3 * dayMs
+        tick()
+        live(23 * hour + 50 * min)
+        val c = live(10 * min).dayChange!!
+        assertEquals(DayChange(day(30), day(30) + 3, DayCause.REANCHOR), c)
+        assertEquals(listOf(day(31), day(31) + 1), c.crossed.toList())
         assertTrue(c.crossedSkipped)
+    }
+
+    @Test fun heure_reseau_qui_recule_dans_un_demarrage_deja_confirme_ignoree() {
+        online = true
+        tick()
+        netShift = -dayMs
+        val t = live(48 * hour, step = hour)
+        assertEquals(real, t.nowMs)
+        assertEquals(day(31), t.day)
+        assertTrue(changes.all { it.cause == DayCause.MIDNIGHT })
+    }
+
+    @Test fun heure_confirmee_en_retard_apres_redemarrage_l_heure_stagne_et_le_jour_ne_recule_pas() {
+        start()
+        shift = 3 * dayMs
+        tick()
+        var t = live(24 * hour) // R4 : l'heure de confiance passe 3 jours en avance
+        assertEquals(real + 3 * dayMs, t.nowMs)
+        val aheadDay = t.day
+        assertEquals(day(30) + 3, aheadDay)
+        reboot(min)
+        online = true
+        val floor = previousNow + 2 * min // borne basse
+        t = tick()
+        assertFalse(t.unconfirmed)
+        assertEquals("l'ancre est posée sur l'heure réseau", real, t.anchor.wallMs)
+        assertEquals("l'heure de confiance ne recule pas", floor, t.nowMs)
+        assertEquals(aheadDay, t.day)
+        changes.clear()
+        t = live(2 * dayMs, step = hour)
+        assertEquals("elle stagne", floor, t.nowMs)
+        assertTrue(changes.isEmpty())
+        t = live(dayMs + hour, step = hour)
+        assertEquals("puis l'heure réseau l'a rattrapée", real, t.nowMs)
+        assertEquals(TrustedClock.dayOf(real, paris), t.day)
     }
 
     @Test fun heure_reseau_disponible_l_heure_du_telephone_ne_compte_plus() {
@@ -755,15 +888,19 @@ class TrustedClockTest {
 
     @Test fun ancre_encodee_puis_decodee_identique() {
         val anchors = listOf(
-            TrustedAnchor(at(29, 14, 0), 5_000_000L, 97, "Europe/Paris", day(29), 5_000_000L),
-            TrustedAnchor(at(29, 14, 0), 0L, null, "America/Argentina/Buenos_Aires", day(29), 7_200_000L, -45_000L, 86_400_000L, at(29, 15, 0), true, false),
-            TrustedAnchor(-5L, 12L, 0, "UTC", -1L, 12L, 0L, null, 3L, false, true),
+            TrustedAnchor(at(29, 14, 0), 5_000_000L, 97, "Europe/Paris", day(29), 5_000_000L, at(29, 14, 0)),
+            TrustedAnchor(
+                wallMs = at(29, 14, 0), elapsedMs = 0L, bootCount = null, zoneId = "America/Argentina/Buenos_Aires", trustedDay = day(29),
+                lastElapsedMs = 7_200_000L, lastNowMs = at(29, 16, 0), driftScaled = -45_000L, aheadOffsetMs = 86_400_000L,
+                aheadSinceMs = at(29, 15, 0), unconfirmed = true, provisional = false, networkConfirmed = true,
+            ),
+            TrustedAnchor(-5L, 12L, 0, "UTC", -1L, 12L, -5L, 0L, null, 3L, false, true, false),
         )
         for (a in anchors) assertEquals(a, TrustedAnchor.decode(a.encode()))
     }
 
     @Test fun ancre_relue_meme_suite_que_l_ancre_d_origine() {
-        tick()
+        start()
         shift = 2 * dayMs
         live(hour)
         val saved = anchor!!
@@ -789,7 +926,7 @@ class TrustedClockTest {
 
     @Test fun restauration_sur_un_autre_telephone() {
         elapsed = 50 * dayMs
-        tick() // téléphone A, le 29 à 14 h
+        start() // téléphone A, le 29 à 14 h
         // Téléphone B le lendemain : autre numéro de démarrage, autre elapsedRealtime.
         real = at(30, 10, 0)
         elapsed = hour
@@ -800,7 +937,7 @@ class TrustedClockTest {
         assertEquals(day(29), t.day)
         online = true
         t = tick()
-        assertEquals(day(30), t.day)
+        assertEquals(DayChange(day(29), day(30), DayCause.REBOOT), t.dayChange)
         assertEquals(real, t.nowMs)
         assertEquals(3, t.anchor.bootCount)
     }
