@@ -798,14 +798,98 @@ class TrustedClockTest {
         assertTrue(c.crossed.isEmpty())
     }
 
-    @Test fun jour_provisoire_meme_jour_a_la_confirmation_aucun_changement() {
-        shift = hour
+    @Test fun q24_jour_provisoire_corrige_de_3_h_dans_le_meme_jour_aucun_changement_de_jour_mais_correctionMs() {
+        shift = 3 * hour // première ancre : le téléphone affiche 17 h au lieu de 14 h
+        assertNull(tick().correctionMs)
+        assertNull(live(10 * min).correctionMs)
+        online = true
+        var t = tick()
+        assertEquals(real, t.nowMs)
+        assertFalse(t.provisional)
+        assertNull("même jour : aucun changement de jour", t.dayChange)
+        assertEquals("l'écart est quand même transmis", -3 * hour, t.correctionMs)
+        t = live(10 * min)
+        assertNull("une seule fois", t.correctionMs)
+    }
+
+    @Test fun q24_jour_provisoire_confirme_dans_la_tolerance_pas_de_correctionMs() {
+        shift = 90 * sec
         tick()
         online = true
         val t = tick()
-        assertEquals(real, t.nowMs)
         assertFalse(t.provisional)
         assertNull(t.dayChange)
+        assertNull(t.correctionMs)
+    }
+
+    @Test fun q24_correction_avec_changement_de_jour_meme_ecart_des_deux_cotes() {
+        shift = 30 * dayMs
+        tick()
+        online = true
+        val t = tick()
+        assertEquals(DayChange(day(29) + 30, day(29), DayCause.CORRECTION, -30 * dayMs), t.dayChange)
+        assertEquals(-30 * dayMs, t.correctionMs)
+    }
+
+    @Test fun q21_avant_l_api_33_jour_provisoire_corrige_depuis_l_heure_du_telephone() {
+        api = 32
+        autoTime = false
+        shift = 3 * dayMs // première ancre sans « Heure automatique » : jour provisoire, 3 jours en avance
+        var t = tick()
+        assertTrue(t.provisional)
+        assertEquals(day(29) + 3, t.day)
+        live(hour)
+        autoTime = true
+        shift = 5 * min // réglage réactivé : le téléphone corrige son heure (à 5 min près)
+        t = tick()
+        assertFalse(t.provisional)
+        assertEquals("on repart de l'heure du téléphone", real + 5 * min, t.nowMs)
+        assertEquals(day(29), t.day)
+        val c = t.dayChange!!
+        assertEquals(DayChange(day(29) + 3, day(29), DayCause.CORRECTION, 5 * min - 3 * dayMs), c)
+        assertTrue(c.crossed.isEmpty())
+    }
+
+    @Test fun q22_ancre_provisoire_redemarrage_puis_heure_reseau_3_jours_plus_tard_correction_sans_jour_enjambe() {
+        assertTrue(tick().provisional)
+        reboot(3 * dayMs) // vrai 1er novembre à 14 h 02
+        online = true
+        val t = tick()
+        assertFalse(t.unconfirmed)
+        assertFalse(t.provisional)
+        assertEquals(real, t.nowMs)
+        val c = t.dayChange!!
+        assertEquals("CORRECTION, pas REBOOT", DayChange(day(29), day(29) + 3, DayCause.CORRECTION, 3 * dayMs), c)
+        assertTrue("aucun jour enjambé", c.crossed.isEmpty())
+        assertFalse(c.crossedSkipped)
+    }
+
+    @Test fun q23_ancre_provisoire_redemarrage_telephone_a_2_min_pres_de_la_borne_basse() {
+        assertTrue(tick().provisional)
+        reboot(90 * sec)
+        val t = tick()
+        assertFalse("±2 min : fin de unconfirmed", t.unconfirmed)
+        assertTrue("mais le jour reste provisoire", t.provisional)
+        assertEquals(real, t.nowMs)
+        assertNull(t.dayChange)
+        assertNull(t.correctionMs)
+    }
+
+    @Test fun q25_redemarrage_pendant_une_stagnation_l_heure_repart_de_l_heure_figee() {
+        start()
+        shift = 3 * dayMs
+        tick()
+        live(24 * hour) // R4 : l'heure de confiance passe 3 jours en avance
+        reboot(min)
+        online = true
+        val frozen = tick().nowMs // heure réseau en retard de 3 jours : l'heure de confiance stagne
+        assertEquals(frozen, live(hour).nowMs)
+        reboot(10 * min) // second redémarrage, pendant la stagnation
+        val t = tick()
+        assertEquals("heure figée + temps depuis le démarrage", frozen + 2 * min, t.nowMs)
+        assertFalse(t.unconfirmed)
+        assertEquals("l'ancre reste posée sur l'heure réseau", real, t.anchor.wallMs)
+        assertEquals("puis elle stagne de nouveau", frozen + 2 * min, live(hour).nowMs)
     }
 
     // ---------- Heure réseau ----------

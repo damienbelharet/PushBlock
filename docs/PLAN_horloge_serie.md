@@ -283,7 +283,7 @@ Prises par Damien à la validation du plan ; elles priment sur le reste du texte
   5. **Q21** : oui, gardé (avant l'API 33, la première confirmation d'un jour provisoire repart aussi de l'heure du téléphone).
   6. **Point 5 de Gemini** (téléphone éteint en soirée hors ligne = jour vécu, validable) : rien n'est fait (§13).
 
-## 13. Phase 2 : questions Q12 à Q21 tranchées (15/11), et ce qui reste ouvert
+## 13. Phase 2 : questions Q12 à Q25 tranchées (15/11)
 
 Module `time/TrustedClock.kt` : `TrustedClock.advance(ancre ou null, lecture)` → heure et jour de confiance, cohérence, `unconfirmed`, `provisional`, changement de jour (cause `MIDNIGHT` / `REBOOT` / `REANCHOR`, jours enjambés, sautés ou non).
 
@@ -312,16 +312,18 @@ Conséquences des dernières corrections, constatées par les tests :
 - Une heure confirmée en retard fait **stagner** `nowMs` (jusqu'à plusieurs jours si l'heure de confiance avait pris de l'avance) : pendant ce temps `nowMs` ne mesure plus les durées.
 - Dans un démarrage déjà confirmé par le réseau, une heure réseau en arrière est ignorée jusqu'au redémarrage suivant.
 
-Questions ouvertes (posées à l'arrêt du 15/11, après les dernières corrections) :
-- **Q22. Jour provisoire ET redémarrage non confirmé.** La correction 1 de la première liste dit « jours entre la borne basse et l'heure confirmée = `REBOOT` (sautés) », la correction 3 dit « `CORRECTION`, sans jour enjambé ». Quand l'ancre est à la fois `provisional` et `unconfirmed`, le code émet `CORRECTION`. À trancher.
-- **Q23. Confirmation à ±2 min (Q20) et jour provisoire.** Le code met fin à `unconfirmed` mais pas à `provisional` (l'heure du téléphone qui confirme vient de la même source que l'ancre provisoire). À confirmer.
-- **Q24. Jour provisoire confirmé sans changement de jour.** Si l'heure est corrigée de quelques heures dans le même jour, aucun `DayChange` n'est émis : `correctionMs` n'est pas transmis. La phase 3 en a-t-elle besoin pour décaler les instants stockés ?
-- **Q25. Durées pendant la stagnation.** Grâce et joker mesurés sur `nowMs` ne s'écouleraient plus tant que l'heure stagne. Faut-il les mesurer sur `elapsedRealtime` en phase 3 ? Et après un redémarrage pendant une stagnation, la borne basse repart de l'heure qui stagnait (application littérale de « dernière heure de confiance ») : à confirmer.
+Passe finale (décisions de Damien, 15/11) : plus aucune question ouverte sur la phase 2.
+- **Q22 (ancre provisoire ET non confirmée)** : tranchée. `CORRECTION` gardé, aucun jour enjambé.
+- **Q23 (confirmation à ±2 min et jour provisoire)** : confirmé. ±2 min met fin à `unconfirmed`, pas à `provisional`.
+- **Q24 (jour provisoire confirmé sans changement de jour)** : tranchée. `TrustedTime.correctionMs` (`Long?`) est non nul seulement à l'avancement où un jour provisoire est confirmé avec un écart de plus de `TOLERANCE_MS`, même sans changement de jour. `DayChange.correctionMs` reste.
+- **Q25 (stagnation)** : tranchée. Grâce et joker sont mesurés sur `elapsedRealtime` en phase 3 ; après un redémarrage pendant une stagnation, la borne basse repart de la dernière heure de confiance (code inchangé).
 
 ## 14. À faire en phases 3 et 4 (décidé le 15/11)
 
-- **Sur `CORRECTION`** : déplacer (fusionner) les lignes de stats, les limites du jour et les entrées d'XP du jour provisoire vers le vrai jour ; décaler les instants stockés (`graceUntil`, `countedUntil`) de `correctionMs`.
+- **Sur `CORRECTION`** : déplacer (fusionner) les lignes de stats, les limites du jour et les entrées d'XP du jour provisoire vers le vrai jour ; décaler les instants stockés (`graceUntil`, `countedUntil`) de `TrustedTime.correctionMs` (présent aussi quand le jour ne change pas).
 - **Pendant `provisional`** : pas de clôture de jour ni d'XP de jour.
 - **Jours enjambés** : traités comme une plage (aucune ligne par jour).
 - **P10 en deux tests précis** : service coupé (même démarrage) = série 1 ; téléphone éteint = série 2.
 - **Inverser `XpStorageTest`** (P6 B).
+- **Série** : elle part du premier jour confirmé ; les jours d'avant (jour provisoire) ne sont ni ratés ni sautés.
+- **Grâce et joker** : mesurés sur `elapsedRealtime`, pas sur l'heure de confiance (qui peut stagner).

@@ -142,6 +142,11 @@ data class TrustedTime(
     val provisional: Boolean,
     /** Non nul seulement à l'avancement où le jour de confiance change. */
     val dayChange: DayChange?,
+    /**
+     * Non nul seulement à l'avancement où un jour provisoire est confirmé avec un écart de plus de [TrustedClock.TOLERANCE_MS],
+     * même sans changement de jour : heure confirmée − heure de confiance d'avant (ms, signé).
+     */
+    val correctionMs: Long? = null,
 )
 
 object TrustedClock {
@@ -254,10 +259,12 @@ object TrustedClock {
         val now: Long
         val day: Long
         val change: DayChange?
+        var correctionMs: Long? = null
         if (strong && wasProvisional) {
             // Première confirmation d'un jour provisoire : seul cas où l'heure et le jour de confiance peuvent reculer.
             now = est
             day = dayOf(now, r.zone)
+            if (abs(est - before) > TOLERANCE_MS) correctionMs = est - before
             change = if (day != a.trustedDay) DayChange(a.trustedDay, day, DayCause.CORRECTION, est - before) else null
         } else {
             // L'heure de confiance ne recule jamais : une heure confirmée en retard pose l'ancre, l'heure de confiance stagne
@@ -278,7 +285,7 @@ object TrustedClock {
             provisional = a.provisional && !strong,
         )
         val coherent = if (network != null) abs(r.wallMs - est) <= TOLERANCE_MS else accepted
-        return TrustedTime(a, now, day, coherent, a.unconfirmed, a.provisional, change)
+        return TrustedTime(a, now, day, coherent, a.unconfirmed, a.provisional, change, correctionMs)
     }
 
     /** Le budget d'écart se reconstitue d'une unité par ms de temps réel : exact, donc indépendant de la fréquence des avancements. */
