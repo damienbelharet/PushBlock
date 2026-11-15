@@ -133,7 +133,8 @@ class ReproMinuteurTest {
     /**
      * Téléphone éteint 3 min après un démarrage, redémarré dans la nuit, déverrouillé le matin 6 h après ce démarrage :
      * elapsedRealtime (6 h) dépasse le dernier sauvegardé (3 min), le redémarrage n'est pas reconnu.
-     * Attendu : nouveau jour (avec la décision Q2 du 15/11 : dès que le jour est confirmé, ici supposé confirmé).
+     * Attendu (décision du 15/11) : nouveau jour par la borne basse, sans confirmation : la dernière heure de confiance (29 à 21 h)
+     * plus les 6 h écoulées depuis le démarrage donnent le 30 à 3 h, minuit est donc réellement passé.
      */
     @Ignore("P11 — corrigé en phase 3")
     @Test fun p11_redemarrage_avec_elapsed_plus_grand_est_reconnu() {

@@ -121,10 +121,10 @@ Il y a donc **deux sources du jour** (le minuteur, fuseau figé ; `LocalDate.now
 **P11 — Redémarrage non reconnu : minuit refusé, bloqué à tort toute la journée (nouveau)**
 - Où : `usage/UsageTimer.kt:202` (un redémarrage n'est reconnu que si `elapsedRealtime` est plus petit que le dernier sauvegardé).
 - Scénario : le téléphone s'éteint 3 min après un démarrage (batterie vide). Il redémarre dans la nuit sur le chargeur ; déverrouillage le matin, 6 h après ce démarrage. `elapsedRealtime` (6 h) dépasse le dernier sauvegardé (3 min) : pas vu comme un redémarrage ; écart mural de 10 h contre 6 h : « horloge modifiée ». Le jour est adopté sans remise à zéro.
-- Attendu (reformulé le 15/11 avec Q2) : le redémarrage est reconnu ; nouveau jour, cumuls à 0 et jokers rechargés **dès que le jour est confirmé** (heure réseau à partir de l'API 33, « Heure automatique » avant). Tant qu'il ne l'est pas : rien n'est remis à zéro.
+- Attendu (reformulé le 15/11, borne basse) : le redémarrage est reconnu ; nouveau jour, cumuls à 0 et jokers rechargés **par la borne basse, sans confirmation** : dernière heure de confiance (21 h) + 6 h écoulées depuis le démarrage = 3 h le lendemain, minuit est réellement passé.
 - Actuel : cumuls, blocage, jokers et plafond de la veille gardés jusqu'au minuit suivant. Pour se débloquer il faut un défi de blocage : **jour raté, série cassée à tort**.
-- Versant triche (même cause, sens inverse) : date avancée d'un jour puis redémarrage. `elapsedRealtime` baisse, le changement de jour est accepté : cumuls à 0, applis débloquées, jokers et plafond rechargés. Attendu : rien de remis à zéro sans confirmation. Test `p11_redemarrage_date_avancee_non_confirmee_ne_remet_rien_a_zero` (vu rouge le 15/11, ignoré jusqu'à la phase 3).
-- Correction : numéro de démarrage (`Settings.Global.BOOT_COUNT`) dans l'ancre ; jour « à confirmer » après un redémarrage.
+- Versant triche (même cause, sens inverse) : date avancée d'un jour puis redémarrage. `elapsedRealtime` baisse, le changement de jour est accepté : cumuls à 0, applis débloquées, jokers et plafond rechargés. Attendu : rien de remis à zéro (la borne basse n'a pas passé minuit, l'heure du téléphone est ignorée). Test `p11_redemarrage_date_avancee_non_confirmee_ne_remet_rien_a_zero` (vu rouge le 15/11, ignoré jusqu'à la phase 3).
+- Correction : numéro de démarrage (`Settings.Global.BOOT_COUNT`) dans l'ancre ; après un redémarrage, heure de confiance = borne basse jusqu'à confirmation (R8).
 
 **P12 — Le temps gagné au défi libre n'entre pas dans la validation du jour (F9)**
 - Où : `home/HomeLogic.kt:152` (temps brut de la ligne contre la limite) ; le blocage, lui, utilise le cumul diminué (`usage/UsageTimer.kt:369-376`).
@@ -175,7 +175,7 @@ Un module pur, `time/TrustedClock` (aucun Android, horloges en paramètre), **se
 - R5. **Le jour de confiance ne recule jamais** ; un jour n'est clos qu'une fois ; toute écriture de stats se fait sous le jour de confiance (P5, P17).
 - R6. Fuseau lu à chaque avancement. Date du nouveau fuseau adoptée si elle est en avant, ignorée si elle est en arrière. Gain total d'un aller-retour borné à un décalage du début de journée (P2, P19).
 - R7. L'XP est datée de l'heure et du jour de confiance ; `XpClock` disparaît, son repère devient la première ancre. Les pompes réelles sont toujours créditées (P6).
-- R8. Numéro de démarrage : `Settings.Global.BOOT_COUNT` en source principale, baisse d'`elapsedRealtime` en secours si la lecture échoue. Numéro différent : redémarrage certain (P11). Heure avant l'ancre : incohérente. Heure après l'ancre (date en avant) : **aucune remise à zéro** (cumuls, jokers, plafond, assouplissements) tant que le nouveau jour n'est pas confirmé (Q2, §12). Le défi de blocage reste toujours possible.
+- R8 (réécrit le 15/11, §12). Redémarrage = numéro de démarrage (`Settings.Global.BOOT_COUNT`) différent **ou** baisse d'`elapsedRealtime` (les deux tests, même quand le numéro est lisible) (P11). Après un redémarrage, que l'heure du téléphone soit avant ou après l'ancre : heure de confiance = **borne basse** = dernière heure de confiance + temps depuis le démarrage ; l'heure du téléphone est ignorée jusqu'à confirmation (heure réseau à partir de l'API 33, « Heure automatique » avant, ou R4 en avant). D'ici là le jour avance sur la borne basse (vrais minuits). À la confirmation on passe à l'heure confirmée ; les jours entre la borne basse et l'heure confirmée sont **sautés**. Le défi de blocage reste toujours possible.
 
 ## 6. État d'un jour : validé, raté, sauté
 
@@ -201,7 +201,7 @@ Dans les trois cas : garde « déjà crédité » (scénario D), crédit en atte
 
 Chaque phase finit par un **ARRÊT** avec un tableau « scénario / attendu / obtenu ». Captures et mesures (±5 %, ×1,0 / 1,3 / 1,5 / 2,0) seulement quand un écran change (phases 5 et 6). Suite complète par `/suite-tests` à chaque arrêt (sauf phase 2 : seulement `TrustedClockTest` et `ReproMinuteurTest`).
 
-**Ordre (décidé le 15/11) : 0 (validée), 2 (faite le 15/11, en attente), 1, puis 3 à 6.**
+**Ordre (décidé le 15/11) : 0 (validée), 2 (faite puis corrigée le 15/11, en attente), 1, puis 3 à 6.**
 
 - **Phase 0 — Reproduire.** Tests rouges sur le code actuel pour P1, P2, P3, P4, P6, P7, P8, P9, P10 (selon Q4 modifié), P11, P13. Chaque test est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec. Vérifications : `BOOT_COUNT` lisible sans permission, fuseau par défaut d'un processus vivant, `SystemClock.currentNetworkTimeClock()` (Q2). **ARRÊT** : liste des tests rouges, problèmes confirmés ou retirés.
 - **Phase 1 — Pertes de données, sans horloge.** P4 (fusion au chargement), P9 (écrire puis publier, rattrapage au chargement, erreurs), P20, P18, P23. **ARRÊT.**
@@ -251,7 +251,7 @@ Tous en JVM, purs, avec horloge murale, `elapsedRealtime`, numéro de démarrage
 Prises par Damien à la validation du plan ; elles priment sur le reste du texte.
 
 - **Q1** : un jour sauté ne compte pas et ne casse pas la série.
-- **Q2 (modifiée)** : après un redémarrage avec une date en avant, **aucune remise à zéro** (cumuls, jokers, plafond, assouplissements) tant que le nouveau jour n'est pas confirmé. Confirmation : heure réseau (`SystemClock.currentNetworkTimeClock()`, API 33+) ; avant l'API 33 : « Heure automatique activée » accepté, trou connu noté (heure avancée + heure auto activée en mode avion + redémarrage). Le défi de blocage reste toujours possible : personne n'est enfermé.
+- **Q2 (modifiée ; REMPLACÉE le 15/11 par la correction 1 de la phase 2, plus bas : borne basse)** : après un redémarrage avec une date en avant, **aucune remise à zéro** (cumuls, jokers, plafond, assouplissements) tant que le nouveau jour n'est pas confirmé. Confirmation : heure réseau (`SystemClock.currentNetworkTimeClock()`, API 33+) ; avant l'API 33 : « Heure automatique activée » accepté, trou connu noté (heure avancée + heure auto activée en mode avion + redémarrage). Le défi de blocage reste toujours possible : personne n'est enfermé.
 - **Q3** : choix par défaut (une tolérance de 2 min, budget d'écart cumulé de 5 min par 24 h, H = 24 h).
 - **Q4 (modifiée)** : téléphone éteint (numéro de démarrage changé) ou jours enjambés = sauté. Service d'accessibilité coupé alors que le téléphone était allumé (même démarrage) = **raté** (sinon joker de série gratuit, contraire à la décision 3). Coupure partielle d'un jour : notée dans la ligne, traitée plus tard.
 - **Q5 (modifiée) et R4** : en arrière, on ne réancre jamais sur l'heure du téléphone : l'heure de confiance reste ancre + temps écoulé, les jours changent au vrai minuit, les cumuls repartent normalement. Réancrage en arrière seulement sur l'heure réseau ou au redémarrage suivant. En avant : R4 inchangé.
@@ -261,21 +261,39 @@ Prises par Damien à la validation du plan ; elles priment sur le reste du texte
 - **Q9** : choix par défaut (plancher d'XP en phase 1).
 - **Q10** : choix par défaut (figé = définitif).
 - **Q11** : `docs/AUDIT_xp_serie.md` supprimé le 15/11.
-- **R8** : `Settings.Global.BOOT_COUNT` en source principale, baisse d'`elapsedRealtime` en secours si la lecture échoue.
+- **R8** : redémarrage = `Settings.Global.BOOT_COUNT` différent **ou** baisse d'`elapsedRealtime` (les deux, même quand le numéro est lisible : plus sûr).
 - **P12 / option A** : l'usage brut n'est jamais modifié ; le temps gagné réellement appliqué est stocké à part, par appli et par jour ; la validation compare usage brut ≤ limite + gagné (même comparateur qu'aujourd'hui).
 - **§6 stockage** : `split('|', limit = 6)`, nouveau champ lu seulement si `f.size >= 6` ; test qui relit une ancienne ligne à 5 morceaux et une nouvelle à 6 (applis éligibles intactes).
 - **Phase 0** : chaque test de reproduction est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec.
 - **Phase 6** : le service d'accessibilité de la release 1.0.0 est désactivé par Damien pendant les essais d'heure.
 - **Validation de la phase 0 (15/11)** : P11 reformulé (attendu soumis à la confirmation du jour, versant triche ajouté) ; scénario E de P8 retiré (l'option A le règle) ; scénario C de P3 fusionné avec A. Ordre des phases : 0, 2, 1, puis 3 à 6.
+- **Corrections de la phase 2 (15/11, après relecture Claude + Gemini)** ; elles remplacent Q2 (modifiée) ci-dessus et l'ancienne lecture de Q5 au redémarrage :
+  1. **Redémarrage** : toujours la borne basse (dernière heure de confiance + temps vu avant l'arrêt depuis l'ancre + temps depuis le démarrage), `unconfirmed`, heure du téléphone ignorée jusqu'à confirmation. Pendant ce temps le jour avance sur la borne basse (`MIDNIGHT`). À la confirmation : heure confirmée, jours entre les deux `REBOOT` (sautés). R4 en avant (écart stable 24 h) vaut confirmation sans réseau.
+  2. **Avant l'API 33** : la confirmation par « Heure automatique » repart de l'heure du téléphone, jamais de l'heure de confiance. Seul trou connu : mode avion.
+  3. **Première ancre sans heure réseau** : jour provisoire ; la première confirmation peut le corriger, en arrière aussi, tant qu'aucun changement de jour n'a été émis.
+  4. **Budget** : reconstitution indépendante de la fréquence des avancements.
+  5. **Fuseau** : R6 inchangé (décalage borné accepté, journée longue vers l'ouest).
+  6. **R8** : numéro différent OU baisse d'`elapsedRealtime`.
+  7. **P11 honnête** : nouveau jour par la borne basse, sans confirmation.
 
-## 13. Phase 2 : choix d'écriture et questions ouvertes (15/11)
+## 13. Phase 2 : questions Q12 à Q18 tranchées (15/11), et ce qui reste ouvert
 
-Module `time/TrustedClock.kt` : `TrustedClock.advance(ancre ou null, lecture)` → heure et jour de confiance, cohérence, jour « à confirmer », changement de jour (cause `MIDNIGHT` / `REBOOT` / `REANCHOR`, jours enjambés, sautés ou non). Rien n'est tranché ici : chaque point est ce que le code fait aujourd'hui, à confirmer par Damien.
+Module `time/TrustedClock.kt` : `TrustedClock.advance(ancre ou null, lecture)` → heure et jour de confiance, cohérence, `unconfirmed`, `provisional`, changement de jour (cause `MIDNIGHT` / `REBOOT` / `REANCHOR`, jours enjambés, sautés ou non).
 
-- **Q12. Redémarrage sans date en avant.** Le plan ne bloque les remises à zéro que pour une « date en avant ». Régler 23 h 59 du même jour, redémarrer, attendre une minute passerait. Écrit : après **tout** redémarrage, le jour de confiance ne change pas tant que l'heure n'est pas confirmée.
-- **Q13. API 33+ sans heure réseau.** Un téléphone jamais en ligne après un redémarrage garde le même jour indéfiniment (défi de blocage toujours possible). Faut-il une sortie (24 h de temps réel dans le même démarrage, « Heure automatique »…) ?
-- **Q14. R8 contre Q5.** R8 : « heure avant l'ancre : incohérente » ; Q5 : « réancrage en arrière au redémarrage suivant ». Écrit : au redémarrage, heure du téléphone **après l'ancre** (dernier point cohérent) : on repart de l'heure du téléphone, même si elle est en arrière de l'heure de confiance (le jour ne recule pas) ; **avant l'ancre** : incohérente, heure de confiance = dernière heure de confiance + temps depuis le démarrage.
-- **Q15. Heure réseau.** Écrit : quand elle existe (API 33+), elle fait autorité à chaque lecture, en avant comme en arrière, pas seulement pour confirmer un jour.
-- **Q16. Budget de 5 min par 24 h.** Écrit : écart **net** (signé : +2 min puis −2 min = 0), reconstitué linéairement ; budget dépassé = incohérente. Autre lecture possible : somme des valeurs absolues.
-- **Q17. « Écart stable » (R4).** Écrit : l'écart reste à ±2 min de sa valeur de départ pendant 24 h de temps réel ; sinon H repart.
-- **Q18. Jours enjambés.** Écrit : seuls les jours strictement entre l'ancien et le nouveau jour sont signalés ; le jour en cours au moment du saut ne l'est pas. Un jour resté « à confirmer » plusieurs jours avec le téléphone allumé est signalé `REBOOT` (sauté) à la confirmation. À regarder en phase 4.
+- **Q12 (redémarrage sans date en avant)** : tranchée par la borne basse. L'heure du téléphone est ignorée après tout redémarrage ; 23 h 59 + redémarrage ne donne rien.
+- **Q13 (API 33+ sans heure réseau)** : tranchée. Le jour avance sur la borne basse ; R4 en avant confirme après 24 h de temps réel.
+- **Q14 (R8 contre Q5)** : tranchée. Plus de distinction avant / après l'ancre : borne basse dans tous les cas.
+- **Q15 (heure réseau)** : gardé. Elle fait autorité à chaque lecture (API 33+), en avant comme en arrière.
+- **Q16 (budget)** : gardé. Écart net signé ; reconstitution exacte (une unité par ms, `driftScaled`).
+- **Q17 (écart stable)** : gardé. ±2 min autour de la valeur de départ pendant 24 h de temps réel.
+- **Q18 (jours enjambés)** : seuls les jours strictement entre l'ancien et le nouveau jour sont signalés. Le cas « à confirmer plusieurs jours » disparaît : ces jours passent en `MIDNIGHT` sur la borne basse.
+
+Conséquences des décisions, constatées par les tests (pas des choix du code) :
+- Triche « date +1 j, redémarrage, hors ligne » (API 33+) : rien avant le vrai minuit ; après 24 h de temps réel, R4 confirme et le jour saute d'un cran (`REBOOT`), comme R4 dans un même démarrage.
+- Nuit éteinte puis hors ligne : le nouveau jour commence en retard (minuit de la borne basse), puis l'heure est rattrapée 24 h plus tard par R4 (changement de jour en pleine journée).
+- Q4 (« téléphone éteint = sauté ») : hors ligne, le premier jour franchi par la borne basse est `MIDNIGHT` (non sauté) alors que le téléphone était éteint ; seuls les jours entre la borne basse et l'heure confirmée sont sautés.
+
+Questions ouvertes (posées à l'arrêt du 15/11) :
+- **Q19. Correction en arrière d'un jour provisoire** : le code émet un `DayChange` avec `to < from` (cause `REANCHOR`, aucun jour enjambé). Faut-il l'émettre, et que fait la phase 3 de ce qui a été écrit sous le jour provisoire ?
+- **Q20. Pendant `unconfirmed`** : l'heure du téléphone est ignorée même quand elle est à moins de 2 min de la borne basse ; tout écart en avant, même d'une seconde, confirme après 24 h (R4) ; un téléphone en arrière de la borne basse n'est jamais confirmé sans heure réseau. Application littérale de la correction 1 : à confirmer.
+- **Q21. Jour provisoire avant l'API 33** : la correction 2 (repartir de l'heure du téléphone) est aussi appliquée à la première confirmation d'un jour provisoire par « Heure automatique ». À confirmer.
