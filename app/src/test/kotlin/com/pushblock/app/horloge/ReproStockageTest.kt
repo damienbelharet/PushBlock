@@ -35,7 +35,6 @@ import org.robolectric.annotation.Config
 class ReproStatsChargementTest {
     @After fun clean() = StatsRepository.resetForTest()
 
-    @Ignore("P4 — corrigé en phase 1")
     @Test fun p4_chargement_fusionne_le_disque_et_la_memoire() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val today = StatsRepository.todayEpoch()
@@ -96,14 +95,14 @@ class ReproXpPublieeTest {
     @Before fun setUp() = runBlocking { clearJourney(ctx); XpRepository.resetForTest() }
     @After fun clean() = runBlocking { clearJourney(ctx); XpRepository.resetForTest() }
 
-    @Ignore("P9 — corrigé en phase 1")
     @Test fun p9_xp_affichee_jamais_perdue_au_redemarrage() = runBlocking {
         val ledger = LedgerTueAvantEcriture()
         XpRepository.ensureLoaded(ctx, today = 600, ledger = ledger)
         val inputs = XpInputs(StatsData(), 600, emptyMap(), false, 50)
         XpRepository.recordChallenge(ctx, free = true, reps = 30, atMs = System.currentTimeMillis(), inputs = inputs)
+        XpRepository.flush() // phase 1 : l'XP est publiée après son écriture
         val shown = XpRepository.state.value.totalXp
-        XpRepository.flush()
+        assertTrue("XP affichée ($shown) > 0", shown > 0)
         XpRepository.resetForTest() // processus tué puis relancé
         ledger.drop = false
         XpRepository.ensureLoaded(ctx, today = 600, ledger = ledger)

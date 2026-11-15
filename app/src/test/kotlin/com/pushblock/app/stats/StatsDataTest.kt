@@ -157,4 +157,26 @@ class StatsDataTest {
         assertEquals(frozen, again)
         assertEquals(frozen, StatsData.decode(frozen.encode()))
     }
+
+    /** P4 : le disque et ce qui a été compté pendant le chargement sont fusionnés jour par jour (rien de perdu, rien de compté deux fois). */
+    @Test fun p4_merge_sums_day_by_day_and_keeps_the_frozen_verdict() {
+        val f = FrozenDay(1L, mapOf(ig to 900_000L), 50, true, setOf(ig))
+        val disk = StatsData()
+            .addUsage(today - 10, ig, 420_000).addUsage(today, ig, 60_000).addChallenge(today, 10, atMs = 2_000)
+            .let { StatsData(it.days + (today - 10 to it.days.getValue(today - 10).copy(frozen = f))) }
+        val mem = StatsData().addScreenTime(today, tt, 1_000).addUsage(today, ig, 5_000).addFreeChallenge(today, 20, 5, atMs = 1_000)
+        val merged = disk.mergedWith(mem)
+        assertEquals(disk.days[today - 10], merged.days[today - 10])
+        val d = merged.days.getValue(today)
+        assertEquals(65_000L, d.usageMs)
+        assertEquals(mapOf(ig to 65_000L), d.perApp)
+        assertEquals(1_000L, d.screenMs)
+        assertEquals(30, d.pushUps)
+        assertEquals(1, d.challenges)
+        assertEquals(1, d.freeChallenges)
+        assertEquals(listOf(ChallengeEntry(1_000, 20), ChallengeEntry(2_000, 10)), d.challengeLog)
+        assertEquals(merged, StatsData.decode(merged.encode()))
+        assertEquals(disk, disk.mergedWith(StatsData()))
+        assertEquals(mem, StatsData().mergedWith(mem))
+    }
 }

@@ -10,6 +10,7 @@ import org.junit.Test
 
 class XpRebuildTest {
     private val frozen = FrozenDay(0, emptyMap(), 50, true, setOf("ig"))
+    private val empty = XpLedgerView(emptyList())
 
     private fun ctx(stats: StatsData, today: Long) = XpContext(stats, today, emptyMap(), false, 50, 50, startDay = 0)
 
@@ -50,7 +51,7 @@ class XpRebuildTest {
                 101L to DayStats(frozen = frozen),
             ),
         )
-        val rebuilt = XpRebuild.fromHistory(stats, fromDay = 100, ctx = ctx(stats, 103))
+        val rebuilt = XpRebuild.fromHistory(stats, fromDay = 100, ctx = ctx(stats, 103), ledger = empty)
 
         // même chose en direct, défi par défi, avec les mêmes instants
         var live = XpLedgerView(emptyList())
@@ -73,7 +74,7 @@ class XpRebuildTest {
         val stats = StatsData(
             mapOf(100L to DayStats(freeChallenges = 1, freePushUps = 30, pushUps = 30, challengeLog = listOf(ChallengeEntry(t1, 30)), frozen = frozen)),
         )
-        val rebuilt = XpRebuild.fromHistory(stats, 100, ctx(stats, 102))
+        val rebuilt = XpRebuild.fromHistory(stats, 100, ctx(stats, 102), empty)
         val live = XpLedgerView(rebuilt)
         assertTrue(XpEngine.repetitions(live, true, 30, t1, 100) == null) // le défi est déjà là
         assertTrue(XpEngine.catchUp(live, ctx(stats, 102), 0).isEmpty())
@@ -81,6 +82,21 @@ class XpRebuildTest {
 
     @Test fun rebuildIgnoresDaysBeforeTheStartDay() {
         val stats = StatsData(mapOf(90L to DayStats(frozen = frozen, challengeLog = listOf(ChallengeEntry(5, 10)), pushUps = 10, challenges = 1)))
-        assertTrue(XpRebuild.fromHistory(stats, 100, ctx(stats, 120)).isEmpty())
+        assertTrue(XpRebuild.fromHistory(stats, 100, ctx(stats, 120), empty).isEmpty())
+    }
+
+    /**
+     * P20 : le journal du jour contient déjà un défi A (60 pompes, 110 XP) absent des statistiques (perdu par P4, par exemple).
+     * Rattraper B (60 pompes) doit tenir compte de A : 160 XP cumulées sur 120 pompes, donc 50 pour B (et non 110 « comme sur un journal vide »).
+     */
+    @Test fun p20_rebuildStartsFromTheRealLedgerNotAnEmptyOne() {
+        val a = XpEntry(XpEngine.pushUpsKey(1_000), 100, 1_000, XpSource.PUSHUPS_BLOCK, 110, "POMPE", 60)
+        val stats = StatsData(mapOf(100L to DayStats(challenges = 1, pushUps = 60, challengeLog = listOf(ChallengeEntry(2_000, 60)))))
+        val ledger = XpLedgerView(listOf(a))
+        val missing = XpRebuild.missingChallenges(stats, 100, 100, ledger)
+        assertEquals(listOf(XpEngine.pushUpsKey(2_000) to 50), missing.map { it.key to it.amount })
+        assertEquals(missing, XpRebuild.fromHistory(stats, 100, ctx(stats, 100), ledger).filter { XpSource.isReps(it.source) })
+        // Ce qui est déjà au journal n'est jamais reproposé.
+        assertTrue(XpRebuild.missingChallenges(stats, 100, 100, ledger + missing).isEmpty())
     }
 }

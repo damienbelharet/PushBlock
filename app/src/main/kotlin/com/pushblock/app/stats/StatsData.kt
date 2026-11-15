@@ -130,6 +130,24 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
         })
     }
 
+    /**
+     * Fusion jour par jour avec [other] (P4 : ce qui a été compté en mémoire pendant le chargement du disque) : champs additionnés,
+     * journaux des défis réunis (triés par instant), clôture du jour gardée (celle de ce côté-ci d'abord).
+     */
+    fun mergedWith(other: StatsData): StatsData {
+        if (other.days.isEmpty()) return this
+        if (days.isEmpty()) return other
+        return StatsData((days.keys + other.days.keys).associateWith { d ->
+            val a = days[d]
+            val b = other.days[d]
+            when {
+                a == null -> b!!
+                b == null -> a
+                else -> (a + b).copy(challengeLog = (a.challengeLog + b.challengeLog).sortedBy { it.atMs }, frozen = a.frozen ?: b.frozen)
+            }
+        })
+    }
+
     /** Garde les [KEEP_DAYS] derniers jours jusqu'à [today] inclus. */
     fun purge(today: Long): StatsData {
         val oldest = today - KEEP_DAYS + 1

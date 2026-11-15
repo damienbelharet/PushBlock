@@ -182,6 +182,7 @@ class LevelUpHostTest {
         LevelUpController.resetForTest(); LevelSeenRepository.resetForTest(); XpRepository.resetForTest()
         XpRepository.ensureLoaded(context, today = 500, ledger = InMemoryXpLedger())
         XpRepository.debugAddXp(context, 700, 500) // niveau 8
+        XpRepository.flush() // l'XP est publiée après son écriture
         assertEquals(8, XpRepository.state.value.level)
         LevelSeenRepository.ensureLoaded(context)
         LevelSeenRepository.reset(context, 7) // dernier niveau vu : 7
@@ -230,6 +231,7 @@ class LevelUpHostTest {
         Thread.sleep(300); rule.waitForIdle()
         assertFalse("aucune entrée sur l'Accueil : rien", overlayShown())
         XpRepository.debugAddXp(context, 300, 500)
+        runBlocking { XpRepository.flush() }
         Thread.sleep(300); rule.waitForIdle()
         assertFalse(overlayShown())
     }

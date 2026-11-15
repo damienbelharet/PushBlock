@@ -201,7 +201,7 @@ Dans les trois cas : garde « déjà crédité » (scénario D), crédit en atte
 
 Chaque phase finit par un **ARRÊT** avec un tableau « scénario / attendu / obtenu ». Captures et mesures (±5 %, ×1,0 / 1,3 / 1,5 / 2,0) seulement quand un écran change (phases 5 et 6). Suite complète par `/suite-tests` à chaque arrêt (sauf phase 2 : seulement `TrustedClockTest` et `ReproMinuteurTest`).
 
-**Ordre (décidé le 15/11) : 0 (validée), 2 (faite puis corrigée le 15/11, en attente), 1, puis 3 à 6.**
+**Ordre (décidé le 15/11) : 0 (validée), 2 (validée le 15/11), 1 (faite le 15/11, en attente), puis 3 à 6.**
 
 - **Phase 0 — Reproduire.** Tests rouges sur le code actuel pour P1, P2, P3, P4, P6, P7, P8, P9, P10 (selon Q4 modifié), P11, P13. Chaque test est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec. Vérifications : `BOOT_COUNT` lisible sans permission, fuseau par défaut d'un processus vivant, `SystemClock.currentNetworkTimeClock()` (Q2). **ARRÊT** : liste des tests rouges, problèmes confirmés ou retirés.
 - **Phase 1 — Pertes de données, sans horloge.** P4 (fusion au chargement), P9 (écrire puis publier, rattrapage au chargement, erreurs), P20, P18, P23. **ARRÊT.**

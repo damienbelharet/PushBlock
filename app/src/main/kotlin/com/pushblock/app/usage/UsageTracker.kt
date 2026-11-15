@@ -121,8 +121,9 @@ object UsageTracker {
             freezePastDays()
             DayLimitsRepository.ensureDay(StatsRepository.todayEpoch(), _state.value.usage.mapValues { it.value.thresholdMs })
         }
-        // XP : journal chargé (premier lancement : départ propre), puis rattrapage des jours clos pendant que l'appli ne tournait pas.
-        XpRepository.ensureLoaded(ctx, StatsRepository.todayEpoch())
+        // XP : journal chargé (premier lancement : départ propre ; défis des stats absents du journal rattrapés, plancher d'XP),
+        // puis rattrapage des jours clos pendant que l'appli ne tournait pas.
+        XpRepository.ensureLoaded(ctx, StatsRepository.todayEpoch(), stats = StatsRepository.data.value)
         evaluateXp()
     }
 
@@ -301,6 +302,16 @@ object UsageTracker {
         _state.value = timer.state(serviceConnected)
     }
 
+    /**
+     * P18 : les statistiques sont écrites AVANT le minuteur. Tué entre les deux après un défi de blocage : le défi est dans les stats
+     * (pompes et jour raté gardés, XP rattrapée au chargement par [XpRepository.ensureLoaded]) mais pas dans le minuteur (appli encore
+     * bloquée : défi à refaire). L'inverse (appli débloquée, défi absent des stats) n'est plus possible.
+     */
+    internal suspend fun persistInOrder(stats: suspend () -> Unit, timer: suspend () -> Unit) {
+        stats()
+        timer()
+    }
+
     /** Applique [op], publie l'état et sauvegarde : sur demande, à chaque arrêt du comptage, et toutes les 10 s pendant le comptage. */
     private fun mutate(save: Boolean = false, op: (now: Long) -> Unit) {
         synchronized(lock) {
@@ -324,10 +335,7 @@ object UsageTracker {
                 screenTimeUnsaved = false
                 val ctx = appContext ?: return
                 val snapshot = timer.snapshot()
-                ioScope.launch {
-                    UsageStore.save(ctx, snapshot)
-                    StatsRepository.flush(ctx)
-                }
+                ioScope.launch { persistInOrder({ StatsRepository.flush(ctx) }, { UsageStore.save(ctx, snapshot) }) }
             }
         }
     }

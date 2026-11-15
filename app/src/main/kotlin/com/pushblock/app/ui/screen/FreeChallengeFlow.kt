@@ -179,7 +179,14 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
         }
         else -> {
             BackHandler { onClose() }
-            FreeChallengeResult(gainedMs, appliedPkg, vm.required * vm.sets, if (xpBeforeLevel >= 1) XpPos(xpBeforeLevel, xpBeforeInto) else null, onClose)
+            // L'XP est publiée APRÈS son écriture (P9) : l'écran de fin attend qu'elle le soit, sinon il figerait l'XP d'avant le défi.
+            var xpWritten by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { XpRepository.flush(); xpWritten = true }
+            if (xpWritten) {
+                FreeChallengeResult(gainedMs, appliedPkg, vm.required * vm.sets, if (xpBeforeLevel >= 1) XpPos(xpBeforeLevel, xpBeforeInto) else null, onClose)
+            } else {
+                Box(Modifier.fillMaxSize().background(PbColors.Background))
+            }
         }
     }
 }

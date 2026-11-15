@@ -52,6 +52,12 @@ object XpSource {
     /** Marqueur sans XP : semaine Lun–Dim close sans aucun joker (compteur de la famille « Sans joker »). */
     const val WEEK_NO_JOKER = "week_no_joker"
 
+    /**
+     * Réparation du plancher d'XP (Q9 du chantier horloge + série) : le journal relu est sous le plus haut total déjà publié (écriture
+     * perdue, base corrompue ou restaurée) ; l'écart est recrédité pour que l'XP affichée ne baisse jamais. Aucun compteur de badge.
+     */
+    const val REPAIR = "repair"
+
     /** Entrées qui portent des répétitions (défis de blocage et défis libres). */
     fun isReps(source: String) = source == PUSHUPS_BLOCK || source == PUSHUPS_FREE
 }

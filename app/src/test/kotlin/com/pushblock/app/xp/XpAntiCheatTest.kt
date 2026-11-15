@@ -131,7 +131,7 @@ class XpClockTest {
             ),
         )
         val ctx = XpContext(stats, today = 110, thresholdsMs = emptyMap(), blockedNow = false, dailyGoal = 50, goalAtDayStart = 50, startDay = 0)
-        val keys = XpRebuild.fromHistory(stats, 0, ctx, nowMs = now).map { it.key }
+        val keys = XpRebuild.fromHistory(stats, 0, ctx, XpLedgerView(emptyList()), nowMs = now).map { it.key }
         assertTrue(XpEngine.pushUpsKey(now - 1_000) in keys)
         assertFalse(XpEngine.pushUpsKey(now + 10 * tol) in keys)
         assertFalse(XpEngine.pushUpsKey(now - 500) in keys)

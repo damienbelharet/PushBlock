@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private val Context.statsDataStore by preferencesDataStore(name = "stats")
 
@@ -23,6 +25,7 @@ object StatsRepository {
 
     private val dirty = AtomicBoolean(false)
     @Volatile private var loaded = false
+    private val loadLock = Mutex()
 
     fun todayEpoch(): Long = LocalDate.now().toEpochDay()
 
@@ -34,14 +37,19 @@ object StatsRepository {
         loaded = false
     }
 
+    /**
+     * Charge le disque (idempotent, un seul chargement à la fois). P4 : ce qui a été compté en mémoire avant la fin du chargement
+     * (événements du service reçus pendant la lecture) est FUSIONNÉ jour par jour avec le disque, jamais à sa place.
+     */
     suspend fun ensureLoaded(context: Context) {
         if (loaded) return
-        val text = context.applicationContext.statsDataStore.data.first()[KEY].orEmpty()
-        if (loaded) return
-        // Fusion avec ce qui a pu être compté pendant le chargement.
-        val disk = StatsData.decode(text)
-        _data.update { mem -> if (mem.days.isEmpty()) disk.purge(todayEpoch()) else mem }
-        loaded = true
+        loadLock.withLock {
+            if (loaded) return
+            val text = context.applicationContext.statsDataStore.data.first()[KEY].orEmpty()
+            val disk = StatsData.decode(text)
+            _data.update { mem -> disk.mergedWith(mem).purge(todayEpoch()) }
+            loaded = true
+        }
     }
 
     fun addUsage(day: Long, pkg: String, ms: Long, endMs: Long = System.currentTimeMillis()) {

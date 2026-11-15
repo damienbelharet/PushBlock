@@ -1,6 +1,7 @@
 package com.pushblock.app.xp
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -9,6 +10,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import com.pushblock.app.stats.StatsData
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -41,16 +44,23 @@ data class XpInputs(
  * XP en mémoire (journal chargé une fois, état dérivé en StateFlow) + persistance : journal dans Room (clé primaire = idempotence),
  * petites valeurs dans le DataStore « journey ». Toute la logique est dans [XpEngine].
  *
- * Les écritures Room se font hors du fil appelant : l'état en mémoire est à jour tout de suite, la base le suit. Une clé déjà présente
- * dans la vue n'est jamais proposée, et Room ignore de toute façon une clé existante.
+ * **Écrire puis publier (P9 du chantier horloge + série)** : une décision met à jour la vue en mémoire tout de suite (ce qui empêche de
+ * créditer deux fois la même clé), mais l'état d'XP, le dernier gain et les badges en attente ne sont publiés qu'APRÈS l'écriture Room,
+ * hors du fil appelant ([commit]). Une écriture qui échoue est gardée et retentée à la décision suivante, sans plantage. Au chargement :
+ * rattrapage des défis présents dans les statistiques et absents du journal, puis plancher d'XP (Q9) : le journal relu n'est jamais
+ * publié sous le plus haut total déjà publié (entrée de réparation [XpSource.REPAIR]).
  */
 object XpRepository {
+    private const val TAG = "PushBlockXp"
     private val START_DAY = longPreferencesKey("xp_start_day")
     private val GOAL_DAY = longPreferencesKey("xp_goal_day")
     private val GOAL_START = intPreferencesKey("xp_goal_start")
     private val REWARDS_GRANTED = stringSetPreferencesKey("xp_rewards_granted")
     private val HIGH_WATER = longPreferencesKey("xp_high_water_ms")
     private val BADGES_PENDING = stringPreferencesKey("xp_badges_pending")
+
+    /** Plus haut total d'XP publié (plancher, Q9) : écrit AVANT toute publication qui le dépasse. */
+    private val PUBLISHED_MAX = longPreferencesKey("xp_published_max")
 
     /** Clés de l'ancien Parcours (compteur à vie, niveaux, badges) : abandonnées à la migration. */
     private val OLD_KEYS = listOf("lifetime", "level_dates", "badge_dates", "pending").map { stringPreferencesKey(it) } +
@@ -83,11 +93,22 @@ object XpRepository {
     private var goalDay = Long.MIN_VALUE
     private var goalStart = 0
     private var granted: Set<String> = emptySet()
-    private var lastStreak = 0
+    @Volatile private var lastStreak = 0
     private var database: XpDatabase? = null
 
+    /** Entrées décidées (déjà dans [view]) mais pas encore écrites dans le journal : exclues de l'état publié (gardé par [lock]). */
+    private val unwritten = LinkedHashMap<String, XpEntry>()
+
+    /** Plus haut total publié (Q9), relu au chargement ; ne change que dans [io] et au chargement. */
+    private var publishedMax = 0L
+
+    /** Un seul chargement à la fois : le rattrapage et la réparation du plancher ne doivent jamais être faits deux fois. */
+    private val loadLock = Mutex()
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val ioScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO.limitedParallelism(1) + CoroutineExceptionHandler { _, e -> Log.e(TAG, "écriture d'XP en échec", e) },
+    )
 
     /**
      * Écritures en arrière-plan **dans l'ordre d'appel** : `limitedParallelism(1)` ne suffit pas (une coroutine suspendue dans DataStore libère
@@ -103,7 +124,10 @@ object XpRepository {
         job.invokeOnCompletion { writes -= job }
     }
 
-    /** Tests : attend la fin de toutes les écritures lancées (déterministe, sans délai ni sondage). */
+    /**
+     * Attend la fin de toutes les écritures lancées (déterministe, sans délai ni sondage) : l'état est alors publié. Utilisé par les
+     * tests et par l'écran de fin du défi libre (qui fige l'XP d'arrivée à sa première composition).
+     */
     internal suspend fun flush() {
         while (true) {
             val pending = writes.toList()
@@ -115,10 +139,20 @@ object XpRepository {
     /**
      * Charge le journal (idempotent). Premier lancement avec le journal d'XP : départ propre — les anciennes données du Parcours sont
      * effacées, le jour de départ est [today], le niveau est 1 avec 0 XP.
+     *
+     * Avant la première publication :
+     * 1. [stats] fournies : les défis des jours >= jour de départ présents dans les statistiques et absents du journal sont crédités
+     *    (processus tué avant l'écriture de l'XP, P9 / P18 ; mêmes clés `pushups:<instant>`, donc sans double crédit) ;
+     * 2. plancher (Q9) : si le journal relu est sous le plus haut total déjà publié, l'écart est recrédité (entrée de réparation).
+     * Une écriture qui échoue ici ne bloque pas le chargement (journalisée) : le rattrapage sera refait au chargement suivant.
      */
-    suspend fun ensureLoaded(context: Context, today: Long, ledger: XpLedgerStore? = null) {
+    suspend fun ensureLoaded(context: Context, today: Long, ledger: XpLedgerStore? = null, stats: StatsData? = null) {
         if (loaded) return
-        val ctx = context.applicationContext
+        loadLock.withLock { load(context.applicationContext, today, ledger, stats) }
+    }
+
+    private suspend fun load(ctx: Context, today: Long, ledger: XpLedgerStore?, stats: StatsData?) {
+        if (loaded) return
         val prefs = ctx.journeyDataStore.data.first()
         var start = prefs[START_DAY]
         if (start == null) {
@@ -129,20 +163,54 @@ object XpRepository {
             }
         }
         val s = ledger ?: RoomXpLedger(database(ctx).dao())
-        val entries = s.load()
+        var entries = s.load()
+        val hw = prefs[HIGH_WATER] ?: 0L
+        // 1. Rattrapage des défis comptés dans les statistiques mais absents du journal (garde d'horloge respectée, comme en direct).
+        if (stats != null && XpClock.check(clock(), hw).allowed) {
+            val missing = XpRebuild.missingChallenges(stats, start, today, XpLedgerView(entries), clock())
+            if (missing.isNotEmpty() && tryCredit(s, missing)) entries = entries + missing
+        }
+        // 2. Plancher : jamais sous le plus haut total publié. Même si l'écriture de la réparation échoue, elle est gardée en mémoire
+        //    (le plancher, lui, est sur le disque : la réparation sera recalculée au chargement suivant).
+        val floor = prefs[PUBLISHED_MAX] ?: 0L
+        val total = entries.sumOf { it.amount.toLong() }
+        if (total < floor) {
+            val now = clock()
+            val repair = XpEntry("${XpSource.REPAIR}:$now", today, now, XpSource.REPAIR, (floor - total).toInt())
+            tryCredit(s, listOf(repair))
+            entries = entries + repair
+        }
+        val st = XpState.from(entries)
+        if (st.totalXp > floor) tryWrite { ctx.journeyDataStore.edit { it[PUBLISHED_MAX] = st.totalXp.toLong() } }
+        val keys = entries.mapTo(HashSet()) { it.key }
         synchronized(lock) {
-            if (loaded) return
             store = s
             startDay = start
             goalDay = prefs[GOAL_DAY] ?: Long.MIN_VALUE
             goalStart = prefs[GOAL_START] ?: 0
             granted = prefs[REWARDS_GRANTED].orEmpty()
-            highWater = prefs[HIGH_WATER] ?: 0L
-            _pendingBadges.value = prefs[BADGES_PENDING].orEmpty().split(',').mapNotNull { k -> BadgeFamilies.parse("badge:$k") }
+            highWater = hw
+            publishedMax = maxOf(floor, st.totalXp.toLong())
+            // P23 : un badge en attente dont l'entrée n'a pas été écrite (processus tué entre les deux) est écarté ; il sera recrédité.
+            _pendingBadges.value = prefs[BADGES_PENDING].orEmpty().split(',')
+                .mapNotNull { k -> BadgeFamilies.parse("badge:$k") }.filter { it.key in keys }
             view = XpLedgerView(entries)
-            _state.value = XpState.from(entries)
+            _state.value = st
             loaded = true
         }
+    }
+
+    /** Écrit dans le journal ; faux (journalisé, sans plantage) si l'écriture échoue. */
+    private suspend fun tryCredit(s: XpLedgerStore, entries: List<XpEntry>): Boolean = tryWrite { s.credit(entries) }
+
+    private suspend fun tryWrite(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, "écriture d'XP en échec", e)
+        false
     }
 
     /** Tests : simule un nouveau démarrage du processus (mémoire vidée, stockage conservé). */
@@ -151,6 +219,8 @@ object XpRepository {
         synchronized(lock) {
             loaded = false
             view = XpLedgerView(emptyList())
+            unwritten.clear()
+            publishedMax = 0L
             store = null
             granted = emptySet()
             highWater = 0L
@@ -170,17 +240,18 @@ object XpRepository {
 
     /**
      * Un défi de pompes réussi à l'instant [atMs] : crédite ses pompes, puis l'objectif du jour et les badges qu'il déclenche.
-     * Renvoie le gain du défi (null si le journal n'est pas chargé ou si ce défi y était déjà).
+     * Renvoie le gain du défi (null si le journal n'est pas chargé ou si ce défi y était déjà). L'état et [lastGain] sont publiés
+     * après l'écriture ([flush] pour l'attendre).
      */
     fun recordChallenge(context: Context, free: Boolean, reps: Int, atMs: Long, inputs: XpInputs): XpGain? {
         if (!loaded || XpClock.isFuture(atMs, clock())) return null
         var gain: XpGain? = null
-        change(context) { v ->
+        val decided = change(context, { gain }) { v ->
             val r = XpEngine.afterChallenge(v, free, reps, atMs, contextFor(context, inputs))
             gain = r.gain
             r.entries
         }
-        _lastGain.value = gain
+        if (!decided) _lastGain.value = null
         return gain
     }
 
@@ -198,10 +269,13 @@ object XpRepository {
     suspend fun rebuildFromHistory(context: Context, inputs: XpInputs, fromDay: Long) {
         if (!loaded) return
         val ctx = context.applicationContext
-        val rebuilt = XpRebuild.fromHistory(inputs.stats, fromDay, contextFor(ctx, inputs), clock())
+        val xc = contextFor(ctx, inputs)
+        val ledger = synchronized(lock) { view } // P20 : calculé sur le journal réel, pas sur un journal vide
+        val rebuilt = XpRebuild.fromHistory(inputs.stats, fromDay, xc, ledger, clock())
         val resulting = synchronized(lock) { XpState.from(view.entries + rebuilt.filter { !view.has(it.key) }.distinctBy { it.key }).level }
         LevelSeenRepository.acknowledge(ctx, resulting) // ÉCRIT (attendu) avant que le nouvel état d'XP soit publié par change()
         change(ctx) { rebuilt }
+        flush() // au retour, l'état reconstruit est écrit et publié
     }
 
     /** Entrées du journal d'un jour (détail de l'XP du jour). */
@@ -215,13 +289,17 @@ object XpRepository {
         XpShownRepository.reset(ctx, com.pushblock.app.mouvement.XpPos(1, 0)) // idem pour la dernière valeur d'XP vue : rien d'animé au retour
         synchronized(lock) {
             view = XpLedgerView(emptyList())
+            unwritten.clear()
             startDay = today
-            _state.value = XpState.from(emptyList())
         }
         io {
+            // Plancher remis à 0 AVANT de vider le journal (tué entre les deux : le chargement suivant le remonte au journal intact).
+            ctx.journeyDataStore.edit { it[PUBLISHED_MAX] = 0L; it[START_DAY] = today }
+            publishedMax = 0L
             store?.clear()
-            ctx.journeyDataStore.edit { it[START_DAY] = today }
+            _state.value = XpState.from(emptyList())
         }
+        flush()
     }
 
     /** Ajoute [amount] XP sans autre effet (outil développeur) : clé unique, jamais rejouée. */
@@ -239,52 +317,80 @@ object XpRepository {
         change(context) { listOf(XpEntry(next.key, today, System.currentTimeMillis(), XpSource.BADGE, BadgeFamilies.tier(next).xp)) }
     }
 
-    /** Applique la décision [decide] sur le journal courant, met l'état à jour, puis persiste ce qui est nouveau. */
-    private fun change(context: Context, decide: (XpLedgerView) -> List<XpEntry>) {
+    /**
+     * Applique la décision [decide] sur le journal courant (vue en mémoire mise à jour tout de suite), puis lance [commit] : écriture,
+     * puis publication. [gain] : dernier gain à publier après l'écriture. Renvoie faux si rien n'a été décidé.
+     */
+    private fun change(context: Context, gain: () -> XpGain? = { null }, decide: (XpLedgerView) -> List<XpEntry>): Boolean {
         val ctx = context.applicationContext
-        val added: List<XpEntry>
-        val newGrants: Set<String>
-        val badgesNow: List<TierId>
+        val decided: Boolean
         synchronized(lock) {
             // Garde d'horloge : si l'horloge a reculé au-delà de la tolérance, aucune XP n'est créditée (ni défi, ni jour, ni badge).
             val check = XpClock.check(clock(), highWater)
-            if (!check.allowed) return
+            if (!check.allowed) return false
             if (check.highWaterMs != highWater) {
                 highWater = check.highWaterMs
                 val hw = highWater
                 io { ctx.journeyDataStore.edit { it[HIGH_WATER] = hw } }
             }
             val proposed = decide(view)
-            added = proposed.filter { !view.has(it.key) }.distinctBy { it.key }
-            if (added.isEmpty()) return
+            val added = proposed.filter { !view.has(it.key) }.distinctBy { it.key }
             view += added
-            val st = XpState.from(view.entries).withStreak(lastStreak)
-            _state.value = st
-            newGrants = LevelRewards.toGrant(st.level, granted).map { it.id }.toSet()
-            granted = granted + newGrants
+            added.forEach { unwritten[it.key] = it }
+            decided = added.isNotEmpty()
+            // Rien de nouveau ni d'écriture en échec à reprendre : rien à faire.
+            if (unwritten.isEmpty()) return false
         }
-        badgesNow = added.mapNotNull { e -> if (e.source == XpSource.BADGE) BadgeFamilies.parse(e.key) else null }
-        if (badgesNow.isNotEmpty()) {
-            _pendingBadges.value = _pendingBadges.value + badgesNow
-            persistPendingBadges(ctx)
+        val g = gain()
+        io { commit(ctx, g) }
+        return decided
+    }
+
+    /**
+     * Écrit (attendu) tout ce qui est décidé et pas encore écrit, puis publie : « publié » implique « écrit » (P9). Ordre :
+     * snackbars des nouveaux badges (P23), entrées du journal, plus haut total publié (Q9), récompenses de niveau, état, dernier gain.
+     * Une écriture qui échoue arrête là, sans plantage : les entrées restent à écrire et seront reprises par le [commit] suivant.
+     * Seulement dans [io] (écritures sérialisées).
+     */
+    private suspend fun commit(ctx: Context, gain: XpGain?) {
+        val s = store ?: return
+        val batch = synchronized(lock) { unwritten.values.toList() }
+        if (batch.isNotEmpty()) {
+            val badges = batch.mapNotNull { e -> if (e.source == XpSource.BADGE) BadgeFamilies.parse(e.key) else null }
+            val newBadges = badges.filter { it !in _pendingBadges.value }
+            // P23 : la snackbar est mémorisée AVANT l'entrée du journal (une snackbar sans entrée est écartée au chargement suivant).
+            if (newBadges.isNotEmpty() &&
+                !tryWrite { ctx.journeyDataStore.edit { it[BADGES_PENDING] = encodeBadges(_pendingBadges.value + newBadges) } }
+            ) return
+            if (!tryCredit(s, batch)) return
+            synchronized(lock) { batch.forEach { unwritten.remove(it.key) } }
+            if (newBadges.isNotEmpty()) _pendingBadges.update { cur -> cur + newBadges.filter { it !in cur } }
         }
-        io {
-            store?.credit(added)
-            if (newGrants.isNotEmpty()) ctx.journeyDataStore.edit { it[REWARDS_GRANTED] = granted }
+        val shown = synchronized(lock) { view.entries.filter { it.key !in unwritten } }
+        val st = XpState.from(shown)
+        if (st.totalXp > publishedMax) {
+            if (!tryWrite { ctx.journeyDataStore.edit { it[PUBLISHED_MAX] = st.totalXp.toLong() } }) return
+            publishedMax = st.totalXp.toLong()
         }
+        val newGrants = LevelRewards.toGrant(st.level, granted).map { it.id }.toSet()
+        if (newGrants.isNotEmpty()) {
+            val all = granted + newGrants
+            if (tryWrite { ctx.journeyDataStore.edit { it[REWARDS_GRANTED] = all } }) granted = all
+        }
+        _state.value = st.withStreak(lastStreak)
+        if (gain != null) _lastGain.value = gain
     }
 
     /** La snackbar du premier badge en attente vient d'être montrée : on le retire. */
     fun dismissBadgeNotice(context: Context) {
         if (_pendingBadges.value.isEmpty()) return
-        _pendingBadges.value = _pendingBadges.value.drop(1)
-        persistPendingBadges(context.applicationContext)
+        _pendingBadges.update { it.drop(1) }
+        val ctx = context.applicationContext
+        // Liste relue au moment d'écrire (après un éventuel commit en cours) : un badge ajouté entre-temps n'est pas effacé du disque.
+        io { ctx.journeyDataStore.edit { it[BADGES_PENDING] = encodeBadges(_pendingBadges.value) } }
     }
 
-    private fun persistPendingBadges(ctx: Context) {
-        val text = _pendingBadges.value.joinToString(",") { "${it.family}:${it.n}" }
-        io { ctx.journeyDataStore.edit { it[BADGES_PENDING] = text } }
-    }
+    private fun encodeBadges(badges: List<TierId>): String = badges.joinToString(",") { "${it.family}:${it.n}" }
 
     private fun contextFor(context: Context, i: XpInputs): XpContext {
         val ctx = context.applicationContext
@@ -299,7 +405,7 @@ object XpRepository {
         val streak = XpEngine.streakOf(xc)
         if (streak != lastStreak) {
             lastStreak = streak
-            _state.value = _state.value.withStreak(streak)
+            _state.update { it.withStreak(streak) } // atomique : ne doit jamais écraser un état publié entre-temps par commit()
         }
         return xc
     }
