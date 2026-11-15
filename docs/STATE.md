@@ -28,16 +28,14 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Élevés à retenir : P4 (stats du disque jetées au chargement : historique perdu, série à 1), P6 (garde d'XP : plus aucune XP après une avance d'horloge), P8 (crédit du défi libre), P9 (XP publiée avant d'être écrite : seule baisse d'XP affichée possible), P11 (redémarrage non reconnu : bloqué à tort toute la journée).
 - Correction proposée : module pur `time/TrustedClock` (ancre : heure murale, `elapsedRealtime`, numéro de démarrage, fuseau, jour de confiance), seule source du jour ; troisième état d'un jour, « sauté ». 7 phases (0 = tests rouges, 1 = pertes de données, 2 = module, 3 = minuteur et stats, 4 = XP et série, 5 = défi libre, 6 = téléphone), un arrêt à chaque phase.
 - Décisions clés : jour sauté = ni compté ni cassant ; téléphone éteint = sauté, service coupé (même démarrage) = raté ; après un redémarrage, borne basse jusqu'à confirmation (les vrais minuits comptent, l'heure du téléphone non) ; jamais de réancrage en arrière sur l'heure du téléphone ; `BOOT_COUNT` en source principale ; défi libre option A (maquette de l'Accueil à valider avant la phase 5).
-- **Phase 1 faite le 15/11/2026 (en attente de Damien)**, sans horloge (`todayEpoch()` et `time/` intouchés) :
-  - P20 : `XpRebuild.fromHistory` / `missingChallenges` partent du journal réel (`ledger`, paramètre obligatoire).
-  - P9 : `XpRepository` décide en mémoire puis écrit (Room) et ne publie l'état, `lastGain` et les badges en attente qu'APRÈS l'écriture (`commit`) ; écriture en échec journalisée, gardée (`unwritten`) et reprise à la décision suivante ; au chargement (`ensureLoaded(…, stats)`), défis des stats de la veille et d'aujourd'hui (jamais avant le départ) absents du journal crédités. L'écran de fin du défi libre attend `XpRepository.flush()` avant de figer l'XP d'arrivée.
-  - Q9 : plancher `xp_published_max` (DataStore « journey »), écrit avant toute publication qui le dépasse ; journal relu en dessous → entrée `repair:<ms>` (source `XpSource.REPAIR`, « Correction » dans le détail du jour). Au chargement, rattrapage et réparation en UNE écriture (tout ou rien) ; en échec, plancher tenu en mémoire seulement.
-  - Corrections du 15/11 après relecture (commit `374b6ff` + modifications non commitées) : Q1 « Correction », Q2 veille + aujourd'hui, écriture unique au chargement ; tests `ChargementUneEcritureTest`, `RattrapageVeilleTest`.
-  - P4 : `StatsRepository.ensureLoaded` fusionne jour par jour (`StatsData.mergedWith`), sous verrou.
-  - P18 : `UsageTracker.persistInOrder` : stats puis minuteur.
-  - P23 : snackbar écrite avant l'entrée du journal ; au chargement, snackbar d'un badge absent du journal écartée.
-  - Tests : P4 et P9 de phase 0 réactivés ; `horloge/Phase1StockageTest.kt` (P9 erreurs, P9 rattrapage, Q9, P18, P23), `StatsDataTest` (fusion), `XpRebuildTest` (P20). Tests existants qui lisaient l'état juste après un crédit : `flush()` ajouté.
-- **Prochaine étape : Damien valide la phase 1, puis phase 3 (minuteur, temps d'écran, stats, limites du jour sur `TrustedClock`).**
+- **Phase 1 validée par Damien le 15/11/2026** (commits `374b6ff` + `e879c46`) : P4 (fusion au chargement), P9 (écrire puis publier, écritures en échec reprises, rattrapage des défis de la veille et d'aujourd'hui), plancher d'XP Q9 (`xp_published_max`, entrée `repair:` « Correction », rattrapage et réparation en une écriture), P18 (stats puis minuteur), P20, P23. Détail : `HISTORIQUE.md`.
+- **Phase 3 : plan détaillé écrit le 15/11/2026 (§15 du plan), en attente de Damien. Aucun code.**
+  - Adaptateur unique `time/AndroidClockSource.kt` derrière `ClockSource`, et `ClockState` (jour en flux pour les écrans). Ancre dans le DataStore `usage`, dans la même écriture que le minuteur ; migration depuis `lastWallMs` / `lastElapsedMs` (ancre provisoire).
+  - Un seul `TrustedClock.advance`, dans `UsageTracker.advanceClock()` (en tête de `mutate`, P21). Grâce, joker et durées en `elapsedRealtime`.
+  - Sort des 4 causes au §15.4 ; inventaire complet des lectures d'heure au §15.6, avec le test de source.
+  - Découpage proposé : **3a** (horloge branchée, minuteur, temps d'écran) puis **3b** (stats, correction, écrans, test de source), un ARRÊT chacune.
+  - Questions Q26 à Q33 (§15.10).
+- **Prochaine étape : Damien tranche Q26 à Q33 et le découpage, puis phase 3a.**
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.

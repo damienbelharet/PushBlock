@@ -201,10 +201,10 @@ Dans les trois cas : garde « déjà crédité » (scénario D), crédit en atte
 
 Chaque phase finit par un **ARRÊT** avec un tableau « scénario / attendu / obtenu ». Captures et mesures (±5 %, ×1,0 / 1,3 / 1,5 / 2,0) seulement quand un écran change (phases 5 et 6). Suite complète par `/suite-tests` à chaque arrêt (sauf phase 2 : seulement `TrustedClockTest` et `ReproMinuteurTest`).
 
-**Ordre (décidé le 15/11) : 0 (validée), 2 (validée le 15/11), 1 (faite le 15/11, en attente), puis 3 à 6.**
+**Ordre (décidé le 15/11) : 0 (validée), 2 (validée le 15/11), 1 (validée le 15/11, commits `374b6ff` + `e879c46`), puis 3 à 6. Plan détaillé de la phase 3 : §15.**
 
 - **Phase 0 — Reproduire.** Tests rouges sur le code actuel pour P1, P2, P3, P4, P6, P7, P8, P9, P10 (selon Q4 modifié), P11, P13. Chaque test est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec. Vérifications : `BOOT_COUNT` lisible sans permission, fuseau par défaut d'un processus vivant, `SystemClock.currentNetworkTimeClock()` (Q2). **ARRÊT** : liste des tests rouges, problèmes confirmés ou retirés.
-- **Phase 1 — Pertes de données, sans horloge.** P4 (fusion au chargement), P9 (écrire puis publier, rattrapage au chargement, erreurs), P20, P18, P23. **ARRÊT.**
+- **Phase 1 — Pertes de données, sans horloge.** P4 (fusion au chargement), P9 (écrire puis publier, rattrapage au chargement, erreurs), P20, P18, P23. **ARRÊT.** **Validée par Damien le 15/11/2026** (commits `374b6ff` + `e879c46`).
 - **Phase 2 — Module pur (avant la phase 1).** `time/TrustedClock` (R1 à R8) et `TrustedClockTest`, branché nulle part ; ancre encodée en texte. Choix d'écriture et questions ouvertes : §13. **ARRÊT.**
 - **Phase 3 — Minuteur, temps d'écran, stats, limites du jour.** Tout prend l'heure et le jour du module ; suppression des deux `isRealDayChange` ; l'ancre remplace `lastWallMs` / `lastElapsedMs` ; plus aucun `todayEpoch()` dans la logique ; `onClockEvent` déclenche un avancement. Corrige P1, P2, P5, P7, P11, P13, P17, P21, P24. **ARRÊT.**
 - **Phase 4 — XP et série.** État « sauté », `catchUp`, série et semaine ; `XpClock` remplacé ; P3, P6, P10 (selon Q4), P14, P15, P16, P19 ; test qui verrouille la décision 2. Mise à jour de `DESIGN.md` (« un seul jour, celui de l'horloge de confiance »). **ARRÊT.**
@@ -329,3 +329,229 @@ Passe finale (décisions de Damien, 15/11) : plus aucune question ouverte sur la
 - **Grâce et joker** : mesurés sur `elapsedRealtime`, pas sur l'heure de confiance (qui peut stagner).
 - **Phases 3/4 (ajouté à la validation de la phase 1)** : test « horloge reculée sous la veille, défi refusé par la garde d'horloge puis rattrapé au chargement : jamais crédité au dégressif d'un jour passé » (fermé par R5).
 - **Phase 5 (ajouté à la validation de la phase 1)** : mesurer sur le téléphone le délai avant l'écran de fin du défi libre (`XpRepository.flush` attend toutes les écritures en cours).
+
+## 15. Phase 3 : plan détaillé (15/11, en attente de Damien)
+
+Plan seulement, aucun code écrit. Lignes relevées sur `e879c46`. Chemins relatifs à `app/src/main/kotlin/com/pushblock/app/`. Questions Q26 à Q33 en fin de section.
+
+### 15.1 Lecture Android : un seul adaptateur
+
+- **`time/ClockSource.kt`** (pur) : `fun interface ClockSource { fun read(): ClockReading }` ; c'est tout ce que le reste du code voit du téléphone.
+- **`time/AndroidClockSource.kt`** : SEUL fichier Android de `time/`, seul lecteur des horloges du système.
+  - heure murale `System.currentTimeMillis()` ; `SystemClock.elapsedRealtime()` ;
+  - `Settings.Global.getInt(cr, Settings.Global.BOOT_COUNT)`, `SettingNotFoundException` → null (repli R8 sur la baisse d'`elapsedRealtime`) ;
+  - fuseau `ZoneId.systemDefault()`, lu à chaque lecture (R6) ;
+  - API 33+ : `SystemClock.currentNetworkTimeClock().millis()`, `DateTimeException` → null ;
+  - API 31-32 : `Settings.Global.AUTO_TIME` (le même réglage que lit déjà `ui/screen/UsageDebugPanel.kt:62`) ; `apiLevel = Build.VERSION.SDK_INT`.
+  - Coût : `currentNetworkTimeClock()` est un appel au système (binder). À chaque avancement (tick d'1 s pendant le comptage), c'est acceptable ; à mesurer en phase 6 (Q31).
+- **`time/ClockState.kt`** (objet, pur côté JVM) : ce que les écrans lisent, sans jamais avancer l'horloge.
+  - `today: StateFlow<Long>` (jour de confiance) et `status: StateFlow<ClockStatus>` (cohérente, `unconfirmed`, `provisional`, ancre : pour le panneau de la phase 6) ;
+  - `elapsedNow()` (passe par la source) et `estimateNowMs()` = dernière heure de confiance + (elapsed − dernier elapsed), sans rien modifier (affichage seulement).
+  - Valeur initiale de `today` avant le premier avancement (quelques dixièmes de seconde) : jour mural. C'est la seule exception « jour » du test de source (§15.6).
+- **Remplacement dans les tests** : `UsageTracker.clockSource` (`internal var`, comme `XpRepository.clock`) et `ClockState.source`. Dans les sources de test, `FakeClockSource` (champs modifiables : mur, elapsed, numéro de démarrage, fuseau, heure réseau, heure auto, API).
+- Pour les tests purs du minuteur : `TimerHarness` (tests seulement). Il garde une ancre, avance `TrustedClock` depuis (mur, elapsed) et appelle le minuteur. Les tests existants gardent leur forme (`h.onTick(at(30, 5, 0))`) et leur sens ; seule la construction change.
+
+### 15.2 Ancre : stockage, ordre d'écriture, migration
+
+- **Où** : DataStore `usage`, clé texte `trusted_anchor` (`TrustedAnchor.encode()`). Elle est écrite dans **le même `edit {}`** que l'instantané du minuteur (`usage/UsageStore.kt:78-92`), donc ancre et minuteur sont toujours cohérents entre eux. Clés ajoutées dans ce même `edit` :
+  - `provisional_since` (premier jour du jour provisoire, pour la correction, §15.4) ;
+  - `apps_grace_elapsed` (§15.5).
+- **Ordre (logique de P18, `UsageTracker.persistInOrder`)** : stats d'abord, puis minuteur + ancre en une écriture.
+  - Tué entre les deux : l'ancre relue est l'ancienne. L'avancement suivant refait le même calcul : même changement de jour, signalé à nouveau, sur un instantané du minuteur aussi ancien. Il est donc refait une fois, pas deux.
+  - Côté stats : les lignes déjà écrites se fusionnent, et la clôture est idempotente (un jour n'est figé qu'une fois).
+  - Seule opération à protéger : la correction (§15.4), rendue idempotente par une clé.
+- **Sauvegarde forcée** à chaque `dayChange` ou `correctionMs` non nul (aujourd'hui : seulement sur demande, à l'arrêt du comptage et toutes les 10 s). Sinon l'ancre n'est sauvegardée qu'avec le minuteur : au plus une minute de retard (battement de la notification). Ce n'est pas une perte : elle se recalcule.
+- **Publication** : le jour de confiance peut être publié (`ClockState.today`) avant l'écriture de l'ancre, parce qu'il se recalcule à l'identique. La règle « écrire avant de publier » du projet vise la mémoire d'XP (`level_seen`, XP vue), qui ne se recalcule pas ; elle reste respectée.
+- **Migration (téléphone déjà installé, pas de `trusted_anchor`)** :
+  - Graine : `TrustedAnchor(wallMs = lastWallMs, elapsedMs = lastElapsedMs, bootCount = null, zone actuelle, trustedDay = dayEpoch sauvegardé, lastElapsedMs, lastNowMs = lastWallMs, provisional = true)`, puis `TrustedClock.advance(graine, lecture)`. Le module applique ses règles sans cas particulier :
+    - même démarrage (elapsed plus grand) : R1 / R2 ;
+    - elapsed plus petit : redémarrage, borne basse ;
+    - `provisional` : la première heure réseau peut corriger le jour, en arrière aussi (Q26).
+  - `provisional_since` = `dayEpoch` sauvegardé.
+  - Sans `lastWallMs` / `lastElapsedMs` (très ancienne sauvegarde) ou sans sauvegarde : `advance(null, lecture)`, comme une installation neuve.
+  - Fonction pure `time/AnchorMigration.kt`, testée seule. Les anciennes clés `last_wall_ms` / `last_elapsed_ms` sont lues une fois, puis plus écrites (Q27).
+  - Ancienne grâce en heure murale : convertie une fois. Reste = grâce − heure murale, borné à [0, durée du joker réglée], d'où la fin en elapsed = elapsed actuel + reste.
+
+### 15.3 Un seul point d'avancement, et le jour jusqu'aux écrans
+
+- **Un seul appel à `TrustedClock.advance`** : `UsageTracker.advanceClock()`, privé, appelé :
+  - en tête de `mutate` (`usage/UsageTracker.kt:316-318`, à la place de `System.currentTimeMillis()`) ;
+  - une fois dans `ensureLoaded` (`:102`, après la lecture de l'ancre).
+  - Le résultat est un `Moment(nowMs, elapsedMs, day, zone)`, avec le `DayChange` et le `correctionMs` éventuels. Il est passé au minuteur, au temps d'écran et aux stats. Plus personne d'autre ne lit l'heure pour décider d'un jour ou d'une durée.
+- Passent donc tous par cet avancement :
+  - événements d'accessibilité, tick d'une seconde ;
+  - `heartbeat()`, appelé chaque minute par la notification (`service/MonitorForegroundService.kt:52`) : le jour change donc au plus une minute après minuit, même sans événement ;
+  - `refresh()` au retour de l'appli, défis, jokers, réglages ;
+  - **`onClockEvent`** (`ACTION_TIME_CHANGED` / `ACTION_TIMEZONE_CHANGED`, `service/PushBlockAccessibilityService.kt:263`) : il passe par `mutate`, donc il avance enfin l'horloge (**P21**).
+- **Avant la fin du chargement** (`loaded` faux), il n'y a pas d'ancre : aucun avancement, aucun temps compté, seul l'état (premier plan, écran) est noté. Perte au plus de quelques dixièmes de seconde, au lieu de compter dans un jour encore inconnu (Q28).
+- **Écrans** : `ClockState.today`, en flux.
+  - `HomeViewModel` le combine avec ses autres sources. L'Accueil change donc de jour tout seul ; aujourd'hui, il relit `todayEpoch()` à chaque reconstruction.
+  - `ProgressHubScreen`, `ProgressDetailScreen`, `GoalDetailScreen` et `JourneyScreen` le collectent (`collectAsStateWithLifecycle`).
+  - Heure du jour de l'Accueil (tuile de 21 h, `ui/screen/HomeViewModel.kt:126`) : `ClockState.estimateNowMs()` dans le fuseau de l'ancre.
+- `StatsRepository.todayEpoch()` **disparaît** (`stats/StatsRepository.kt:30`). Le compilateur liste alors tous les appelants, et le test de source interdit le nom.
+
+### 15.4 Chaque cause de changement de jour
+
+« Remise à zéro » = ce que fait aujourd'hui le vrai minuit (`usage/UsageTimer.kt:241-250`) :
+- cumuls à 0 et blocages levés ;
+- `onRealMidnight` (assouplissements en attente) ;
+- jokers rechargés, défis du jour à 0, plafond du défi libre à 0 ;
+- semaine suivante.
+
+| Cause | Minuteur | Temps d'écran | Stats | Limites du jour (`DayLimitsRepository`) |
+|---|---|---|---|---|
+| `MIDNIGHT` (temps prouvé ; aussi la borne basse après un redémarrage) | remise à zéro ; l'intervalle compté est coupé au minuit de confiance (part d'avant à `from`, le reste à `to`) | même coupe | clôture des jours < `to` (sauf `provisional`) ; jours enjambés : aucune ligne, plage notée « non sautée » | `ensureDay(to)` après le minuit (comme aujourd'hui) |
+| `REBOOT` (heure confirmée après un redémarrage) | remise à zéro (c'est un vrai nouveau jour) ; l'intervalle en cours va entièrement à `to` (pas de coupe : l'heure d'avant était une borne basse) | tout à `to` | clôture des jours < `to` ; plage `crossed` notée « sautée » | `ensureDay(to)` |
+| `REANCHOR` (R4 en avant, heure réseau) | comme `REBOOT` | tout à `to` | comme `REBOOT` | `ensureDay(to)` |
+| `CORRECTION` (jour provisoire remplacé, en avant ou en arrière) | **pas** de remise à zéro (ce n'est pas un minuit) : `dayEpoch = to`, `weekStart = mondayOf(to)` (seul cas où la semaine peut reculer), jokers, cumuls, plafond gardés | `dayEpoch = to` | lignes des jours ≥ `provisional_since` décalées de `to − from` jours, fusionnées (`mergedWith`) avec ce qui existe ; clé d'idempotence (ci-dessous) | si `day == from` : `day = to` (idempotent) |
+
+- **Plage de jours enjambés** (§14) : aucune ligne par jour. Elle est notée dans les stats : clé `crossed` du DataStore `stats`, liste `de-à:sauté|non`, écrite dans le même `edit` que les jours. La phase 4 en tire l'état « sauté » ; la phase 3 l'écrit seulement (Q29).
+- **Pendant `provisional`** : `freezePastDays` ne clôt rien (donc pas de `day_valid`, pas d'XP de jour). Le minuteur suit l'heure du téléphone (`MIDNIGHT`, décision Q19). La clôture se fait à la première confirmation.
+- **Décalages (§14, « décaler `graceUntil` / `countedUntil` de `correctionMs` »)** : sans objet si grâce, joker et durées passent sur `elapsedRealtime` (§15.5), qu'une correction ne touche pas. Les instants des stats ne sont **pas** décalés :
+  - `challengeLog.atMs` est la clé d'XP `pushups:<instant>` : la décaler ferait rattraper le défi une seconde fois au chargement ;
+  - heures du graphique : seul l'affichage horaire du jour provisoire est imprécis.
+  - Q30 : amender le §14 en ce sens.
+- **Idempotence de la correction** : clé `correction_done = "<provisional_since>><from>><to>"`, écrite dans le même `edit` que les lignes décalées. Ordre :
+  1. stats (lignes + clé) ;
+  2. minuteur + ancre non provisoire.
+  - Tué entre les deux : l'ancre relue est encore provisoire, la correction revient, la clé est déjà là et rien n'est décalé deux fois.
+- **Correction sur un jour déjà clos** (seulement à la migration : l'historique existe avant `provisional_since`, et le jour visé est hier) : les nombres sont additionnés, le verdict figé reste (Q10 : figé = définitif).
+- `correctionMs` sans changement de jour : rien à faire en phase 3 (aucun instant de logique en heure de confiance n'est stocké). Il est seulement journalisé.
+
+### 15.5 Grâce et joker sur `elapsedRealtime` (Q25)
+
+- `UsageTimer.graceUntil` devient `graceUntilElapsed` (fin en `elapsedRealtime`). Le renommage oblige le compilateur à lister chaque lecteur :
+  - `UsageState.graceUntil` / `graceOf` / `blockTarget(now)` : `usage/UsageTimer.kt:26`, `:49`, `:58-61` ;
+  - `useEmergency` `:393`, `setGraceUntil` `:438`, suspension du minuteur `:263` ;
+  - `completeChallenge` (`usage/UsageTracker.kt:223`).
+- Appelants qui passent aujourd'hui l'heure murale, et passeront `ClockState.elapsedNow()` :
+  - `service/PushBlockAccessibilityService.kt:124`, `:154`, `:189`, `:207` (et `:168`, `overlayShownAtMs`, comparé au même `now`) ;
+  - `block/BlockActivity.kt:44`, `:53`, `:71` ;
+  - `block/BlockController.shouldLaunch` (grâce et anti-rebond `lastLaunchMs` sur la même base) ;
+  - `ui/screen/HomeViewModel.kt:70`, `:75`, `:113` (décompte du joker) ;
+  - `ui/screen/UsageDebugPanel.kt:57`, `:71-75`.
+- **Notification** (`service/MonitorNotificationModel.from`) : `from(s, elapsedNow, wallNow)`. Le chronomètre système veut une heure murale : `endMs = wallNow + (fin − elapsedNow)`. Conversion d'affichage, exception légitime.
+- **Durées du minuteur** (P13) : mesurées en `elapsedRealtime` comme le temps d'écran (`usage/ScreenTimeTracker.kt:69`). `countedUntil` devient `countedSinceElapsed`. L'heure de confiance ne sert qu'à couper au minuit. Elle peut stagner (§13) ; l'elapsed, non.
+- **À travers un redémarrage** (sauvegarde : `apps_grace_elapsed`, dans le même `edit` que l'ancre) :
+  - reste au dernier avancement = fin − `ancre.lastElapsedMs` ;
+  - après le redémarrage : fin = elapsed actuel + max(0, reste − elapsed actuel), puisqu'au moins le temps de ce démarrage s'est écoulé.
+  - Le temps entre le dernier avancement et l'arrêt est perdu en faveur de l'utilisateur : au plus une minute (battement). Pour savoir qu'il y a eu redémarrage, il faut ajouter **`TrustedTime.rebooted`** au module (champ de sortie, test ajouté à `TrustedClockTest`) ; c'est le seul changement du module en phase 3 (Q32).
+
+### 15.6 Inventaire complet des lectures d'heure (code principal)
+
+Phase 3 = remplacé en phase 3 ; Phase 4 = côté XP et série (R7) ; Légitime = reste, avec sa raison.
+
+| Fichier:ligne | Lecture | Sort |
+|---|---|---|
+| `stats/StatsRepository.kt:30` | `todayEpoch()` = `LocalDate.now()` | Phase 3 : supprimé |
+| `stats/StatsRepository.kt:50` | `purge(todayEpoch())` au chargement | Phase 3 : plus de purge au chargement (P17) ; la purge reste dans `update(day)` (`stats/StatsData.kt:117`), sous le jour de confiance |
+| `stats/StatsRepository.kt:55`, `:60` | `endMs = System.currentTimeMillis()` par défaut | Phase 3 : `endMs` et zone passés par le `Moment` |
+| `stats/StatsRepository.kt:67-68`, `:75-76` | instant et jour du défi | Phase 3 : `Moment.nowMs` (strictement croissant, voir risques) et `Moment.day` |
+| `stats/StatsRepository.kt:93` | jour du joker | Phase 3 |
+| `stats/StatsData.kt:78`, `:88` | `zone = ZoneId.systemDefault()` par défaut | Phase 3 : paramètre obligatoire |
+| `usage/UsageTimer.kt:145`, `:190`, `:193` | fuseau figé, `dayOf`, `startOfDay` | Phase 3 : jour du `Moment`, coupe au minuit dans `Moment.zone` |
+| `usage/UsageTimer.kt:200-204`, `:226-258` | `isRealDayChange`, `lastWallMs` / `lastElapsedMs` | Phase 3 : supprimés |
+| `usage/ScreenTimeTracker.kt:24`, `:50`, `:52`, `:58-62` | idem | Phase 3 |
+| `usage/UsageTracker.kt:41`, `:54` | `SystemClock.elapsedRealtime()` | Phase 3 : par la source |
+| `usage/UsageTracker.kt:44` | heure du message de journal | Légitime : diagnostic (heure du téléphone affichée) |
+| `usage/UsageTracker.kt:102`, `:318` | `now` du chargement et de `mutate` | Phase 3 : `advanceClock()` |
+| `usage/UsageTracker.kt:122`, `:126`, `:135`, `:151`, `:162`, `:326` | `todayEpoch()` (limites, chargement de l'XP, clôture, entrées de l'XP) | Phase 3 (`:126` et `:151` : l'XP reçoit le jour de confiance dès la phase 3 ; son horloge interne reste en phase 4) |
+| `service/PushBlockAccessibilityService.kt:124`, `:154`, `:168`, `:189`, `:207` | grâce, blocage, surcouche | Phase 3 (elapsed) |
+| `service/PushBlockAccessibilityService.kt:116`, `:253` | rafraîchissement des claviers | Légitime : minuterie interne en elapsed |
+| `service/MonitorForegroundService.kt:59`, `:73` | modèle de la notification | Phase 3 : elapsed + mur (chronomètre) |
+| `block/BlockActivity.kt:44`, `:53`, `:71` | `blockTarget(now)` | Phase 3 (elapsed) |
+| `ui/screen/HomeViewModel.kt:70`, `:75`, `:95`, `:107`, `:126` | horloge de l'Accueil, jour, heure du jour | Phase 3 |
+| `ui/screen/ProgressHubScreen.kt:85`, `ui/screen/ProgressDetailScreen.kt:125`, `ui/screen/GoalDetailScreen.kt:120`, `ui/screen/JourneyScreen.kt:160` | `todayEpoch()` | Phase 3 (flux `ClockState.today`) |
+| `ui/screen/UsageDebugPanel.kt:57`, `:71-75`, `:143-157` | grâce affichée, jour des outils d'XP | Phase 3 |
+| `ui/screen/UsageDebugPanel.kt:62` | `AUTO_TIME` | Phase 6 : l'état vient de `ClockState.status` |
+| `ui/screen/ProgressDetailScreen.kt:419` | `todayEpoch()` dans un `@Preview` | Phase 3 (le nom disparaît) : jour fixe |
+| `progress/ProgressSources.kt:66` | zone par défaut (pompes par heure) | Phase 3 : zone passée (la même que les heures des stats) |
+| `progress/ProgressDebug.kt:35` | zone et `nowMs` par défaut | Légitime : faux jeu de données du panneau développeur (le jour est passé par l'appelant) |
+| `xp/XpRepository.kt:85`, `:235`, `:268`, `:315`, `:324` | horloge de l'XP | Phase 4 (R7) |
+| `xp/XpRepository.kt:177`, `:254`, `:336`, `xp/XpRebuild.kt:44`, `xp/XpClock.kt` | garde d'horloge | Phase 4 (`XpClock` supprimé, P6) |
+| `xp/XpState.kt:44`, `:56` | jour d'un niveau d'après `atMs` | Phase 4 (jour de l'entrée) |
+| `journey/ParcoursSemantics.kt:24` | `LocalDate.now().year` | Phase 4 (année du jour de confiance) |
+| `service/ServiceJournal.kt:12`, `:59` | journal du service | Légitime : diagnostic |
+| `recording/SessionRecorder.kt:110` | nom de fichier vidéo | Légitime |
+| `ui/screen/HomeScreen.kt:418` | 7 appuis pour les outils développeur | Légitime : délai entre appuis |
+| `time/AndroidClockSource.kt`, `time/ClockState.kt` (valeur initiale) | — (nouveaux) | Légitime : l'adaptateur |
+
+**Test de source** (`horloge/SourceHorlogeTest.kt`, sur le modèle de `mouvement/Phase5bGardesTest.kt`) :
+- Il parcourt `app/src/main/kotlin` et cherche `todayEpoch`, `LocalDate.now(`, `LocalDateTime.now(`, `Instant.now(`, `System.currentTimeMillis()`, `SystemClock.elapsedRealtime()`, `ZoneId.systemDefault()`, `TimeZone.getDefault(`, `currentNetworkTime`, `BOOT_COUNT`, `AUTO_TIME`, et `TrustedClock.advance(` (seulement dans `UsageTracker`).
+- Exceptions : une liste (fichier, motif, **nombre exact**, raison). Une occurrence de plus dans un fichier excepté fait échouer le test.
+- Fin de phase 3 : les lignes Légitime et Phase 4 du tableau (y compris `UsageDebugPanel.kt:62` jusqu'à la phase 6).
+- Phase 4 : les exceptions `xp/` et `journey/` disparaissent.
+- Phase 6 : il ne reste que l'adaptateur et les diagnostics.
+
+### 15.7 Tests
+
+- **Phase 0 réactivés**, scénarios et assertions inchangés ; seule l'entrée passe par `TimerHarness` / `FakeClockSource` :
+  - `ReproMinuteurTest` : P1 ×2, P2 ×2, P7, P11 ×2, P13 (8 tests).
+  - P11 « elapsed plus grand » passe par la migration (instantané sans ancre). On ajoute la variante avec ancre et `BOOT_COUNT` (le vrai cas après la phase 3).
+  - P2 : le test fait aujourd'hui `TimeZone.setDefault` (fuseau du processus). Il passe au fuseau de `FakeClockSource`, même attendu.
+- **Nouveaux** (§9 et ce plan) :
+  - `AnchorMigrationTest` : même démarrage, redémarrage, sans `lastWallMs`, ancienne grâce convertie et bornée.
+  - `UsageStoreAnchorTest` : ancre, grâce elapsed et `provisional_since` relus.
+  - `DayCauseTimerTest` : les quatre causes du §15.4, une ligne du tableau par test, minuteur et temps d'écran.
+  - `CorrectionStatsTest` : en avant, en arrière, jours provisoires multiples, fusion avec un jour existant, jour clos gardé, rejouée sans double décalage (clé), `DayLimits` déplacées.
+  - `ProvisionalFreezeTest` : aucune clôture pendant `provisional`, clôture à la confirmation.
+  - `CrossedRangeTest` : plage notée, sautée ou non, pas de ligne par jour.
+  - Grâce : joker pendant un recul de 3 h (P7) ; joker à travers un redémarrage ; joker pendant une stagnation.
+  - `onClockEvent` avance (P21) ; semaine après un changement d'heure (P24).
+  - Purge : date +400 jours, historique gardé (P17). Écritures jamais sous un jour passé (P5 A et B : 1970 au démarrage).
+  - Instants de défi strictement croissants pendant une stagnation.
+  - Test de source (§15.6) ; `TrustedClockTest` : `rebooted`.
+  - Test d'ordre : stats puis (minuteur + ancre), tué entre les deux, état relu cohérent.
+- **Tests existants qui changent de sens** :
+  - `ClockEmergencyTest.reboot_then_new_day_resets` (`usage/ClockEmergencyTest.kt:74`) : la borne basse (29 à 23 h 01) n'a pas passé minuit, donc plus de remise à zéro sans confirmation. Il devient « redémarrage + heure réseau → remise à zéro » ; sa version sans réseau devient « rien remis ».
+  - `ClockEmergencyTest.clock_moved_forward_past_midnight_does_not_reset` (`:47`) et `clock_moved_backward_does_not_reset_either` (`:65`) : même attendu ; seul le message « horloge modifiée » (`onLog`) change de source (Q33). Même chose pour `restore_with_clock_changed_without_reboot_does_not_reset` (`:87`) et `FreeCreditTest.cap_is_not_reset_when_the_clock_is_changed`.
+  - `ScreenTimeTrackerTest.elapsed_going_backwards_after_reboot_counts_nothing_but_adopts_the_day` : le jour adopté est celui de la borne basse, pas le jour mural.
+  - `UsageTimerTest.midnight_clears_block_required` (`simulateMidnight`, `UsageTimer.kt:442-446`) : `simulateMidnight` devient « applique une remise à zéro `MIDNIGHT` sans toucher à l'ancre » (outil développeur), même effet visible.
+  - `ClockEmergencyTest.emergency_is_grace_without_reset_then_block_returns` et les 9 lecteurs de grâce de `PerAppUsageTest` : les instants de grâce passent en elapsed (même scénario).
+  - `ReproStockageTest.kt:40` (`todayEpoch()`) : jour de `ClockState`.
+  - Tous les constructeurs `UsageTimer(zone, elapsedNow = …)` des 10 classes listées par `grep` (`UsageTimerTest`, `PerAppUsageTest`, `ClockEmergencyTest`, `ChallengesTodayTest`, `FreeCreditTest`, `ScreenTimeTrackerTest`, `SettingsStateTest`, `WeeklyGoalsTest`, `ReproMinuteurTest`, `ReproDefiLibreTest`) passent par `TimerHarness`. C'est un changement mécanique, sans changer d'attendu.
+- Captures : aucun écran ne change d'apparence en phase 3, donc pas de capture. Les tests de capture existants doivent rester identiques au pixel (jour figé par `FakeClockSource`).
+
+### 15.8 Découpage proposé : 3a puis 3b, un ARRÊT chacune
+
+La phase touche une vingtaine de fichiers principaux et une dizaine de classes de test. Le minuteur est réécrit en profondeur, et l'erreur la plus probable est un mélange de deux sources du jour. Couper permet de valider le cœur (jamais enfermé à tort, jamais débloqué sans pompes) avant de déplacer des données.
+
+- **3a — Horloge branchée, minuteur et temps d'écran.**
+  - Adaptateur, `ClockState`, `TimerHarness` / `FakeClockSource`.
+  - Ancre dans `usage`, avec migration et sauvegarde forcée au changement de jour.
+  - `advanceClock()` unique (P21).
+  - `UsageTimer` et `ScreenTimeTracker` sur `Moment` : durées en elapsed (P13), grâce et joker en elapsed avec le redémarrage (P7), causes `MIDNIGHT` / `REBOOT` / `REANCHOR` / `CORRECTION` côté minuteur, semaine (P24).
+  - `todayEpoch()` renvoie déjà `ClockState.today.value` (une ligne) : **une seule source du jour dès 3a** (P2).
+  - Réactive P1, P2, P7, P11, P13.
+  - ARRÊT : tableau scénario / attendu / obtenu, classes touchées lancées, `TrustedClockTest`, compilation des tests.
+- **3b — Jours et stats.**
+  - Stats sous le `Moment` (jour, instants, zone) : P5, purge P17.
+  - Clôture suspendue pendant `provisional`.
+  - `CORRECTION` côté stats et limites (fusion, clé d'idempotence), plage `crossed` notée.
+  - `todayEpoch()` supprimé, écrans en flux.
+  - Test de source et sa liste d'exceptions.
+  - ARRÊT avec **suite complète** (`/suite-tests`).
+
+Entre 3a et 3b, une correction de jour provisoire laisse les lignes de stats à l'ancien jour. C'est la limite connue de 3a, sans effet sur un téléphone qui a l'heure réseau dès le premier avancement (le Pixel).
+
+### 15.9 Risques
+
+- **Stagnation** de l'heure de confiance (§13) : deux défis peuvent recevoir le même instant, donc la même clé d'XP `pushups:<instant>`, et le second ne serait pas crédité. Parade : l'instant du défi est `max(nowMs, dernier instant + 1)`, test dédié.
+- **Phase 3 sans la phase 4** : l'XP reçoit le jour de confiance mais garde `XpClock` (heure murale). Sous un recul d'horloge, les crédits restent refusés comme aujourd'hui (P6 B, phase 4). Le défi est d'ailleurs daté en heure de confiance, donc « dans le futur » pour `XpClock` : même refus, pas de nouveau trou. À vérifier par un test qui fige ce comportement jusqu'à la phase 4.
+- **Coût de `currentNetworkTimeClock()`** à chaque tick : à mesurer sur le Pixel (Q31).
+- **Migration provisoire** : un téléphone hors ligne au premier lancement de la nouvelle version ne clôt plus de jour jusqu'à la confirmation (heure réseau, ou R4 après 24 h).
+- **Correction sur un jour clos** (migration seulement) : nombres additionnés, verdict gardé. Écart assumé à R5.
+- **Avant chargement** : quelques dixièmes de seconde d'usage non comptés (Q28).
+- **Ampleur des tests** : environ 100 tests passent par `TimerHarness`. Le risque est d'en changer le sens sans le voir ; chaque test qui change d'attendu est listé au §15.7, tous les autres gardent leurs assertions mot pour mot.
+
+### 15.10 Questions pour Damien (chacune avec ma recommandation)
+
+- **Q26. Migration : l'ancre de migration est-elle provisoire ?** Recommandation : **oui**. La première heure réseau peut alors corriger un jour faux au moment de la mise à jour, en arrière aussi. Contrepartie : pas de clôture tant que ce n'est pas confirmé (immédiat sur le Pixel).
+- **Q27. Anciennes clés `last_wall_ms` / `last_elapsed_ms`** : les effacer à la première sauvegarde, ou les laisser ? Recommandation : **les effacer** (une seule vérité ; un retour à une version précédente repartirait de toute façon sur l'ancien comportement).
+- **Q28. Événements reçus avant la fin du chargement** : ne rien compter (recommandé), ou compter dans un jour mural provisoire puis fusionner ? Recommandation : **ne rien compter** (quelques dixièmes de seconde au pire, aucune écriture dans un jour inconnu).
+- **Q29. Noter la plage de jours enjambés dès la phase 3** (clé `crossed` des stats), pour que la phase 4 sache quels jours ont été sautés ? Recommandation : **oui** ; sinon les sauts vécus entre la phase 3 et la phase 4 sont perdus.
+- **Q30. Amender le §14 « décaler `graceUntil` / `countedUntil` / instants de `correctionMs` »** : grâce et durées en elapsed rendent le décalage inutile ; les instants des défis ne sont jamais décalés (clés d'XP). Recommandation : **amender**.
+- **Q31. Heure réseau** : la lire à chaque avancement, ou au plus une fois par minute (dernière valeur gardée) ? Recommandation : **à chaque avancement en 3a**, mesure du coût en phase 6, passage à une fois par minute seulement si la mesure le demande.
+- **Q32. Joker à travers un redémarrage** : reste diminué du temps depuis le démarrage (recommandé, champ `TrustedTime.rebooted` ajouté au module), ou joker terminé à tout redémarrage (plus simple, plus dur pour l'utilisateur) ? Recommandation : **reste diminué**.
+- **Q33. Journal « horloge modifiée »** (`onLog`, panneau développeur) : le message vient désormais de `TrustedTime.coherent` (passage à incohérent, puis retour). Recommandation : **oui**, un message à chaque passage, pas à chaque avancement.
+- **Découpage** : 3a puis 3b (§15.8). Recommandation : **oui**.
