@@ -1,6 +1,6 @@
 # Plan — Horloge + série (audit du 15/11/2026)
 
-Plan seulement, **aucun code**. À valider par Damien avant la phase 0. Remplace la version du 11/11/2026 de ce fichier (reprise et élargie). `docs/AUDIT_xp_serie.md` (11/11, F1 à F14) reste comme archive : ses constats sont repris ici avec les numéros de ligne d'aujourd'hui (commit `a29531a`).
+**Plan validé par Damien le 15/11/2026** avec les décisions du §12 (elles priment sur le reste du texte). Remplace la version du 11/11/2026 de ce fichier. `docs/AUDIT_xp_serie.md` (11/11, F1 à F14) a été supprimé le 15/11 (Q11) : ses constats sont repris ici avec les numéros de ligne du commit `a29531a` ; l'historique git le garde.
 
 Audit **statique** : lecture du code, aucun test lancé, aucun téléphone. Chaque scénario est déduit du code et reste à reproduire par un test JVM (phase 0). Chemins relatifs à `app/src/main/kotlin/com/pushblock/app/`. J = jour réel, J−1 la veille, J+1 le lendemain.
 
@@ -117,7 +117,7 @@ Il y a donc **deux sources du jour** (le minuteur, fuseau figé ; `LocalDate.now
 - Où : `home/HomeLogic.kt:134`, `progress/ProgressSources.kt:122` ; l'objectif de la semaine dit « pas de données » pour le même jour (`progress/WeekObjective.kt:194`).
 - Scénario : couper le service d'accessibilité deux jours (ou éteindre le téléphone). Série +2, badges de série. Ou le couper chaque jour le temps d'utiliser Instagram : ligne presque vide, jour validé, +30.
 - Attendu : une seule règle pour la série et la semaine.
-- Correction : un jour sans mesure prend l'état « sauté » du §6 (ni validé ni raté) ; la protection coupée est notée dans la ligne du jour. Portée exacte : question Q4.
+- Correction (Q4, décidé le 15/11) : téléphone éteint (numéro de démarrage changé) ou jours enjambés = **sauté**. Service d'accessibilité coupé alors que le téléphone était allumé (même démarrage) = **raté** (sinon c'est un joker de série gratuit, contraire à la décision 3). Coupure partielle d'un jour : notée dans la ligne, traitée plus tard.
 
 **P11 — Redémarrage non reconnu : minuit refusé, bloqué à tort toute la journée (nouveau)**
 - Où : `usage/UsageTimer.kt:202` (un redémarrage n'est reconnu que si `elapsedRealtime` est plus petit que le dernier sauvegardé).
@@ -129,7 +129,7 @@ Il y a donc **deux sources du jour** (le minuteur, fuseau figé ; `LocalDate.now
 **P12 — Le temps gagné au défi libre n'entre pas dans la validation du jour (F9)**
 - Où : `home/HomeLogic.kt:152` (temps brut de la ligne contre la limite) ; le blocage, lui, utilise le cumul diminué (`usage/UsageTimer.kt:369-376`).
 - Scénario : limite 15 min. 10 min d'usage, 20 pompes en défi libre (+12 min, cumul ramené à 0), puis 10 min d'usage. Jamais bloqué, aucun joker. La ligne dit 20 ≥ 15 : **jour raté, série cassée**, alors que `DESIGN.md` dit qu'un défi libre ne casse pas la série.
-- Correction : enregistrer le temps gagné réellement appliqué par appli et par jour, juger `usage − gagné`. Lié à la décision du §7.
+- Correction (option A, décidé le 15/11) : l'usage brut n'est **jamais modifié** ; le temps gagné réellement appliqué est stocké à part, par appli et par jour ; la validation compare `usage brut ≤ limite + gagné` (même comparateur qu'aujourd'hui).
 
 ### Moyens
 
@@ -171,19 +171,21 @@ Un module pur, `time/TrustedClock` (aucun Android, horloges en paramètre), **se
 - R1. Même démarrage : `heure attendue = ancre murale + (elapsed − ancre elapsed)`. Écart sous la tolérance : horloge **cohérente**, l'ancre avance.
 - R2. Sinon **incohérente** : l'ancre ne bouge pas, l'heure de confiance est l'heure attendue. Le jour de confiance continue de changer au vrai minuit (cumuls, jokers, plafond, assouplissements, clôture). Rien n'est sauté, rien n'est gagné. (P1, P3, P7, P13)
 - R3. L'heure du téléphone revient dans la tolérance : cohérente à nouveau, sans trace.
-- R4. Écart **stable** pendant une durée H de temps réel (l'utilisateur a vraiment corrigé son heure) : on réancre. En avant : les jours enjambés sont **sautés**. En arrière : le jour de confiance ne recule pas, il attend que la date le rattrape.
+- R4. Écart **stable** en avant pendant une durée H de temps réel (l'utilisateur a vraiment corrigé son heure) : on réancre, les jours enjambés sont **sautés**. En arrière (décidé le 15/11) : on ne réancre **jamais** sur l'heure du téléphone ; l'heure de confiance reste ancre + temps écoulé, les jours changent au vrai minuit, les cumuls repartent normalement. Réancrage en arrière seulement sur l'heure réseau ou au redémarrage suivant.
 - R5. **Le jour de confiance ne recule jamais** ; un jour n'est clos qu'une fois ; toute écriture de stats se fait sous le jour de confiance (P5, P17).
 - R6. Fuseau lu à chaque avancement. Date du nouveau fuseau adoptée si elle est en avant, ignorée si elle est en arrière. Gain total d'un aller-retour borné à un décalage du début de journée (P2, P19).
 - R7. L'XP est datée de l'heure et du jour de confiance ; `XpClock` disparaît, son repère devient la première ancre. Les pompes réelles sont toujours créditées (P6).
-- R8. Numéro de démarrage différent : redémarrage certain (P11). Heure avant l'ancre : incohérente. Heure après l'ancre : question Q2.
+- R8. Numéro de démarrage : `Settings.Global.BOOT_COUNT` en source principale, baisse d'`elapsedRealtime` en secours si la lecture échoue. Numéro différent : redémarrage certain (P11). Heure avant l'ancre : incohérente. Heure après l'ancre (date en avant) : **aucune remise à zéro** (cumuls, jokers, plafond, assouplissements) tant que le nouveau jour n'est pas confirmé (Q2, §12). Le défi de blocage reste toujours possible.
 
 ## 6. État d'un jour : validé, raté, sauté
 
 Troisième état, **sauté** : pas de `day_valid`, ne compte pas dans la série, « pas de données » pour la semaine. Sert aux jours enjambés (R4), aux redémarrages non confirmés (Q2) et, selon Q4, aux jours sans mesure (P10). Ce qu'il fait à la série : Q1.
 
-Stockage : champ ajouté **en fin de ligne** des stats (le champ `frozen` est découpé avec une limite de 5, `stats/StatsData.kt:193`). Décodage compatible avec les lignes existantes, test d'aller-retour.
+Stockage (décidé le 15/11) : champ ajouté **en fin de ligne** des stats ; découpage `split('|', limit = 6)` (aujourd'hui limite 5, `stats/StatsData.kt:193`), nouveau champ lu seulement si `f.size >= 6`. Test qui relit une ancienne ligne à 5 morceaux et une nouvelle à 6 (applis éligibles intactes).
 
-## 7. Crédit du défi libre : options (à trancher par Damien)
+## 7. Crédit du défi libre : options — **A retenue le 15/11**
+
+Avant la phase 5, Damien valide une maquette de l'Accueil (limite du jour + gain) ; rien à coder sur l'affichage avant.
 
 | Option | Ce que voit l'utilisateur | Effet | Coût |
 |---|---|---|---|
@@ -199,13 +201,13 @@ Dans les trois cas : garde « déjà crédité » (scénario D), crédit en atte
 
 Chaque phase finit par un **ARRÊT** avec un tableau « scénario / attendu / obtenu ». Captures et mesures (±5 %, ×1,0 / 1,3 / 1,5 / 2,0) seulement quand un écran change (phases 5 et 6). Suite complète par `/suite-tests` à chaque arrêt.
 
-- **Phase 0 — Reproduire.** Tests rouges sur le code actuel pour P1, P2, P3, P4, P6, P7, P8, P9, P11, P13 (ils échouent : c'est la preuve). Vérifications dans la documentation Android : `BOOT_COUNT`, fuseau par défaut d'un processus vivant, `SystemClock.currentNetworkTimeClock()` (Q2). **ARRÊT** : liste des tests rouges, problèmes confirmés ou retirés.
+- **Phase 0 — Reproduire.** Tests rouges sur le code actuel pour P1, P2, P3, P4, P6, P7, P8, P9, P10 (selon Q4 modifié), P11, P13. Chaque test est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec. Vérifications : `BOOT_COUNT` lisible sans permission, fuseau par défaut d'un processus vivant, `SystemClock.currentNetworkTimeClock()` (Q2). **ARRÊT** : liste des tests rouges, problèmes confirmés ou retirés.
 - **Phase 1 — Pertes de données, sans horloge.** P4 (fusion au chargement), P9 (écrire puis publier, rattrapage au chargement, erreurs), P20, P18, P23. **ARRÊT.**
 - **Phase 2 — Module pur.** `TrustedClock` (R1 à R8) et ses tests, branché nulle part. **ARRÊT.**
 - **Phase 3 — Minuteur, temps d'écran, stats, limites du jour.** Tout prend l'heure et le jour du module ; suppression des deux `isRealDayChange` ; l'ancre remplace `lastWallMs` / `lastElapsedMs` ; plus aucun `todayEpoch()` dans la logique ; `onClockEvent` déclenche un avancement. Corrige P1, P2, P5, P7, P11, P13, P17, P21, P24. **ARRÊT.**
 - **Phase 4 — XP et série.** État « sauté », `catchUp`, série et semaine ; `XpClock` remplacé ; P3, P6, P10 (selon Q4), P14, P15, P16, P19 ; test qui verrouille la décision 2. Mise à jour de `DESIGN.md` (« un seul jour, celui de l'horloge de confiance »). **ARRÊT.**
-- **Phase 5 — Défi libre.** Option retenue au §7 ; P8, P12. Écrans touchés : feuille « Défi libre », écran de fin, et avec A l'Accueil. **ARRÊT** avec captures et mesures.
-- **Phase 6 — Panneau développeur et téléphone.** État de l'horloge (cohérente, incohérente depuis…, ancre, jours sautés) ; `/valider-telephone`. Les changements d'heure, de fuseau et le redémarrage sont faits **à la main par Damien** dans les Réglages Android (aucune commande adb sur l'heure). **ARRÊT.**
+- **Phase 5 — Défi libre.** Option A (§7), précédée de la maquette de l'Accueil validée par Damien ; P8, P12. Écrans touchés : feuille « Défi libre », écran de fin, et avec A l'Accueil. **ARRÊT** avec captures et mesures.
+- **Phase 6 — Panneau développeur et téléphone.** État de l'horloge (cohérente, incohérente depuis…, ancre, jours sautés) ; `/valider-telephone`. Les changements d'heure, de fuseau et le redémarrage sont faits **à la main par Damien** dans les Réglages Android (aucune commande adb sur l'heure). Pendant ces essais, Damien désactive le service d'accessibilité de la release 1.0.0 (sinon ses stats sont faussées). **ARRÊT.**
 
 ## 9. Tests prévus
 
@@ -228,16 +230,37 @@ Tous en JVM, purs, avec horloge murale, `elapsedRealtime`, numéro de démarrage
 - Migration : l'ancre naît au premier lancement de la nouvelle version ; si l'heure est fausse à cet instant, R4 la corrige après H.
 - L'option A du §7 touche le minuteur, la sauvegarde, les stats et l'Accueil.
 
-## 11. Questions pour Damien
+## 11. Questions pour Damien (toutes tranchées le 15/11 : voir §12)
 
 - **Q1. Un jour sauté casse-t-il la série ?** (Non : il ne compte pas et ne casse pas, comme « pas de données » dans la semaine.)
-- **Q2. Après un redémarrage, à quoi se fier ?** Un saut en avant suivi d'un redémarrage est indiscernable d'un téléphone resté éteint. (Attendre l'heure réseau, `currentNetworkTimeClock`, API 33 et plus ; d'ici là les jours sont « à confirmer » : ni XP ni série, crédités ensuite ; repli sur « Heure automatique activée » avant l'API 33. Les remises à zéro du blocage restent accordées tout de suite, pour ne jamais enfermer quelqu'un.)
+- **Q2 (réponse modifiée, §12). Après un redémarrage, à quoi se fier ?** Un saut en avant suivi d'un redémarrage est indiscernable d'un téléphone resté éteint. (Attendre l'heure réseau, `currentNetworkTimeClock`, API 33 et plus ; d'ici là les jours sont « à confirmer » : ni XP ni série, crédités ensuite ; repli sur « Heure automatique activée » avant l'API 33. Les remises à zéro du blocage restent accordées tout de suite, pour ne jamais enfermer quelqu'un.)
 - **Q3. Tolérance et durée H.** (Une seule tolérance de 2 min, budget d'écart cumulé de 5 min par 24 h, H = 24 h.)
-- **Q4. Jours sans mesure (P10) dans ce chantier ?** (Oui, en phase 4 : un jour sans aucune mesure est « sauté » ; le cas « service coupé une partie du jour » reste pour plus tard, on note seulement la coupure dans la ligne.)
-- **Q5. Recul durable de l'heure.** Le jour de confiance attend que la date le rattrape ; les cumuls ne repartent pas pendant ce temps. (Acceptable, avec l'heure réseau de Q2 comme sortie.)
+- **Q4 (réponse modifiée, §12). Jours sans mesure (P10) dans ce chantier ?** (Oui, en phase 4 : un jour sans aucune mesure est « sauté » ; le cas « service coupé une partie du jour » reste pour plus tard, on note seulement la coupure dans la ligne.)
+- **Q5 (réponse modifiée, §12). Recul durable de l'heure.** Le jour de confiance attend que la date le rattrape ; les cumuls ne repartent pas pendant ce temps. (Acceptable, avec l'heure réseau de Q2 comme sortie.)
 - **Q6. Que voit l'utilisateur quand l'horloge est incohérente ?** (Rien sur l'Accueil ; l'état dans le panneau développeur ; on réévalue après le téléphone.)
 - **Q7. Badges de série sur le jour en cours (P25) ?** (Jours clos seulement pour les badges ; la flamme de l'Accueil continue de compter aujourd'hui.)
 - **Q8. Crédit du défi libre : A, B ou C ?** (A ; sinon C maintenant et A plus tard. Voir §7.)
 - **Q9. Plancher d'XP ?** Mémoriser le plus haut total publié et, si le journal relu est en dessous (P9 résiduel, base corrompue), ajouter une entrée de réparation. (Oui, en phase 1 : c'est la seule garantie directe de « l'XP ne baisse jamais ».)
 - **Q10. Verdict figé : peut-il évoluer vers « raté » ?** Un jour clos validé qui reçoit ensuite un défi de blocage ou un dépassement. (Non : avec R5 plus rien ne s'écrit dans un jour clos ; on garde « figé = définitif ».)
 - **Q11. `docs/AUDIT_xp_serie.md`** : le supprimer maintenant que ce plan le reprend ? (Oui, après validation du plan ; l'historique git le garde.)
+
+## 12. Décisions du 15/11
+
+Prises par Damien à la validation du plan ; elles priment sur le reste du texte.
+
+- **Q1** : un jour sauté ne compte pas et ne casse pas la série.
+- **Q2 (modifiée)** : après un redémarrage avec une date en avant, **aucune remise à zéro** (cumuls, jokers, plafond, assouplissements) tant que le nouveau jour n'est pas confirmé. Confirmation : heure réseau (`SystemClock.currentNetworkTimeClock()`, API 33+) ; avant l'API 33 : « Heure automatique activée » accepté, trou connu noté (heure avancée + heure auto activée en mode avion + redémarrage). Le défi de blocage reste toujours possible : personne n'est enfermé.
+- **Q3** : choix par défaut (une tolérance de 2 min, budget d'écart cumulé de 5 min par 24 h, H = 24 h).
+- **Q4 (modifiée)** : téléphone éteint (numéro de démarrage changé) ou jours enjambés = sauté. Service d'accessibilité coupé alors que le téléphone était allumé (même démarrage) = **raté** (sinon joker de série gratuit, contraire à la décision 3). Coupure partielle d'un jour : notée dans la ligne, traitée plus tard.
+- **Q5 (modifiée) et R4** : en arrière, on ne réancre jamais sur l'heure du téléphone : l'heure de confiance reste ancre + temps écoulé, les jours changent au vrai minuit, les cumuls repartent normalement. Réancrage en arrière seulement sur l'heure réseau ou au redémarrage suivant. En avant : R4 inchangé.
+- **Q6** : choix par défaut (rien sur l'Accueil, état dans le panneau développeur, réévalué après le téléphone).
+- **Q7** : choix par défaut (badges de série sur les jours clos seulement ; la flamme compte aujourd'hui).
+- **Q8** : option A (§7). Avant la phase 5, Damien valide une maquette de l'Accueil (limite du jour + gain) ; rien à coder sur l'affichage avant.
+- **Q9** : choix par défaut (plancher d'XP en phase 1).
+- **Q10** : choix par défaut (figé = définitif).
+- **Q11** : `docs/AUDIT_xp_serie.md` supprimé le 15/11.
+- **R8** : `Settings.Global.BOOT_COUNT` en source principale, baisse d'`elapsedRealtime` en secours si la lecture échoue.
+- **P12 / option A** : l'usage brut n'est jamais modifié ; le temps gagné réellement appliqué est stocké à part, par appli et par jour ; la validation compare usage brut ≤ limite + gagné (même comparateur qu'aujourd'hui).
+- **§6 stockage** : `split('|', limit = 6)`, nouveau champ lu seulement si `f.size >= 6` ; test qui relit une ancienne ligne à 5 morceaux et une nouvelle à 6 (applis éligibles intactes).
+- **Phase 0** : chaque test de reproduction est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec.
+- **Phase 6** : le service d'accessibilité de la release 1.0.0 est désactivé par Damien pendant les essais d'heure.

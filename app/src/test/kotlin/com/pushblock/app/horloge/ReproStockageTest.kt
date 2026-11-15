@@ -1,0 +1,113 @@
+package com.pushblock.app.horloge
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.test.core.app.ApplicationProvider
+import com.pushblock.app.stats.StatsData
+import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.xp.InMemoryXpLedger
+import com.pushblock.app.xp.XpEntry
+import com.pushblock.app.xp.XpInputs
+import com.pushblock.app.xp.XpLedgerStore
+import com.pushblock.app.xp.XpRepository
+import com.pushblock.app.xp.journeyDataStore
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Ignore
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/*
+ * Phase 0 du chantier horloge + série (docs/PLAN_horloge_serie.md) : reproduction des pertes de données (P4, P9) et de la garde d'XP (P6).
+ * Chaque test décrit le comportement ATTENDU ; il a été vu rouge une fois, puis ignoré jusqu'à la phase qui le corrige.
+ * Une seule méthode par classe : les DataStore sont des singletons de processus.
+ */
+
+/** P4 : des stats comptées avant la fin du chargement ne doivent pas faire jeter l'historique du disque. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ReproStatsChargementTest {
+    @After fun clean() = StatsRepository.resetForTest()
+
+    @Ignore("P4 — corrigé en phase 1")
+    @Test fun p4_chargement_fusionne_le_disque_et_la_memoire() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val today = StatsRepository.todayEpoch()
+        StatsRepository.resetForTest()
+        StatsRepository.ensureLoaded(ctx)
+        StatsRepository.addUsage(today - 10, "com.instagram.android", 7 * 60_000L)
+        StatsRepository.flush(ctx) // historique sur le disque
+        StatsRepository.resetForTest() // le processus redémarre
+        StatsRepository.addScreenTime(today, "com.android.chrome", 1_000L) // compté avant la fin du chargement
+        StatsRepository.ensureLoaded(ctx)
+        val days = StatsRepository.data.value.days
+        assertEquals("historique du disque gardé", 7 * 60_000L, days[today - 10]?.usageMs)
+        assertEquals("temps compté pendant le chargement gardé", 1_000L, days[today]?.screenMs)
+    }
+}
+
+private suspend fun clearJourney(ctx: Context) {
+    XpRepository.flush()
+    ctx.journeyDataStore.edit { it.clear() }
+}
+
+/** P6 (scénario A) : une avance d'horloge passagère ne doit pas bloquer l'XP des vraies pompes ensuite. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ReproXpGardeTest {
+    private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
+
+    @Before fun setUp() = runBlocking { clearJourney(ctx); XpRepository.resetForTest() }
+    @After fun clean() = runBlocking { clearJourney(ctx); XpRepository.resetForTest() }
+
+    @Ignore("P6 — corrigé en phase 4")
+    @Test fun p6_vraies_pompes_creditees_apres_une_avance_d_horloge() = runBlocking {
+        XpRepository.ensureLoaded(ctx, today = 600, ledger = InMemoryXpLedger())
+        val inputs = XpInputs(StatsData(), 600, emptyMap(), false, 50)
+        val t = 1_800_000_000_000L
+        XpRepository.clock = { t + 3 * 86_400_000L } // l'horloge passe une fois à J+3 pendant un événement
+        XpRepository.evaluate(ctx, inputs)
+        XpRepository.clock = { t } // retour à la bonne heure
+        assertNotNull("30 vraies pompes rapportent leur XP", XpRepository.recordChallenge(ctx, free = true, reps = 30, atMs = t, inputs = inputs))
+    }
+}
+
+/** Journal qui perd les écritures tant que [drop] est vrai : le processus est tué avant l'insertion. */
+private class LedgerTueAvantEcriture : XpLedgerStore {
+    var drop = true
+    private val inner = InMemoryXpLedger()
+    override suspend fun load(): List<XpEntry> = inner.load()
+    override suspend fun credit(entries: List<XpEntry>): List<XpEntry> = if (drop) emptyList() else inner.credit(entries)
+    override suspend fun clear() = inner.clear()
+}
+
+/** P9 : l'XP relue après un redémarrage n'est jamais inférieure à l'XP déjà affichée. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ReproXpPublieeTest {
+    private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
+
+    @Before fun setUp() = runBlocking { clearJourney(ctx); XpRepository.resetForTest() }
+    @After fun clean() = runBlocking { clearJourney(ctx); XpRepository.resetForTest() }
+
+    @Ignore("P9 — corrigé en phase 1")
+    @Test fun p9_xp_affichee_jamais_perdue_au_redemarrage() = runBlocking {
+        val ledger = LedgerTueAvantEcriture()
+        XpRepository.ensureLoaded(ctx, today = 600, ledger = ledger)
+        val inputs = XpInputs(StatsData(), 600, emptyMap(), false, 50)
+        XpRepository.recordChallenge(ctx, free = true, reps = 30, atMs = System.currentTimeMillis(), inputs = inputs)
+        val shown = XpRepository.state.value.totalXp
+        XpRepository.flush()
+        XpRepository.resetForTest() // processus tué puis relancé
+        ledger.drop = false
+        XpRepository.ensureLoaded(ctx, today = 600, ledger = ledger)
+        val reread = XpRepository.state.value.totalXp
+        assertTrue("XP relue ($reread) ≥ XP affichée ($shown)", reread >= shown)
+    }
+}

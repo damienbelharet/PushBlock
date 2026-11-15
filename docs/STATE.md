@@ -19,13 +19,14 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 - Mouvement phases 4 et 5 (Progrès, badges, défi, migration de toutes les animations vers `PbMotion`, tests-gardes) : **5b VALIDÉE par Damien le 15/11/2026, commit `a29531a`. Le chantier Mouvement est terminé** — `PLAN_mouvement.md` §23 à §25, références `docs/ref/mouvement/`.
 
-## Chantier en cours : horloge + série (audit et plan)
-- **Étape 1 faite le 15/11/2026 : audit en lecture seule + plan, AUCUN code** — `docs/PLAN_horloge_serie.md` (remplace la version du 11/11 ; `docs/AUDIT_xp_serie.md` du 11/11 reste en archive, ses constats F1 à F14 sont repris). Audit statique : rien n'est reproduit par un test pour l'instant.
+## Chantier en cours : horloge + série
+- Plan `docs/PLAN_horloge_serie.md` **validé par Damien le 15/11/2026**, décisions au §12 (elles priment). `docs/AUDIT_xp_serie.md` supprimé (git le garde).
+- **Phase 0 faite le 15/11/2026 (en attente de Damien)** : 16 tests de reproduction dans `app/src/test/kotlin/com/pushblock/app/horloge/` (`ReproMinuteurTest`, `ReproSerieTest`, `ReproDefiLibreTest`, `ReproStockageTest`), tous vus rouges sur la bonne assertion, puis `@Ignore("Pn — corrigé en phase k")` : la phase qui corrige les réactive. Aucun code de production.
 - **25 problèmes : 3 critiques, 9 élevés, 5 moyens, 8 faibles.** Critiques : P1 (reculer l'horloge ou la régler sur 23 h 59 puis laisser passer minuit : cumuls à 0, applis débloquées sans pompes, jokers et plafond du défi libre rechargés), P2 (changement de fuseau : jour clos en avance et figé validé, deux « aujourd'hui »), P3 (avancer l'horloge : jours validés, série, badges et XP fabriqués, jours à venir déjà validés).
 - Élevés à retenir : P4 (stats du disque jetées au chargement : historique perdu, série à 1), P6 (garde d'XP : plus aucune XP après une avance d'horloge), P8 (crédit du défi libre), P9 (XP publiée avant d'être écrite : seule baisse d'XP affichée possible), P11 (redémarrage non reconnu : bloqué à tort toute la journée).
 - Correction proposée : module pur `time/TrustedClock` (ancre : heure murale, `elapsedRealtime`, numéro de démarrage, fuseau, jour de confiance), seule source du jour ; troisième état d'un jour, « sauté ». 7 phases (0 = tests rouges, 1 = pertes de données, 2 = module, 3 = minuteur et stats, 4 = XP et série, 5 = défi libre, 6 = téléphone), un arrêt à chaque phase.
-- Décisions déjà prises (11/11/2026) : horloge qui avance traitée par comparaison avec `elapsedRealtime`, jours sautés sans XP ni série ; l'écran total ne compte pas pour la série ; pas de joker de série.
-- **Prochaine étape : Damien valide le plan et répond aux questions Q1 à Q11 (§11), dont Q8 = crédit du défi libre (options A minutes mises de côté, B défi refusé, C gain réel affiché ; recommandation A, non tranché). Ensuite phase 0.**
+- Décisions clés : jour sauté = ni compté ni cassant ; téléphone éteint = sauté, service coupé (même démarrage) = raté ; aucune remise à zéro après redémarrage tant que le jour n'est pas confirmé (heure réseau) ; jamais de réancrage en arrière sur l'heure du téléphone ; `BOOT_COUNT` en source principale ; défi libre option A (maquette de l'Accueil à valider avant la phase 5).
+- **Prochaine étape : Damien valide la phase 0 (dont P11 et P8 E à reformuler, voir le rapport), puis phase 1 (P4, P9, P20, P18, P23, plancher d'XP).**
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -35,12 +36,12 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Branche et tests
 - Branche `ui-5c`, dernier commit `a29531a` (Mouvement phase 5b). Pas de commit par Claude.
-- Dernière suite complète : 1078 tests, 0 échec (15/11/2026, 5 min 2 s, tests recompilés avant ; mémoire disponible minimale 3 060 Mo, pic du processus de test 1,9 Go). Toujours via `/suite-tests`.
+- Dernière suite complète : 1078 tests, 0 échec (15/11/2026, 5 min 2 s, tests recompilés avant ; mémoire disponible minimale 3 060 Mo, pic du processus de test 1,9 Go). Toujours via `/suite-tests`. Depuis : 16 tests ignorés ajoutés (phase 0), tests recompilés, pas de suite complète relancée.
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 
 ## Points ouverts et décisions ouvertes
-- **Crédit du défi libre (RIEN corrigé)** : perdu quand le cumul du jour de l'appli est inférieur au gain, mais compté dans le plafond de 30 min ; l'écran de fin affiche le gain annoncé. Détail, scénarios et options A / B / C : `PLAN_horloge_serie.md` P8 et §7. Décision de Damien attendue (Q8).
+- **Crédit du défi libre (RIEN corrigé)** : perdu quand le cumul du jour de l'appli est inférieur au gain, mais compté dans le plafond de 30 min. Option A retenue (Q8), corrigé en phase 5 du chantier horloge + série.
 - **Accessibilité après installation** : Android déconnecte puis reconnecte le service quelques secondes après `installDebug` (`accessibility_enabled` vaut 0 un moment). Procédure : attendre 10 s, puis `dumpsys accessibility` → PushBlock DEV dans « Bound services ». Cause exacte non étudiée ; à regarder avant la release 1.1 (réinstallation par-dessus, `ProtectionMonitor`).
 - **Typographie** : cas ×1,5 / ×2,0 notés pour un futur chantier « grandes polices » (PLAN_typographie.md §9). Surcouche du plan B : vue sur téléphone via le bouton « Afficher la surcouche » du panneau développeur.
 - **Release 1.1** : versionCode / versionName à incrémenter à la main avant toute nouvelle release ; R8 désactivé (voir « À faire plus tard »).
