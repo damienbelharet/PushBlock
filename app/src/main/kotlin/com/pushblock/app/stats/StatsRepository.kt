@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.time.ClockState
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +28,12 @@ object StatsRepository {
     @Volatile private var loaded = false
     private val loadLock = Mutex()
 
-    fun todayEpoch(): Long = LocalDate.now().toEpochDay()
+    /**
+     * Jour à AFFICHER : jour de confiance ([ClockState.today]). Repli d'affichage, supprimé en 3b : jour du téléphone avant le premier
+     * avancement de l'horloge (écrans montrés pendant le chargement). Aucun code d'écriture ne l'appelle : les écritures reçoivent le
+     * jour de confiance de `UsageTracker` (PLAN_horloge_serie.md §15.8, décision du 15/11, option C).
+     */
+    fun todayEpoch(): Long = ClockState.today.value ?: LocalDate.now().toEpochDay()
 
     /** Tests : repart d'un dépôt vide, non chargé (le dépôt est un singleton de processus). */
     @androidx.annotation.VisibleForTesting
@@ -41,13 +47,14 @@ object StatsRepository {
      * Charge le disque (idempotent, un seul chargement à la fois). P4 : ce qui a été compté en mémoire avant la fin du chargement
      * (événements du service reçus pendant la lecture) est FUSIONNÉ jour par jour avec le disque, jamais à sa place.
      */
-    suspend fun ensureLoaded(context: Context) {
+    suspend fun ensureLoaded(context: Context, today: Long) {
         if (loaded) return
         loadLock.withLock {
             if (loaded) return
             val text = context.applicationContext.statsDataStore.data.first()[KEY].orEmpty()
             val disk = StatsData.decode(text)
-            _data.update { mem -> disk.mergedWith(mem).purge(todayEpoch()) }
+            // Purge sous le jour de confiance [today] (sa suppression, P17, est en phase 3b).
+            _data.update { mem -> disk.mergedWith(mem).purge(today) }
             loaded = true
         }
     }
@@ -62,18 +69,18 @@ object StatsRepository {
         dirty.set(true)
     }
 
-    /** Renvoie l'instant enregistré du défi (clé d'XP `pushups:<instant>`). */
-    fun addChallenge(pushUps: Int): Long {
+    /** Défi du jour de confiance [day]. Renvoie l'instant enregistré du défi (clé d'XP `pushups:<instant>`). */
+    fun addChallenge(day: Long, pushUps: Int): Long {
         val atMs = System.currentTimeMillis()
-        _data.update { it.addChallenge(todayEpoch(), pushUps, atMs = atMs) }
+        _data.update { it.addChallenge(day, pushUps, atMs = atMs) }
         dirty.set(true)
         return atMs
     }
 
-    /** Renvoie l'instant enregistré du défi libre (clé d'XP `pushups:<instant>`). */
-    fun addFreeChallenge(pushUps: Int, minutes: Int): Long {
+    /** Défi libre du jour de confiance [day]. Renvoie l'instant enregistré du défi libre (clé d'XP `pushups:<instant>`). */
+    fun addFreeChallenge(day: Long, pushUps: Int, minutes: Int): Long {
         val atMs = System.currentTimeMillis()
-        _data.update { it.addFreeChallenge(todayEpoch(), pushUps, minutes, atMs) }
+        _data.update { it.addFreeChallenge(day, pushUps, minutes, atMs) }
         dirty.set(true)
         return atMs
     }
@@ -89,8 +96,9 @@ object StatsRepository {
         if (changed) dirty.set(true)
     }
 
-    fun addEmergency() {
-        _data.update { it.addEmergency(todayEpoch()) }
+    /** Joker du jour de confiance [day]. */
+    fun addEmergency(day: Long) {
+        _data.update { it.addEmergency(day) }
         dirty.set(true)
     }
 

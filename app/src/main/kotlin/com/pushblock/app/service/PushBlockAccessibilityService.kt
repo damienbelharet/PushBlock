@@ -19,6 +19,7 @@ import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.ChallengeProgression
 import com.pushblock.app.block.BlockUiState
 import com.pushblock.app.settings.AppLabels
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.usage.UsageTracker
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -121,7 +122,8 @@ class PushBlockAccessibilityService : AccessibilityService() {
     /** Lance le blocage si nécessaire : appelé à chaque événement de fenêtre et à chaque tick (pas seulement au franchissement du seuil). */
     private fun checkBlock() {
         val s = UsageTracker.state.value
-        val now = System.currentTimeMillis()
+        // elapsedRealtime : grâce, joker, anti-rebond et délai de la surcouche (Q25 : jamais l'heure murale).
+        val now = ClockState.elapsedNow()
         overlay?.let { o ->
             // La surcouche disparaît si le blocage n'est plus requis, ou si l'utilisateur a quitté l'écran (Accueil...).
             if (o.isShown && (s.blockTarget(now) == null || (now - overlayShownAtMs > OVERLAY_SETTLE_MS && s.foregroundPackage != overlayForeground))) {
@@ -130,7 +132,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
         }
         if (!s.screenOn || s.keyguardLocked) return
         val fg = s.foregroundPackage
-        if (!BlockController.shouldLaunch(fg, s.blocked, if (fg == null) 0L else s.graceOf(fg), now, BlockUiState.isShown(), lastLaunchMs)) return
+        if (!BlockController.shouldLaunch(fg, s.blocked, if (fg == null) 0L else s.graceEndElapsed(fg), now, BlockUiState.isShown(), lastLaunchMs)) return
         lastLaunchMs = now
         launchBlockActivity()
     }
@@ -151,7 +153,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
             when {
                 BlockController.launchSucceeded(active, packageName) || BlockUiState.activityVisible ->
                     Log.i(TAG, "Chemin utilisé : ACTIVITÉ (fenêtre active = $active)")
-                UsageTracker.state.value.blockTarget(System.currentTimeMillis()) == null -> Log.i(TAG, "Blocage plus requis, plan B inutile")
+                UsageTracker.state.value.blockTarget(ClockState.elapsedNow()) == null ->Log.i(TAG, "Blocage plus requis, plan B inutile")
                 else -> fallbackToOverlay("fenêtre active = $active 1,5 s après startActivity")
             }
         }
@@ -165,7 +167,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
         fallbackJob = scope.launch {
             delay(OVERLAY_DELAY_MS)
             val o = overlay ?: BlockOverlay(this@PushBlockAccessibilityService, { startChallengeFromOverlay() }, { emergencyFromOverlay() }).also { overlay = it }
-            overlayShownAtMs = System.currentTimeMillis()
+            overlayShownAtMs = ClockState.elapsedNow() // comparé au même `now` (elapsed) dans checkBlock
             overlayForeground = UsageTracker.state.value.foregroundPackage
             showOverlay(o)
         }
@@ -186,7 +188,7 @@ class PushBlockAccessibilityService : AccessibilityService() {
         val config = BlockSettings.config.value
         val s = UsageTracker.state.value
         val done = s.challengesToday
-        val app = s.blockTarget(System.currentTimeMillis())?.let { AppLabels.of(it) }
+        val app = s.blockTarget(ClockState.elapsedNow())?.let { AppLabels.of(it) }
         o.show(config.requiredFor(done), ChallengeProgression.label(done, config.progressive), app)
     }
 
@@ -204,10 +206,13 @@ class PushBlockAccessibilityService : AccessibilityService() {
 
     /** Déblocage d'urgence confirmé sur la surcouche : grâce de l'appli bloquée seulement, sans remise à zéro de son cumul. */
     private fun emergencyFromOverlay() {
-        val pkg = UsageTracker.state.value.blockTarget(System.currentTimeMillis())
-        val ok = pkg != null && UsageTracker.useEmergency(pkg, BlockSettings.config.value.emergencyMs)
-        Log.i(TAG, "Déblocage d'urgence (surcouche) : ${if (ok) "accordé" else "refusé, plus d'urgence"}")
-        if (ok) overlay?.hide()
+        val pkg = UsageTracker.state.value.blockTarget(ClockState.elapsedNow())
+        scope.launch {
+            // Attend la fin du chargement du minuteur (jamais ignoré).
+            val ok = pkg != null && UsageTracker.useEmergency(pkg, BlockSettings.config.value.emergencyMs)
+            Log.i(TAG, "Déblocage d'urgence (surcouche) : ${if (ok) "accordé" else "refusé, plus d'urgence"}")
+            if (ok) overlay?.hide()
+        }
     }
 
     private fun isKeyguardLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked

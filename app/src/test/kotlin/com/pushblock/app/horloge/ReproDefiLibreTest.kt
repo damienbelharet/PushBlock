@@ -1,7 +1,7 @@
 package com.pushblock.app.horloge
 
 import com.pushblock.app.settings.TimerSettings
-import com.pushblock.app.usage.UsageTimer
+import com.pushblock.app.usage.TimerHarness
 import org.junit.Assert.assertEquals
 import org.junit.Ignore
 import org.junit.Test
@@ -20,11 +20,11 @@ class ReproDefiLibreTest {
     private fun at(h: Int, m: Int) = LocalDateTime.of(2026, 10, 29, h, m).atZone(zone).toInstant().toEpochMilli()
 
     private var elapsed = 5_000_000L
-    private fun timer() = UsageTimer(zone, elapsedNow = { elapsed }).also {
+    private fun timer() = TimerHarness(zone, elapsedNow = { elapsed }).also {
         it.applySettings(TimerSettings(mapOf(ig to 15 * min), 2), at(8, 0))
     }
 
-    private fun use(t: UsageTimer, ms: Long) {
+    private fun use(t: TimerHarness, ms: Long) {
         t.onSystemState(true, false, at(8, 30))
         t.onForegroundChanged(ig, at(8, 30))
         elapsed += ms

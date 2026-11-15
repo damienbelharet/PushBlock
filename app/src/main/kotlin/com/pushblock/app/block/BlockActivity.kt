@@ -15,9 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.pushblock.app.settings.AppLabels
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.ui.theme.PushBlockTheme
 import com.pushblock.app.usage.UsageTracker
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Écran de blocage puis défi de pompes. Lancé par le service d'accessibilité (singleTask, tâche dédiée,
@@ -41,7 +44,7 @@ class BlockActivity : ComponentActivity() {
                     when (page) {
                         BlockPage.BLOCK -> {
                             BackHandler { } // le bouton retour ne ferme pas l'écran de blocage
-                            val target = usage.blockTarget(System.currentTimeMillis())
+                            val target = usage.blockTarget(ClockState.elapsedNow())
                             BlockScreen(
                                 target?.let { AppLabels.of(it) },
                                 target,
@@ -50,7 +53,7 @@ class BlockActivity : ComponentActivity() {
                                 usage.emergencyLeft,
                                 onStart = {
                                     val s = UsageTracker.state.value
-                                    vm.startChallenge(BlockSettings.config.value, s.challengesToday, s.blockTarget(System.currentTimeMillis()))
+                                    vm.startChallenge(BlockSettings.config.value, s.challengesToday, s.blockTarget(ClockState.elapsedNow()))
                                 },
                                 onEmergency = ::onEmergency,
                             )
@@ -68,10 +71,13 @@ class BlockActivity : ComponentActivity() {
 
     /** Déblocage d'urgence confirmé : grâce de l'appli bloquée seulement, sans remise à zéro de son cumul ; le blocage reviendra à la fin. */
     private fun onEmergency() {
-        val pkg = UsageTracker.state.value.blockTarget(System.currentTimeMillis())
-        val ok = pkg != null && UsageTracker.useEmergency(pkg, BlockSettings.config.value.emergencyMs)
-        Log.i("PushBlockA11y", "Déblocage d'urgence (activité) : ${if (ok) "accordé" else "refusé, plus d'urgence"}")
-        if (ok) finish()
+        val pkg = UsageTracker.state.value.blockTarget(ClockState.elapsedNow())
+        // Attend la fin du chargement du minuteur (jamais ignoré) ; immédiat une fois chargé (Main.immediate).
+        lifecycleScope.launch {
+            val ok = pkg != null && UsageTracker.useEmergency(pkg, BlockSettings.config.value.emergencyMs)
+            Log.i("PushBlockA11y", "Déblocage d'urgence (activité) : ${if (ok) "accordé" else "refusé, plus d'urgence"}")
+            if (ok) finish()
+        }
     }
 
     private fun onChallengeSuccess() {
@@ -79,11 +85,17 @@ class BlockActivity : ComponentActivity() {
         val pkg = vm.targetPackage
         if (pkg != null) {
             Log.i("PushBlockA11y", "Défi réussi ($pkg) : cumul de cette appli à 0, grâce ${grace / 1000} s")
-            UsageTracker.completeChallenge(pkg, grace, vm.required)
+            val required = vm.required
+            // Attend la fin du chargement : un défi terminé pendant le chargement est compté après, une seule fois. Fermé ensuite
+            // seulement (sinon le service relancerait le blocage d'une appli encore bloquée).
+            lifecycleScope.launch {
+                withContext(NonCancellable) { UsageTracker.completeChallenge(pkg, grace, required) } // jamais perdu si l'activité est détruite
+                finish()
+            }
         } else {
             Log.w("PushBlockA11y", "Défi réussi sans appli bloquée : rien à remettre à zéro")
+            finish()
         }
-        finish()
     }
 
     /** Relancé par le service (CLEAR_TOP) : on repart toujours de l'écran de blocage. */

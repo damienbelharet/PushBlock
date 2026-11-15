@@ -20,10 +20,10 @@ class ClockEmergencyTest {
     private var elapsed = 5_000_000L
     private val logs = mutableListOf<String>()
 
-    private fun timer() = UsageTimer(zone, elapsedNow = { elapsed }, onLog = { logs += it })
+    private fun timer() = TimerHarness(zone, elapsedNow = { elapsed }, onLog = { logs += it })
 
     /** Cumul de 5 min (jour 29, 23:50 -> 23:55), puis l'appli surveillée quitte le premier plan. */
-    private fun usedFiveMinutes(t: UsageTimer): Long {
+    private fun usedFiveMinutes(t: TimerHarness): Long {
         val start = at(29, 23, 50)
         t.onForegroundChanged(ig, start)
         elapsed += 5 * min
@@ -71,6 +71,10 @@ class ClockEmergencyTest {
         assertEquals(1, logs.size)
     }
 
+    /**
+     * Phase 3 (§15.7) : redémarrage + heure réseau → remise à zéro. Après un redémarrage, l'heure du téléphone n'est plus crue
+     * (borne basse) : c'est l'heure réseau qui confirme le nouveau jour.
+     */
     @Test fun reboot_then_new_day_resets() {
         val t = timer()
         val day = at(29, 12, 0)
@@ -78,10 +82,23 @@ class ClockEmergencyTest {
         // Dernière sauvegarde la veille au soir, elapsedRealtime à 9 000 000 ; après le redémarrage il repart de 60 000.
         val snap = UsageSnapshot(mapOf(ig to 5 * min), dayEpoch, mapOf(ig to 15 * min), mapOf(ig to 0L), at(29, 23, 0), 9_000_000L, 0, 2)
         elapsed = 60_000L
+        t.clock.networkMs = at(30, 7, 0)
         t.restore(snap, at(30, 7, 0))
         assertEquals(0L, t.state().usedMs(ig))
         assertEquals(2, t.state().emergencyLeft)
         assertTrue(logs.isEmpty())
+    }
+
+    /** Phase 3 (§15.7) : même redémarrage sans heure réseau → borne basse (29 à 23 h 01) : minuit n'est pas passé, rien remis. */
+    @Test fun reboot_without_network_resets_nothing() {
+        val t = timer()
+        val dayEpoch = java.time.Instant.ofEpochMilli(at(29, 12, 0)).atZone(zone).toLocalDate().toEpochDay()
+        val snap = UsageSnapshot(mapOf(ig to 5 * min), dayEpoch, mapOf(ig to 15 * min), mapOf(ig to 0L), at(29, 23, 0), 9_000_000L, 0, 2)
+        elapsed = 60_000L
+        t.restore(snap, at(30, 7, 0))
+        assertEquals(5 * min, t.state().usedMs(ig))
+        assertEquals(0, t.state().emergencyLeft)
+        assertEquals(dayEpoch, t.snapshot().dayEpoch)
     }
 
     @Test fun restore_with_clock_changed_without_reboot_does_not_reset() {
@@ -124,14 +141,15 @@ class ClockEmergencyTest {
         assertTrue(t.useEmergency(ig, now, 5 * min))
         assertEquals(min, t.state().usedMs(ig)) // cumul conservé
         assertTrue(t.state().isBlocked(ig))
-        assertFalse(BlockController.shouldLaunch(ig, t.state().blocked, t.state().graceOf(ig), now + 2 * min, false))
+        // Phase 3 : grâce en elapsedRealtime (§15.5), même scénario.
+        assertFalse(BlockController.shouldLaunch(ig, t.state().blocked, t.state().graceEndElapsed(ig), elapsed + 2 * min, false))
         elapsed += 2 * min
         t.onTick(at(29, 12, 3))
         assertEquals(min, t.state().usedMs(ig)) // minuteur suspendu pendant la grâce
         // Fin des 5 min : le blocage est de nouveau requis.
         elapsed += 4 * min
         t.onTick(at(29, 12, 7))
-        assertTrue(BlockController.shouldLaunch(ig, t.state().blocked, t.state().graceOf(ig), at(29, 12, 7), false))
+        assertTrue(BlockController.shouldLaunch(ig, t.state().blocked, t.state().graceEndElapsed(ig), elapsed, false))
     }
 
     @Test fun default_grace_is_zero() {
@@ -141,7 +159,7 @@ class ClockEmergencyTest {
     }
 
     @Test fun default_packages_include_instagram_lite() {
-        assertTrue("com.instagram.lite" in UsageTimer().state().packages)
-        assertTrue(ig in UsageTimer().state().packages)
+        assertTrue("com.instagram.lite" in TimerHarness().state().packages)
+        assertTrue(ig in TimerHarness().state().packages)
     }
 }

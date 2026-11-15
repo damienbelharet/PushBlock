@@ -64,7 +64,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -200,11 +202,13 @@ fun HomeScreen(
     // Le joker ne s'utilise que sur une appli bloquée (même flux que l'écran de blocage).
     val jokerTarget = usage.blockTarget(nowMs)
     var confirmingJoker by remember { mutableStateOf(false) }
+    val jokerScope = rememberCoroutineScope()
     if (confirmingJoker) {
         EmergencyDialog(
             onConfirm = {
                 confirmingJoker = false
-                jokerTarget?.let { UsageTracker.useEmergency(it, BlockSettings.config.value.emergencyMs) }
+                // Attend la fin du chargement du minuteur (jamais ignoré).
+                jokerTarget?.let { pkg -> jokerScope.launch { UsageTracker.useEmergency(pkg, BlockSettings.config.value.emergencyMs) } }
             },
             onDismiss = { confirmingJoker = false },
         )

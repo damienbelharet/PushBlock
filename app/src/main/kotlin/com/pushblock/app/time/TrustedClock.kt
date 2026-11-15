@@ -150,6 +150,8 @@ data class TrustedTime(
      * même sans changement de jour : heure confirmée − heure de confiance d'avant (ms, signé).
      */
     val correctionMs: Long? = null,
+    /** Vrai seulement à l'avancement où un redémarrage du téléphone est reconnu (R8) : sert à reporter la grâce (Q32). */
+    val rebooted: Boolean = false,
 )
 
 object TrustedClock {
@@ -294,7 +296,7 @@ object TrustedClock {
             provisional = a.provisional && !strong,
         )
         val coherent = if (network != null) abs(r.wallMs - est) <= TOLERANCE_MS else accepted
-        return TrustedTime(a, now, day, coherent, a.unconfirmed, a.provisional, change, correctionMs)
+        return TrustedTime(a, now, day, coherent, a.unconfirmed, a.provisional, change, correctionMs, rebooted = reboot)
     }
 
     /** Le budget d'écart se reconstitue d'une unité par ms de temps réel : exact, donc indépendant de la fréquence des avancements. */

@@ -48,6 +48,9 @@ import org.robolectric.annotation.GraphicsMode
 class ProgressDetailUiTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    /** Jour de confiance publié (source simulée), sans charger UsageTracker. */
+    @get:Rule val trustedDay = com.pushblock.app.time.TrustedDayRule()
+
     @Before fun fakeData() { ProgressDebug.enabled.value = true }
 
     @After fun leaveNoTrace() {

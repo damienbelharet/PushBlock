@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
@@ -27,7 +28,10 @@ object UsageStore {
     // Format par appli : ensembles de "package=valeur".
     private val APPS_USED = stringSetPreferencesKey("apps_used_ms")
     private val APPS_THRESHOLD = stringSetPreferencesKey("apps_threshold_ms")
-    private val APPS_GRACE = stringSetPreferencesKey("apps_grace_until_ms")
+    private val APPS_GRACE = stringSetPreferencesKey("apps_grace_until_ms") // ancienne grâce en heure murale : migration seulement
+    // Horloge de confiance (PLAN_horloge_serie.md §15.2) : ancre et grâce en elapsed, écrites dans le même edit que le minuteur.
+    private val TRUSTED_ANCHOR = stringPreferencesKey("trusted_anchor")
+    private val APPS_GRACE_ELAPSED = stringSetPreferencesKey("apps_grace_elapsed")
     private val EMERGENCY_LEFT = intPreferencesKey("emergency_left")
     private val EMERGENCY_PER_DAY = intPreferencesKey("emergency_per_day")
     private val CHALLENGES_TODAY = intPreferencesKey("challenges_today")
@@ -64,6 +68,8 @@ object UsageStore {
             emergencyLeft = emergencyLeft, emergencyPerDay = perDay, challengesToday = challenges,
             weekStart = p[WEEK_START] ?: Long.MIN_VALUE,
             freeCreditMs = p[FREE_CREDIT_MS] ?: 0L,
+            graceUntilElapsed = decode(p[APPS_GRACE_ELAPSED].orEmpty()),
+            anchor = p[TRUSTED_ANCHOR],
         )
     }
 
@@ -75,14 +81,20 @@ object UsageStore {
         if (i <= 0 || v == null) null else e.substring(0, i) to v
     }.toMap()
 
+    /**
+     * Minuteur + ancre en UNE écriture (§15.2) : ils sont toujours cohérents entre eux. Les anciennes clés (heure murale) sont
+     * effacées : une seule vérité (Q27).
+     */
     suspend fun save(context: Context, s: UsageSnapshot) {
         context.usageDataStore.edit {
             it[APPS_USED] = encode(s.used)
             it[DAY_EPOCH] = s.dayEpoch
             it[APPS_THRESHOLD] = encode(s.thresholds)
-            it[APPS_GRACE] = encode(s.graceUntil)
-            it[LAST_WALL_MS] = s.lastWallMs
-            it[LAST_ELAPSED_MS] = s.lastElapsedMs
+            it[APPS_GRACE_ELAPSED] = encode(s.graceUntilElapsed)
+            if (s.anchor != null) it[TRUSTED_ANCHOR] = s.anchor else it.remove(TRUSTED_ANCHOR)
+            it.remove(APPS_GRACE)
+            it.remove(LAST_WALL_MS)
+            it.remove(LAST_ELAPSED_MS)
             it[EMERGENCY_LEFT] = s.emergencyLeft
             it[EMERGENCY_PER_DAY] = s.emergencyPerDay
             it[CHALLENGES_TODAY] = s.challengesToday

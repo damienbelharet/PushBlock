@@ -2,7 +2,7 @@ package com.pushblock.app.home
 
 import com.pushblock.app.stats.DayStats
 import com.pushblock.app.stats.StatsData
-import com.pushblock.app.usage.UsageTimer
+import com.pushblock.app.usage.TimerHarness
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -121,7 +121,7 @@ class WeeklyGoalsTest {
     private val zone = ZoneId.of("Europe/Paris")
     private fun at(day: Int, h: Int, m: Int) = LocalDateTime.of(2026, 10, day, h, m).atZone(zone).toInstant().toEpochMilli()
     private var elapsed = 5_000_000L
-    private fun timer() = UsageTimer(zone, elapsedNow = { elapsed })
+    private fun timer() = TimerHarness(zone, elapsedNow = { elapsed })
 
     @Test fun timerKeepsTheWeekUntilTheNextMondayRealMidnight() {
         val t = timer()

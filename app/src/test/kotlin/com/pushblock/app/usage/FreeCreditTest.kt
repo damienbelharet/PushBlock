@@ -19,12 +19,12 @@ class FreeCreditTest {
     private val ig = "com.instagram.android"
     private val tt = "com.zhiliaoapp.musically"
     private var elapsed = 5_000_000L
-    private fun timer() = UsageTimer(zone, elapsedNow = { elapsed }).also {
+    private fun timer() = TimerHarness(zone, elapsedNow = { elapsed }).also {
         it.applySettings(TimerSettings(mapOf(ig to 15 * min, tt to 30 * min), 2), at(29, 9, 0))
     }
 
     /** Fait compter [ms] à l'appli [pkg] au premier plan à partir de 10:00. */
-    private fun use(t: UsageTimer, pkg: String, ms: Long) {
+    private fun use(t: TimerHarness, pkg: String, ms: Long) {
         t.onSystemState(true, false, at(29, 10, 0))
         t.onForegroundChanged(pkg, at(29, 10, 0))
         elapsed += ms
@@ -45,6 +45,8 @@ class FreeCreditTest {
 
     @Test fun cap_resets_at_real_midnight() {
         val t = timer()
+        // Phase 3 : le temps réel passe aussi entre 9 h et 23 h 50 (sinon c'est une heure avancée à la main, plus un vrai minuit).
+        elapsed += at(29, 23, 50) - at(29, 9, 0)
         t.earnFreeCredit(30 * min, at(29, 23, 50))
         elapsed += 20 * min
         t.refresh(at(30, 0, 10))
@@ -67,7 +69,7 @@ class FreeCreditTest {
     @Test fun credit_is_saved_and_restored() {
         val t = timer()
         t.earnFreeCredit(12 * min, at(29, 11, 0))
-        val t2 = UsageTimer(zone, elapsedNow = { elapsed })
+        val t2 = TimerHarness(zone, elapsedNow = { elapsed })
         t2.restore(t.snapshot(), at(29, 11, 5))
         assertEquals(12 * min, t2.state().freeCreditMs)
     }

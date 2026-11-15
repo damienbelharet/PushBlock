@@ -4,6 +4,8 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import com.pushblock.app.service.ProtectionMonitor
+import com.pushblock.app.time.AndroidClockSource
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.util.Constants
 
 /**
@@ -14,6 +16,8 @@ class PushBlockApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Seul lecteur des horloges du système (PLAN_horloge_serie.md §15.1) ; une source déjà posée (tests) est gardée.
+        if (ClockState.source == null) ClockState.source = AndroidClockSource(this)
         createNotificationChannel()
         ProtectionMonitor.schedulePeriodicCheck(this)
     }

@@ -88,6 +88,9 @@ class TypographieCaptureTest {
     }
 
     @get:Rule val rule = createComposeRule()
+
+    /** Jour de confiance publié (source simulée), sans charger UsageTracker. */
+    @get:Rule val trustedDay = com.pushblock.app.time.TrustedDayRule()
     private val scale = mutableFloatStateOf(1f)
 
     private fun sx(s: Float) = s.toString().replace('.', '_')

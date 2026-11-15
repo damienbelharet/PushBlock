@@ -905,6 +905,36 @@ class TrustedClockTest {
         assertTrue(c.crossed.isEmpty())
     }
 
+    /** Amendement du 15/11 (§15.4) : installation neuve, jour provisoire, PAS de redémarrage, heure réseau un jour en avant → CORRECTION. */
+    @Test fun jour_provisoire_sans_redemarrage_heure_reseau_un_jour_en_avant_correction_pas_reboot() {
+        shift = -dayMs // téléphone réglé un jour en retard à l'installation
+        val first = tick()
+        assertTrue(first.provisional)
+        assertEquals(day(28), first.day)
+        sleep(hour)
+        online = true
+        val t = tick()
+        assertFalse(t.provisional)
+        assertFalse(t.rebooted)
+        assertEquals(real, t.nowMs)
+        val c = t.dayChange!!
+        assertEquals("CORRECTION, pas REBOOT", DayChange(day(28), day(29), DayCause.CORRECTION, dayMs), c)
+        assertTrue(c.crossed.isEmpty())
+        assertEquals(dayMs, t.correctionMs)
+    }
+
+    /** Phase 3a (Q32) : `rebooted` vrai seulement à l'avancement où le redémarrage est reconnu. */
+    @Test fun rebooted_seulement_a_l_avancement_du_redemarrage() {
+        assertFalse(start().rebooted)
+        assertFalse(live(hour).rebooted)
+        reboot(hour)
+        assertTrue("numéro de démarrage changé", tick().rebooted)
+        assertFalse("avancement suivant : plus de redémarrage", live(min).rebooted)
+        boot = null // numéro illisible : repli sur la baisse d'elapsedRealtime
+        reboot(hour)
+        assertTrue("elapsed qui baisse", tick().rebooted)
+    }
+
     @Test fun q23_ancre_provisoire_redemarrage_telephone_a_2_min_pres_de_la_borne_basse() {
         assertTrue(tick().provisional)
         reboot(90 * sec)
@@ -1106,7 +1136,8 @@ class TrustedClockTest {
     // ---------- Module pur ----------
 
     @Test fun module_pur_aucun_appel_android_ni_horloge_systeme() {
-        val files = File("src/main/kotlin/com/pushblock/app/time").listFiles()!!.filter { it.extension == "kt" }
+        // Seule exception (§15.1) : l'adaptateur Android, seul lecteur des horloges du système.
+        val files = File("src/main/kotlin/com/pushblock/app/time").listFiles()!!.filter { it.extension == "kt" && it.name != "AndroidClockSource.kt" }
         assertTrue(files.isNotEmpty())
         val forbidden = listOf(
             "import android", "androidx.", "SystemClock", "currentTimeMillis", "nanoTime", ".now(", "systemDefault", "Clock.system", "TimeZone",

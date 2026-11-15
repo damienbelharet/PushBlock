@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import com.pushblock.app.stats.StatsData
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.time.ClockState
+import com.pushblock.app.time.FakeClockSource
 import com.pushblock.app.xp.InMemoryXpLedger
 import com.pushblock.app.xp.XpEntry
 import com.pushblock.app.xp.XpInputs
@@ -33,18 +35,25 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ReproStatsChargementTest {
-    @After fun clean() = StatsRepository.resetForTest()
+    @After fun clean() {
+        StatsRepository.resetForTest()
+        ClockState.resetForTest()
+    }
 
     @Test fun p4_chargement_fusionne_le_disque_et_la_memoire() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val today = StatsRepository.todayEpoch()
+        // Phase 3 : jour de confiance publié dans ClockState (source simulée), passé au chargement des stats.
+        val source = ClockState.source
+        FakeClockSource(wallMs = 1_793_000_000_000L, elapsedMs = 5_000_000L).installAndPublish()
+        ClockState.source = source
+        val today = ClockState.today.value!!
         StatsRepository.resetForTest()
-        StatsRepository.ensureLoaded(ctx)
+        StatsRepository.ensureLoaded(ctx, today)
         StatsRepository.addUsage(today - 10, "com.instagram.android", 7 * 60_000L)
         StatsRepository.flush(ctx) // historique sur le disque
         StatsRepository.resetForTest() // le processus redémarre
         StatsRepository.addScreenTime(today, "com.android.chrome", 1_000L) // compté avant la fin du chargement
-        StatsRepository.ensureLoaded(ctx)
+        StatsRepository.ensureLoaded(ctx, today)
         val days = StatsRepository.data.value.days
         assertEquals("historique du disque gardé", 7 * 60_000L, days[today - 10]?.usageMs)
         assertEquals("temps compté pendant le chargement gardé", 1_000L, days[today]?.screenMs)

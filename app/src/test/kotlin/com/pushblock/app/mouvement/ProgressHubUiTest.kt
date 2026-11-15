@@ -79,6 +79,9 @@ private fun hubDuration(n: Int, finalMinutes: Int = 118) = buildAnnotatedString 
 @Config(sdk = [35], qualifiers = "w448dp-h997dp-xxhdpi")
 class ProgressHubUiTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    /** Jour de confiance publié (source simulée), sans charger UsageTracker : le jour des fixtures. */
+    @get:Rule val trustedDay = com.pushblock.app.time.TrustedDayRule(HubFixtures.today)
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 
     @Before fun clean() {

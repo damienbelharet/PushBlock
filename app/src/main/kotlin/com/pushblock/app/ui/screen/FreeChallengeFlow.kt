@@ -15,7 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -128,8 +133,13 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
     var xpBeforeLevel by rememberSaveable { mutableIntStateOf(-1) }
     var xpBeforeInto by rememberSaveable { mutableIntStateOf(0) }
 
+    // Défis et crédit attendent la fin du chargement du minuteur (jamais ignorés) : lancés hors composition, sans annulation
+    // (un défi réussi n'est jamais perdu), et exécutés tout de suite une fois chargé (UNDISPATCHED).
+    val creditScope = rememberCoroutineScope()
+
     fun credit(pkg: String) {
-        UsageTracker.applyFreeCredit(pkg, gainedMs)
+        val ms = gainedMs
+        creditScope.launch(start = CoroutineStart.UNDISPATCHED) { withContext(NonCancellable) { UsageTracker.applyFreeCredit(pkg, ms) } }
         appliedPkg = pkg
         stage = STAGE_DONE
     }
@@ -150,7 +160,13 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 if (vm.kind == ChallengeKind.BLOCK) {
                     // Même effet qu'à l'écran de blocage : cumul de l'appli bloquée à 0, grâce, défi compté.
-                    vm.targetPackage?.let { UsageTracker.completeChallenge(it, BlockSettings.config.value.graceMs, vm.required) }
+                    vm.targetPackage?.let { pkg ->
+                        val grace = BlockSettings.config.value.graceMs
+                        val required = vm.required
+                        creditScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            withContext(NonCancellable) { UsageTracker.completeChallenge(pkg, grace, required) }
+                        }
+                    }
                     Toast.makeText(context, "Défi réussi", Toast.LENGTH_SHORT).show()
                     onClose()
                 } else if (vm.setIndex < vm.sets - 1) {
@@ -158,12 +174,16 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
                 } else {
                     // XP d'AVANT le défi : départ de la barre et des « +N XP » de l'écran de fin (lue juste avant le crédit).
                     XpPos.of(XpRepository.state.value).let { xpBeforeLevel = it.level; xpBeforeInto = it.into }
-                    gainedMs = UsageTracker.completeFreeChallenge(vm.required * vm.sets, vm.rewardMinutes)
-                    val apps = UsageTracker.state.value.usage.keys.toList()
-                    when {
-                        gainedMs <= 0L || apps.isEmpty() -> stage = STAGE_DONE
-                        apps.size == 1 -> credit(apps[0])
-                        else -> stage = STAGE_PICK
+                    val pushUps = vm.required * vm.sets
+                    val reward = vm.rewardMinutes
+                    creditScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        gainedMs = withContext(NonCancellable) { UsageTracker.completeFreeChallenge(pushUps, reward) }
+                        val apps = UsageTracker.state.value.usage.keys.toList()
+                        when {
+                            gainedMs <= 0L || apps.isEmpty() -> stage = STAGE_DONE
+                            apps.size == 1 -> credit(apps[0])
+                            else -> stage = STAGE_PICK
+                        }
                     }
                 }
             })

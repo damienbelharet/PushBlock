@@ -22,7 +22,7 @@ import com.pushblock.app.block.BlockConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.levelup.LevelUpController
-import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.xp.AppEligibility
 import com.pushblock.app.xp.BadgeFamilies
 import com.pushblock.app.xp.XpCurve
@@ -54,7 +54,9 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
     var showEvents by remember { mutableStateOf(false) }
     val block by BlockSettings.config.collectAsStateWithLifecycle()
     val xp by XpRepository.state.collectAsStateWithLifecycle()
-    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    // elapsedRealtime : base de la grâce affichée.
+    var nowMs by remember { mutableStateOf(ClockState.elapsedNow()) }
+    val trustedDay by ClockState.today.collectAsStateWithLifecycle()
     val disableCount by remember { UsageStore.disableCount(context) }.collectAsStateWithLifecycle(0)
     var autoTime by remember { mutableStateOf(true) }
     var choosingBlock by remember { mutableStateOf(false) }
@@ -66,13 +68,13 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         BlockSettings.ensureLoaded(context)
     }
     // Horloge locale de l'écran, seulement tant qu'une grâce est en cours.
-    val lastGrace = state.graceUntil.values.maxOrNull() ?: 0L
+    val lastGrace = state.graceUntilElapsed.values.maxOrNull() ?: 0L
     LaunchedEffect(lastGrace) {
-        while (System.currentTimeMillis() < lastGrace) {
-            nowMs = System.currentTimeMillis()
+        while (ClockState.elapsedNow() < lastGrace) {
+            nowMs = ClockState.elapsedNow()
             delay(500)
         }
-        nowMs = System.currentTimeMillis()
+        nowMs = ClockState.elapsedNow()
     }
 
     if (choosingBlock) {
@@ -103,7 +105,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Text("Écran : ${if (state.screenOn) "allumé" else "éteint"} · comptage : ${if (state.counting) "en cours" else "arrêté"}")
         Text("Verrouillage : ${if (state.keyguardLocked) "verrouillé" else "déverrouillé"}")
         state.usage.forEach { (pkg, u) ->
-            val graceLeft = state.graceOf(pkg) - nowMs
+            val graceLeft = state.graceEndElapsed(pkg) - nowMs
             Text(
                 "${AppLabels.of(pkg)} : cumul ${mmss(u.usedMs)} / seuil ${mmss(u.thresholdMs)}" +
                     " · catégorie ${AppEligibility.categoryOf(pkg)} (${if (AppEligibility.isEligible(pkg)) "éligible" else "non éligible"})" +
@@ -139,22 +141,26 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Text("Parcours et défi libre (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
         Text("XP : ${xp.totalXp} · niveau ${xp.level} (${xp.progress.xpInto} / ${xp.progress.xpSpan}) · pompes ${xp.pushUps} · paliers ${xp.tiersObtained}/${BadgeFamilies.totalTiers}")
         Text("Défi libre : ${state.freeCreditMs / 60_000L} / ${FreeChallenge.DAILY_CAP_MS / 60_000L} min gagnées aujourd'hui")
+        // Écritures d'XP : jour de confiance seulement, boutons inactifs avant le premier avancement de l'horloge.
+        val day = trustedDay
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { XpRepository.debugAddXp(context, 50, StatsRepository.todayEpoch()) }) { Text("+50 XP") }
-            Button(onClick = { XpRepository.debugAddXp(context, 500, StatsRepository.todayEpoch()) }) { Text("+500 XP") }
+            Button(onClick = { day?.let { XpRepository.debugAddXp(context, 50, it) } }, enabled = day != null) { Text("+50 XP") }
+            Button(onClick = { day?.let { XpRepository.debugAddXp(context, 500, it) } }, enabled = day != null) { Text("+500 XP") }
         }
         Button(onClick = {
             val p = xp.progress
-            XpRepository.debugAddXp(context, (p.remaining - 5).coerceAtLeast(1), StatsRepository.todayEpoch())
-        }) { Text("XP = niveau suivant − 5 (puis un défi libre)") }
+            day?.let { XpRepository.debugAddXp(context, (p.remaining - 5).coerceAtLeast(1), it) }
+        }, enabled = day != null) { Text("XP = niveau suivant − 5 (puis un défi libre)") }
         Button(
-            onClick = { XpRepository.debugAddXp(context, XpCurve.xpForLevel(XpRules.LAST_PATH_LEVEL) - xp.totalXp, StatsRepository.todayEpoch()) },
-            enabled = xp.level < XpRules.LAST_PATH_LEVEL,
+            onClick = { day?.let { XpRepository.debugAddXp(context, XpCurve.xpForLevel(XpRules.LAST_PATH_LEVEL) - xp.totalXp, it) } },
+            enabled = day != null && xp.level < XpRules.LAST_PATH_LEVEL,
         ) { Text("Aller au niveau 50") }
-        Button(onClick = { XpRepository.debugUnlockNextBadge(context, StatsRepository.todayEpoch()) }, enabled = xp.tiersObtained < BadgeFamilies.totalTiers) {
+        Button(onClick = { day?.let { XpRepository.debugUnlockNextBadge(context, it) } }, enabled = day != null && xp.tiersObtained < BadgeFamilies.totalTiers) {
             Text("Débloquer le prochain palier")
         }
-        OutlinedButton(onClick = { debugScope.launch { XpRepository.debugReset(context, StatsRepository.todayEpoch()) } }) { Text("Réinitialiser l'XP (journal vidé, départ aujourd'hui)") }
+        OutlinedButton(onClick = { day?.let { d -> debugScope.launch { XpRepository.debugReset(context, d) } } }, enabled = day != null) {
+            Text("Réinitialiser l'XP (journal vidé, départ aujourd'hui)")
+        }
         Button(onClick = { UsageTracker.resetFreeCredit() }) { Text("Remettre à 0 le temps gagné aujourd'hui (plafond)") }
         Text("Montée de niveau (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
         Text("Joue l'écran par-dessus celui-ci, sans toucher à l'XP réelle ni au dernier niveau vu.", style = MaterialTheme.typography.bodySmall)

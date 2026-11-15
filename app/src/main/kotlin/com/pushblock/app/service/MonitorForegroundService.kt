@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.pushblock.app.MainActivity
 import com.pushblock.app.R
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.usage.UsageTracker
 import com.pushblock.app.util.Constants
 import kotlinx.coroutines.CoroutineScope
@@ -56,7 +57,7 @@ class MonitorForegroundService : Service() {
             scope.launch {
                 // Mise à jour aux changements d'état seulement (comptage, blocage, urgence/grâce, remise à zéro).
                 UsageTracker.state
-                    .map { MonitorNotificationModel.from(it, System.currentTimeMillis()).stateKey }
+                    .map { MonitorNotificationModel.from(it, ClockState.elapsedNow(), System.currentTimeMillis()).stateKey }
                     .distinctUntilChanged()
                     .collect { update() }
             }
@@ -70,8 +71,9 @@ class MonitorForegroundService : Service() {
     }
 
     private fun buildNotification(): Notification {
+        // Heure murale : seulement pour le chronomètre système (affichage) ; la grâce est comparée en elapsed.
         val now = System.currentTimeMillis()
-        val m = MonitorNotificationModel.from(UsageTracker.state.value, now)
+        val m = MonitorNotificationModel.from(UsageTracker.state.value, ClockState.elapsedNow(), now)
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

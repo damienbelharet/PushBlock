@@ -564,7 +564,12 @@ La phase touche une vingtaine de fichiers principaux et une dizaine de classes d
   - Ancre dans `usage`, avec migration non provisoire. Sauvegarde forcée au changement de jour et au blocage ; `lastSaveMs` en elapsed.
   - `advanceClock()` unique (P21) ; `TrustedTime.rebooted`.
   - `UsageTimer` et `ScreenTimeTracker` sur `Moment` : durées en elapsed (P13), coupe au changement de jour (§15.4), grâce et joker en elapsed avec le redémarrage (P7), causes `MIDNIGHT` / `REBOOT` / `REANCHOR` / `CORRECTION` côté minuteur, semaine (P24).
-  - `todayEpoch()` renvoie déjà le jour de confiance (une ligne) : **une seule source du jour dès 3a** (P2). Avant le premier avancement, il n'est appelé par personne (chargement).
+  - ~~`todayEpoch()` renvoie déjà le jour de confiance ; avant le premier avancement, il n'est appelé par personne~~ : **faux** (grep du 15/11 : purge au chargement des stats, défis et jokers pendant le chargement, ViewModel de l'Accueil, écrans Progrès, panneau développeur, tests d'écran). **Décision du 15/11 (option C)** :
+    1. `ensureLoaded` lit l'ancre et avance l'horloge AVANT de charger les stats (la purge au chargement reçoit le jour de confiance ; sa suppression, P17, reste en 3b).
+    2. Défis, défi libre, jokers et XP (`completeChallenge`, `completeFreeChallenge`, `applyFreeCredit`, `useEmergency`, `evaluateXp`) **attendent** la fin du chargement, jamais ignorés (Q28 ne vise que les événements d'accessibilité). Ils lisent le jour par `UsageTracker.trustedDay()`, qui lève une erreur sans avancement.
+    3. `todayEpoch()` = **affichage seulement** : jour de confiance, ou jour du téléphone avant le premier avancement (repli d'affichage, supprimé en 3b). Aucun code d'écriture ne l'appelle.
+    4. Tests d'écran : `FakeClockSource` / `ClockState` (`TrustedDayRule`), sans charger `UsageTracker`. P2 réactivé en 3a.
+  - **Limite entre 3a et 3b : repli d'affichage.** Avant le premier avancement (quelques dixièmes de seconde au démarrage), les écrans affichent le jour du téléphone ; les écritures, jamais.
   - Réactive P1, P2, P7, P11, P13.
   - ARRÊT : tableau scénario / attendu / obtenu, classes touchées lancées, `TrustedClockTest`, compilation des tests.
 - **3b — Jours et stats.**

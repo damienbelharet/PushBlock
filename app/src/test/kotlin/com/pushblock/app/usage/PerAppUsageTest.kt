@@ -23,8 +23,8 @@ class PerAppUsageTest {
     private var elapsed = 5_000_000L
 
     /** Instagram : 10 s, TikTok : 20 s. */
-    private fun timer(): UsageTimer {
-        val t = UsageTimer(
+    private fun timer(): TimerHarness {
+        val t = TimerHarness(
             zone, elapsedNow = { elapsed }, onBlockRequired = { blockedEvents += it },
             onUsage = { d, p, ms -> usage += Triple(d, p, ms) },
         )
@@ -32,7 +32,10 @@ class PerAppUsageTest {
         return t
     }
 
-    private fun UsageTimer.at(offsetSec: Long) = t0 + sec(offsetSec).also { elapsed = 5_000_000L + sec(offsetSec) }
+    private fun TimerHarness.at(offsetSec: Long) = t0 + sec(offsetSec).also { elapsed = 5_000_000L + sec(offsetSec) }
+
+    /** Phase 3 : instant en elapsedRealtime (base de la grâce, §15.5) correspondant à [at]. */
+    private fun el(offsetSec: Long) = 5_000_000L + sec(offsetSec)
 
     @Test fun two_apps_have_independent_cumuls_counted_only_in_foreground() {
         val t = timer()
@@ -66,9 +69,9 @@ class PerAppUsageTest {
         assertEquals(setOf(ig), s.blocked)
         assertEquals(listOf(ig), blockedEvents)
         // Au premier plan : seule Instagram déclenche l'écran de blocage.
-        assertFalse(BlockController.shouldLaunch(tt, s.blocked, s.graceOf(tt), t.at(15), false))
-        assertTrue(BlockController.shouldLaunch(ig, s.blocked, s.graceOf(ig), t.at(15), false))
-        assertEquals(ig, s.blockTarget(t.at(15)))
+        assertFalse(BlockController.shouldLaunch(tt, s.blocked, s.graceEndElapsed(tt), el(15), false))
+        assertTrue(BlockController.shouldLaunch(ig, s.blocked, s.graceEndElapsed(ig), el(15), false))
+        assertEquals(ig, s.blockTarget(el(15)))
     }
 
     @Test fun challenge_resets_only_the_concerned_app() {
@@ -112,17 +115,19 @@ class PerAppUsageTest {
         assertTrue(t.useEmergency(ig, t.at(3), sec(300)))
         val s = t.state()
         assertEquals(1, s.emergencyLeft) // quota commun
-        assertTrue(s.graceOf(ig) > t.at(3))
-        assertEquals(0L, s.graceOf(tt)) // la grâce ne concerne pas TikTok
+        assertTrue(s.graceEndElapsed(ig) > el(3))
+        assertEquals(0L, s.graceEndElapsed(tt)) // la grâce ne concerne pas TikTok
         assertEquals(sec(10), s.usedMs(ig)) // cumul non remis à zéro
         assertTrue(s.isBlocked(ig)) // le blocage reviendra
-        assertNull(s.blockTarget(t.at(4))) // en urgence : plus d'appli à bloquer maintenant
-        assertEquals(ig, s.blockTarget(s.graceOf(ig) + 1)) // la fin de l'urgence la rebloque
+        assertNull(s.blockTarget(el(4))) // en urgence : plus d'appli à bloquer maintenant
+        assertEquals(ig, s.blockTarget(s.graceEndElapsed(ig) + 1)) // la fin de l'urgence la rebloque
     }
 
     @Test fun real_midnight_resets_every_cumul() {
         val t = timer()
         val before = LocalDateTime.of(2026, 10, 29, 23, 59, 55).atZone(zone).toInstant().toEpochMilli()
+        // Phase 3 : le temps réel passe aussi depuis t0 (sinon c'est une heure avancée à la main, plus un vrai minuit).
+        elapsed += before - t0
         t.onForegroundChanged(ig, before)
         elapsed += sec(3)
         t.onForegroundChanged(tt, before + sec(3))
@@ -166,7 +171,7 @@ class PerAppUsageTest {
 
     @Test fun legacy_over_threshold_stays_blocked_after_restore() {
         val day = t0.let { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() }
-        val t = UsageTimer(zone, elapsedNow = { elapsed }, onBlockRequired = { blockedEvents += it })
+        val t = TimerHarness(zone, elapsedNow = { elapsed }, onBlockRequired = { blockedEvents += it })
         t.restore(UsageSnapshot.fromLegacy(sec(900), day, sec(600), setOf(ig, tt), 0L), t0)
         assertTrue(t.state().isBlocked(ig))
         assertFalse(t.state().isBlocked(tt))

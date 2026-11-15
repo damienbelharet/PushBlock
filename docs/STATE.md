@@ -29,17 +29,14 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Correction proposée : module pur `time/TrustedClock` (ancre : heure murale, `elapsedRealtime`, numéro de démarrage, fuseau, jour de confiance), seule source du jour ; troisième état d'un jour, « sauté ». 7 phases (0 = tests rouges, 1 = pertes de données, 2 = module, 3 = minuteur et stats, 4 = XP et série, 5 = défi libre, 6 = téléphone), un arrêt à chaque phase.
 - Décisions clés : jour sauté = ni compté ni cassant ; téléphone éteint = sauté, service coupé (même démarrage) = raté ; après un redémarrage, borne basse jusqu'à confirmation (les vrais minuits comptent, l'heure du téléphone non) ; jamais de réancrage en arrière sur l'heure du téléphone ; `BOOT_COUNT` en source principale ; défi libre option A (maquette de l'Accueil à valider avant la phase 5).
 - **Phase 1 validée par Damien le 15/11/2026** (commits `374b6ff` + `e879c46`) : P4 (fusion au chargement), P9 (écrire puis publier, écritures en échec reprises, rattrapage des défis de la veille et d'aujourd'hui), plancher d'XP Q9 (`xp_published_max`, entrée `repair:` « Correction », rattrapage et réparation en une écriture), P18 (stats puis minuteur), P20, P23. Détail : `HISTORIQUE.md`.
-- **Phase 3 : plan détaillé au §15, amendé le 15/11/2026 après relecture (Damien, Claude, Gemini). Décisions au §12.**
-  - **Q22 révisée** : après un redémarrage sur un jour provisoire, un jour confirmé en avant donne `REBOOT` (remise à zéro), un jour en arrière donne `CORRECTION`.
-  - **Q25 révisée** : au redémarrage, la borne basse repart de l'heure réelle estimée ; l'heure de confiance continue de stagner.
-  - Ces deux points sont **faits dans `time/TrustedClock.kt`** : `TrustedClockTest` 66 verts (2 tests réécrits, 3 ajoutés), `ReproMinuteurTest` 8 ignorés. Seules ces deux classes ont été lancées.
-  - **Q26** : migration jamais provisoire. **Q27 à Q33** : recommandations retenues. **Découpage : 3a** (horloge branchée, minuteur, temps d'écran), puis **3b** (stats, correction, écrans, test de source).
-  - Plan amendé :
-    - `CORRECTION` seulement pour une installation neuve, sur les seuls jours notés pendant le jour provisoire (`provisional_days`), calculée depuis une copie prise avant, limites de chaque jour déplacées ; entrées d'XP déplacées en phase 4 ;
-    - formule de coupe au changement de jour ; `lastSaveMs` en elapsed ; sauvegarde forcée au blocage ;
-    - aucune purge pendant le jour provisoire ; instant de défi strictement croissant, même après un redémarrage du processus ;
-    - écrans en attente du premier avancement ; motifs ajoutés au test de source ; deux tests ajoutés au §15.7.
-- **Prochaine étape : phase 3a** (§15.8).
+- **Phase 3 : plan détaillé au §15 (amendé le 15/11, décisions au §12, dont limites provisoires dans le DataStore `stats` et Q19 reformulée). Découpage 3a puis 3b.**
+- **Phase 3a faite le 15/11/2026, EN ATTENTE DE VALIDATION par Damien (pas de commit)** :
+  - `time/` : `Moment`, `ClockSource`, `AndroidClockSource` (seul lecteur Android), `ClockState` (jour de confiance publié, elapsed, heure estimée), `AnchorMigration` (graine jamais provisoire, grâce murale convertie, grâce reportée après redémarrage) ; `TrustedTime.rebooted` ajouté.
+  - `UsageTracker` : `ClockDriver` = seul appelant de `TrustedClock.advance` ; ancre lue et avancée AVANT le chargement des stats ; ancre + grâce elapsed dans le même `edit` que le minuteur (`trusted_anchor`, `apps_grace_elapsed`, anciennes clés effacées) ; sauvegarde forcée au changement de jour, à la correction et au blocage, cadence en elapsed ; défis, défi libre, jokers et XP **attendent la fin du chargement** (y compris celui de l'XP) ; `trustedDay()` pour les écritures.
+  - `UsageTimer` / `ScreenTimeTracker` sur `Moment` : durées en elapsed (P13), coupe au changement de jour, 4 causes, grâce et joker en elapsed (Q25, Q32), semaine.
+  - `todayEpoch()` = affichage seulement (option C du 15/11) : **limite entre 3a et 3b = repli d'affichage** sur le jour du téléphone avant le premier avancement. Les écritures ne l'appellent jamais.
+  - P1, P2, P7, P11, P13 réactivés (9 tests verts, dont la variante P11 avec `BOOT_COUNT`). Limite connue de 3a : une `CORRECTION` laisse les lignes de stats à l'ancien jour (3b).
+- **Prochaine étape : validation de la 3a, puis 3b** (§15.8 : stats sous le `Moment`, `CORRECTION` côté stats, écrans en flux, test de source, suite complète).
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -49,7 +46,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Branche et tests
 - Branche `ui-5c`. Pas de commit par Claude.
-- Dernière suite complète : 1165 tests, 0 échec, 15 ignorés (tests de phase 0 des phases 3 à 5) (15/11/2026, fin de la phase 1, 5 min 9 s ; mémoire disponible minimale 1 911 Mo, pic du processus de test 1,5 Go). Toujours via `/suite-tests`. Depuis : corrections de la phase 1 (15/11), seules les classes touchées lancées (vertes), tests recompilés ; prochaine suite complète à la fin de la phase 3.
+- Dernière suite complète : 1165 tests, 0 échec, 15 ignorés (tests de phase 0 des phases 3 à 5) (15/11/2026, fin de la phase 1, 5 min 9 s ; mémoire disponible minimale 1 911 Mo, pic du processus de test 1,5 Go). Toujours via `/suite-tests`. Depuis : phase 3a (15/11), seules les classes touchées lancées (vertes), tests recompilés ; prochaine suite complète à la fin de la 3b.
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 

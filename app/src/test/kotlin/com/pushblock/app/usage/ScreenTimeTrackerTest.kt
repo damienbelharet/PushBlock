@@ -25,12 +25,12 @@ class ScreenTimeTrackerTest {
     private val recorded = mutableMapOf<Pair<Long, String>, Long>()
     private val logs = mutableListOf<String>()
 
-    private fun tracker() = ScreenTimeTracker(
+    private fun tracker() = ScreenTimeHarness(
         zone, isExcluded = { it == launcher || it == self }, elapsedNow = { elapsed }, onLog = { logs += it },
         onUsage = { d, p, ms -> recorded.merge(d to p, ms, Long::plus) },
     )
 
-    private fun ScreenTimeTracker.at(fg: String?, now: Long, on: Boolean = true, locked: Boolean = false) = sync(fg, on, locked, now)
+    private fun ScreenTimeHarness.at(fg: String?, now: Long, on: Boolean = true, locked: Boolean = false) = sync(fg, on, locked, now)
 
     /** Fait passer [ms] de temps réel (horloge murale et elapsedRealtime cohérentes). */
     private fun advance(ms: Long) { elapsed += ms }
@@ -119,10 +119,11 @@ class ScreenTimeTrackerTest {
         val t = tracker()
         val t0 = at(29, 10, 0)
         t.at(yt, t0)
-        // L'horloge murale avance d'un jour pendant que 10 s réelles passent : durée = elapsedRealtime, jour adopté, aucun découpage.
+        // L'horloge murale avance d'un jour pendant que 10 s réelles passent : durée = elapsedRealtime, aucun découpage.
+        // Phase 3 : le jour n'est plus adopté (heure du téléphone ignorée, R2) : tout reste au jour de confiance, le 29.
         advance(10_000L); t.at(yt, t0 + 24 * 60 * min)
         advance(10_000L); t.at(null, t0 + 24 * 60 * min + 10_000L)
-        assertEquals(mapOf((day(30) to yt) to 20_000L), recorded)
+        assertEquals(mapOf((day(29) to yt) to 20_000L), recorded)
         assertEquals(1, logs.size)
     }
 
@@ -136,12 +137,13 @@ class ScreenTimeTrackerTest {
         assertEquals(1, logs.size)
     }
 
+    /** Phase 3 (§15.7) : le jour adopté est celui de la borne basse (29 à 23 h + 1 s), pas le jour mural. */
     @Test fun elapsed_going_backwards_after_reboot_counts_nothing_but_adopts_the_day() {
         val t = tracker()
         t.at(yt, at(29, 23, 0))
         elapsed = 1_000L // redémarrage
         t.at(yt, at(30, 8, 0))
         advance(min); t.at(null, at(30, 8, 1))
-        assertEquals(mapOf((day(30) to yt) to min), recorded)
+        assertEquals(mapOf((day(29) to yt) to min), recorded)
     }
 }

@@ -13,7 +13,7 @@ class ChallengesTodayTest {
 
     private val ig = "com.instagram.android"
     private var elapsed = 5_000_000L
-    private fun timer() = UsageTimer(zone, elapsedNow = { elapsed })
+    private fun timer() = TimerHarness(zone, elapsedNow = { elapsed })
 
     @Test fun completed_challenges_are_counted() {
         val t = timer()
@@ -56,7 +56,8 @@ class ChallengesTodayTest {
         val same = timer().also { it.restore(snap, at(29, 12, 0)) }
         assertEquals(1, same.state().challengesToday)
         elapsed = 60_000L // redémarrage : elapsedRealtime repart de zéro
-        val next = timer().also { it.restore(snap, at(30, 8, 0)) }
+        // Phase 3 : après un redémarrage, le nouveau jour doit être confirmé (ici par l'heure réseau), sinon borne basse.
+        val next = timer().also { it.clock.networkMs = at(30, 8, 0); it.restore(snap, at(30, 8, 0)) }
         assertEquals(0, next.state().challengesToday)
     }
 }

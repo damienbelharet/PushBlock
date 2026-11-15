@@ -14,7 +14,7 @@ class UsageTimerTest {
     private var emitted = 0
 
     private fun timer(ime: Set<String> = setOf("com.google.android.inputmethod.latin")) =
-        UsageTimer(zone, isIgnoredPackage = { it in ime }, onBlockRequired = { emitted++ })
+        TimerHarness(zone, isIgnoredPackage = { it in ime }, onBlockRequired = { emitted++ })
 
     private fun sec(n: Long) = n * 1000
 
@@ -167,7 +167,7 @@ class UsageTimerTest {
     private val launchable = setOf(ig, launcher, "com.android.chrome")
     private var activeWindow: String? = null
 
-    private fun strictTimer() = UsageTimer(
+    private fun strictTimer() = TimerHarness(
         zone,
         isForegroundCandidate = { it in launchable },
         activeWindowPackage = { activeWindow },

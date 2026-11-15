@@ -24,20 +24,24 @@ data class MonitorNotificationModel(
          * - sinon : urgence en cours, ou « X bloquée — défi requis », ou le restant de chaque appli
          *   (« Instagram 12:00 · TikTok 25:00 »).
          */
-        fun from(s: UsageState, nowMs: Long): MonitorNotificationModel {
+        fun from(s: UsageState, elapsedNow: Long, wallNow: Long): MonitorNotificationModel {
+            // La grâce est en elapsedRealtime ; le chronomètre système veut une heure murale : conversion d'affichage seulement.
+            fun wallEnd(graceEndElapsed: Long) = wallNow + (graceEndElapsed - elapsedNow)
             val fg = s.foregroundPackage?.takeIf { it in s.usage }
             if (fg != null && s.counting) {
                 val label = AppLabels.of(fg)
                 return when {
-                    s.graceOf(fg) > nowMs ->
-                        MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "$label débloquée — temps avant fin du joker", s.graceOf(fg))
+                    s.graceEndElapsed(fg) > elapsedNow ->
+                        MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "$label débloquée — temps avant fin du joker", wallEnd(s.graceEndElapsed(fg)))
                     s.isBlocked(fg) -> blockedText(label)
-                    else -> MonitorNotificationModel(Kind.COUNTDOWN_BLOCK, "$label — temps restant avant blocage", nowMs + s.remainingMs(fg))
+                    else -> MonitorNotificationModel(Kind.COUNTDOWN_BLOCK, "$label — temps restant avant blocage", wallNow + s.remainingMs(fg))
                 }
             }
-            val graced = s.usage.keys.filter { s.graceOf(it) > nowMs && s.isBlocked(it) }.maxByOrNull { s.graceOf(it) }
+            val graced = s.usage.keys.filter { s.graceEndElapsed(it) > elapsedNow && s.isBlocked(it) }.maxByOrNull { s.graceEndElapsed(it) }
             if (graced != null) {
-                return MonitorNotificationModel(Kind.COUNTDOWN_GRACE, "${AppLabels.of(graced)} débloquée — temps avant fin du joker", s.graceOf(graced))
+                return MonitorNotificationModel(
+                    Kind.COUNTDOWN_GRACE, "${AppLabels.of(graced)} débloquée — temps avant fin du joker", wallEnd(s.graceEndElapsed(graced)),
+                )
             }
             val blocked = s.blocked.firstOrNull { it in s.usage }
             if (blocked != null) return blockedText(AppLabels.of(blocked))

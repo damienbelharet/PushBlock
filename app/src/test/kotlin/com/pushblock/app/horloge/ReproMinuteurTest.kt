@@ -4,20 +4,22 @@ import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.stats.StatsData
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.time.ClockState
+import com.pushblock.app.time.TrustedAnchor
+import com.pushblock.app.usage.TimerHarness
 import com.pushblock.app.usage.UsageSnapshot
-import com.pushblock.app.usage.UsageTimer
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.TimeZone
 
 /**
- * Phase 0 du chantier horloge + série (docs/PLAN_horloge_serie.md) : reproduction, sur le code actuel, des problèmes du minuteur.
- * Chaque test décrit le comportement ATTENDU ; il a été vu rouge une fois, puis ignoré jusqu'à la phase qui le corrige.
+ * Phase 0 du chantier horloge + série (docs/PLAN_horloge_serie.md) : reproduction des problèmes du minuteur.
+ * Chaque test décrit le comportement ATTENDU ; vu rouge en phase 0, réactivé en phase 3a. Scénarios et assertions inchangés : seule
+ * l'entrée passe par [TimerHarness] (horloge de confiance) et sa source simulée.
  */
 class ReproMinuteurTest {
     private val zone = ZoneId.of("Europe/Paris")
@@ -28,13 +30,15 @@ class ReproMinuteurTest {
 
     private var elapsed = 5_000_000L
 
+    @After fun cleanup() = ClockState.resetForTest()
+
     /** Minuteur à Paris, Instagram limité à 5 min, 2 jokers par jour. */
-    private fun timer() = UsageTimer(zone, elapsedNow = { elapsed }).also {
+    private fun timer() = TimerHarness(zone, elapsedNow = { elapsed }).also {
         it.applySettings(TimerSettings(mapOf(ig to 5 * min), 2), at(29, 9, 0))
     }
 
     /** Le 29 à 14 h : 5 min d'Instagram (bloqué), les 2 jokers pris, 10 min de défi libre gagnées ; puis retour au lanceur à 14 h 05. */
-    private fun blockedWithEverythingUsed(t: UsageTimer): Long {
+    private fun blockedWithEverythingUsed(t: TimerHarness): Long {
         t.onSystemState(true, false, at(29, 14, 0))
         t.onForegroundChanged(ig, at(29, 14, 0))
         elapsed += 5 * min
@@ -47,7 +51,7 @@ class ReproMinuteurTest {
         return at(29, 14, 5)
     }
 
-    private fun assertNothingReset(t: UsageTimer) {
+    private fun assertNothingReset(t: TimerHarness) {
         val s = t.state()
         assertEquals("cumul gardé jusqu'au vrai minuit", 5 * min, s.usedMs(ig))
         assertTrue("appli toujours bloquée", s.isBlocked(ig))
@@ -55,7 +59,6 @@ class ReproMinuteurTest {
         assertEquals("plafond du défi libre non remis à zéro", 10 * min, s.freeCreditMs)
     }
 
-    @Ignore("P1 — corrigé en phase 3")
     @Test fun p1_horlogeReglee_sur_23h59_puis_minuit_ne_remet_rien_a_zero() {
         val t = timer()
         blockedWithEverythingUsed(t)
@@ -66,7 +69,6 @@ class ReproMinuteurTest {
         assertNothingReset(t)
     }
 
-    @Ignore("P1 — corrigé en phase 3")
     @Test fun p1_horlogeReculee_a_la_veille_puis_minuit_ne_remet_rien_a_zero() {
         val t = timer()
         blockedWithEverythingUsed(t)
@@ -78,32 +80,25 @@ class ReproMinuteurTest {
     }
 
     /**
-     * Fuseaux choisis à 25 h d'écart (UTC−11 et UTC+14) : leurs dates diffèrent à tout instant, le test ne dépend pas de l'heure réelle.
-     * Le minuteur fige le fuseau à sa création ; les stats lisent le fuseau vivant.
+     * Fuseaux choisis à 25 h d'écart (UTC−11 et UTC+14) : leurs dates diffèrent à tout instant. Phase 3 : le fuseau change dans la
+     * source simulée (plus de `TimeZone.setDefault`), l'horloge de confiance est publiée dans `ClockState` comme dans l'appli.
      */
-    private inline fun withZoneChange(block: (UsageTimer, Long) -> Unit) {
-        val saved = TimeZone.getDefault()
-        try {
-            TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Pago_Pago"))
-            val t = UsageTimer() // fuseau = fuseau par défaut à la création
-            val now = System.currentTimeMillis()
-            t.refresh(now)
-            TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Kiritimati"))
-            t.refresh(now + 1_000)
-            block(t, now)
-        } finally {
-            TimeZone.setDefault(saved)
-        }
+    private inline fun withZoneChange(block: (TimerHarness, Long) -> Unit) {
+        val t = TimerHarness(zone = ZoneId.of("Pacific/Pago_Pago"), elapsedNow = { elapsed }, publish = true)
+        val now = at(29, 12, 0)
+        t.refresh(now)
+        t.clock.zone = ZoneId.of("Pacific/Kiritimati")
+        elapsed += 1_000
+        t.refresh(now + 1_000)
+        block(t, now)
     }
 
-    @Ignore("P2 — corrigé en phase 3")
     @Test fun p2_changement_de_fuseau_un_seul_aujourdhui() {
         withZoneChange { t, _ ->
             assertEquals("le minuteur et les stats doivent avoir le même jour", StatsRepository.todayEpoch(), t.snapshot().dayEpoch)
         }
     }
 
-    @Ignore("P2 — corrigé en phase 3")
     @Test fun p2_changement_de_fuseau_ne_clot_pas_le_jour_du_minuteur() {
         withZoneChange { t, _ ->
             val timerDay = t.snapshot().dayEpoch
@@ -113,7 +108,7 @@ class ReproMinuteurTest {
         }
     }
 
-    @Ignore("P7 — corrigé en phase 3")
+    /** Phase 3 : la grâce est en elapsedRealtime ; « maintenant » pour l'appli à bloquer est donc l'elapsed courant. */
     @Test fun p7_joker_de_5_min_ne_dure_que_5_min_reelles_meme_si_l_heure_recule() {
         val t = timer()
         t.onSystemState(true, false, at(29, 14, 0))
@@ -127,7 +122,7 @@ class ReproMinuteurTest {
         elapsed += 6 * min // 6 min réelles : le joker de 5 min est fini
         val now = at(29, 11, 11)
         t.refresh(now)
-        assertEquals("le blocage doit revenir après 5 min réelles", ig, t.state().blockTarget(now))
+        assertEquals("le blocage doit revenir après 5 min réelles", ig, t.state().blockTarget(elapsed))
     }
 
     /**
@@ -135,8 +130,8 @@ class ReproMinuteurTest {
      * elapsedRealtime (6 h) dépasse le dernier sauvegardé (3 min), le redémarrage n'est pas reconnu.
      * Attendu (décision du 15/11) : nouveau jour par la borne basse, sans confirmation : la dernière heure de confiance (29 à 21 h)
      * plus les 6 h écoulées depuis le démarrage donnent le 30 à 3 h, minuit est donc réellement passé.
+     * Phase 3 : instantané sans ancre, donc par la migration (graine du 29 à 21 h).
      */
-    @Ignore("P11 — corrigé en phase 3")
     @Test fun p11_redemarrage_avec_elapsed_plus_grand_est_reconnu() {
         val day29 = java.time.Instant.ofEpochMilli(at(29, 12, 0)).atZone(zone).toLocalDate().toEpochDay()
         val snap = UsageSnapshot(
@@ -144,9 +139,31 @@ class ReproMinuteurTest {
             lastWallMs = at(29, 21, 0), lastElapsedMs = 3 * min, emergencyLeft = 0, emergencyPerDay = 2,
         )
         elapsed = 6 * 60 * min
-        val t = UsageTimer(zone, elapsedNow = { elapsed })
+        val t = TimerHarness(zone, elapsedNow = { elapsed })
         t.restore(snap, at(30, 7, 0))
         val s = t.state()
+        assertEquals("cumul du nouveau jour à 0", 0L, s.usedMs(ig))
+        assertTrue("appli débloquée au nouveau jour", !s.isBlocked(ig))
+        assertEquals("jokers rechargés", 2, s.emergencyLeft)
+    }
+
+    /** Variante ajoutée en phase 3 (§15.7) : le vrai cas, ancre sauvegardée et `BOOT_COUNT` qui change (elapsed plus grand). */
+    @Test fun p11_redemarrage_avec_elapsed_plus_grand_reconnu_par_le_numero_de_demarrage() {
+        val day29 = java.time.Instant.ofEpochMilli(at(29, 12, 0)).atZone(zone).toLocalDate().toEpochDay()
+        val anchor = TrustedAnchor(
+            wallMs = at(29, 21, 0), elapsedMs = 3 * min, bootCount = 41, zoneId = zone.id, trustedDay = day29,
+            lastElapsedMs = 3 * min, lastNowMs = at(29, 21, 0),
+        )
+        val snap = UsageSnapshot(
+            used = mapOf(ig to 5 * min), dayEpoch = day29, thresholds = mapOf(ig to 5 * min),
+            emergencyLeft = 0, emergencyPerDay = 2, anchor = anchor.encode(),
+        )
+        elapsed = 6 * 60 * min
+        val t = TimerHarness(zone, elapsedNow = { elapsed })
+        t.clock.bootCount = 42
+        t.restore(snap, at(30, 7, 0))
+        val s = t.state()
+        assertTrue("redémarrage reconnu", t.last!!.rebooted)
         assertEquals("cumul du nouveau jour à 0", 0L, s.usedMs(ig))
         assertTrue("appli débloquée au nouveau jour", !s.isBlocked(ig))
         assertEquals("jokers rechargés", 2, s.emergencyLeft)
@@ -157,7 +174,6 @@ class ReproMinuteurTest {
      * Le minuteur est restauré après ce redémarrage, sans aucune confirmation du nouveau jour (ni heure réseau, ni heure automatique).
      * Attendu : cumuls, blocage, jokers et plafond intacts.
      */
-    @Ignore("P11 — corrigé en phase 3")
     @Test fun p11_redemarrage_date_avancee_non_confirmee_ne_remet_rien_a_zero() {
         val day29 = java.time.Instant.ofEpochMilli(at(29, 12, 0)).atZone(zone).toLocalDate().toEpochDay()
         val snap = UsageSnapshot(
@@ -166,14 +182,13 @@ class ReproMinuteurTest {
             freeCreditMs = 10 * min,
         )
         elapsed = 2 * min // redémarrage : elapsedRealtime repart de zéro
-        val t = UsageTimer(zone, elapsedNow = { elapsed })
+        val t = TimerHarness(zone, elapsedNow = { elapsed })
         t.restore(snap, at(30, 14, 8))
         assertNothingReset(t)
     }
 
-    @Ignore("P13 — corrigé en phase 3")
     @Test fun p13_saut_d_horloge_pendant_le_comptage_ne_compte_pas_de_temps() {
-        val t = UsageTimer(zone, elapsedNow = { elapsed })
+        val t = TimerHarness(zone, elapsedNow = { elapsed })
         t.onSystemState(true, false, at(29, 14, 0))
         t.onForegroundChanged(ig, at(29, 14, 0))
         elapsed += 1_000

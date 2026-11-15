@@ -1,7 +1,7 @@
 package com.pushblock.app.settings
 
 import com.pushblock.app.pushup.ViewMode
-import com.pushblock.app.usage.UsageTimer
+import com.pushblock.app.usage.TimerHarness
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -96,7 +96,7 @@ class SettingsStateTest {
     @Test fun nothing_can_lift_an_ongoing_block() {
         // Blocage en cours (cumul >= seuil) : assouplir le seuil ne change pas le seuil du minuteur.
         var state = base
-        val t = UsageTimer(ZoneId.of("UTC"))
+        val t = TimerHarness(ZoneId.of("UTC"))
         t.applySettings(state.active.timerSettings(), 0L)
         t.onForegroundChanged(ig, 0L)
         t.onTick(16 * 60_000L)
@@ -118,7 +118,7 @@ class SettingsStateTest {
         fun at(d: Int, h: Int, m: Int) = LocalDateTime.of(2026, 10, d, h, m).atZone(zone).toInstant().toEpochMilli()
         var elapsed = 5_000_000L
         var state = base.request(base.requested.allThresholds(40).copy(emergencyPerDay = 4))
-        val t = UsageTimer(zone, elapsedNow = { elapsed }, onRealMidnight = { state = state.applyMidnight(); state.active.timerSettings() })
+        val t = TimerHarness(zone, elapsedNow = { elapsed }, onRealMidnight ={ state = state.applyMidnight(); state.active.timerSettings() })
         t.applySettings(state.active.timerSettings(), at(29, 23, 0))
         t.onTick(at(29, 23, 0))
 
@@ -143,7 +143,7 @@ class SettingsStateTest {
         fun at(d: Int, h: Int, m: Int, s: Int) = LocalDateTime.of(2026, 10, d, h, m, s).atZone(zone).toInstant().toEpochMilli()
         var elapsed = 1_000_000L
         val usage = mutableMapOf<Long, Long>()
-        val t = UsageTimer(zone, elapsedNow = { elapsed }, onUsage = { d, _, ms -> usage[d] = (usage[d] ?: 0L) + ms })
+        val t = TimerHarness(zone, elapsedNow = { elapsed }, onUsage ={ d, _, ms -> usage[d] = (usage[d] ?: 0L) + ms })
         t.onForegroundChanged(ig, at(29, 23, 59, 0))
         elapsed += 120_000
         t.onTick(at(30, 0, 1, 0))

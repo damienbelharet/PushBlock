@@ -26,6 +26,7 @@ import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.stats.StatsData
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.usage.UsageState
 import com.pushblock.app.usage.UsageTracker
 import java.time.Instant
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 
 /** Tout ce que l'Accueil affiche, déjà calculé : les composables ne font qu'afficher. */
 data class HomeUiState(
+    /** elapsedRealtime de l'horloge de l'Accueil (joker, appli à bloquer) : jamais une heure murale. */
     val nowMs: Long,
     val streak: Int,
     /** Record de série (jours), toujours >= [streak]. */
@@ -66,16 +68,19 @@ data class HomePageUi(
 )
 
 class HomeViewModel : ViewModel() {
-    /** Horloge de l'Accueil : 250 ms tant qu'un joker tourne (décompte), sinon 30 s (passage de 21 h, minuit). */
-    private val now = MutableStateFlow(System.currentTimeMillis())
+    /**
+     * Horloge de l'Accueil, en elapsedRealtime (décompte du joker, appli à bloquer) : 250 ms tant qu'un joker tourne, sinon 30 s
+     * (passage de 21 h, minuit).
+     */
+    private val now = MutableStateFlow(ClockState.elapsedNow())
 
     init {
         viewModelScope.launch {
             while (true) {
-                val t = System.currentTimeMillis()
+                val t = ClockState.elapsedNow()
                 now.value = t
                 val u = UsageTracker.state.value
-                delay(if (u.blocked.any { u.graceOf(it) > t }) 250L else 30_000L)
+                delay(if (u.blocked.any { u.graceEndElapsed(it) > t }) 250L else 30_000L)
             }
         }
     }
@@ -110,7 +115,7 @@ class HomeViewModel : ViewModel() {
             val blocked = usage.isBlocked(pkg)
             AppRow(
                 pkg, AppLabels.of(pkg), u.usedMs, u.thresholdMs, blocked,
-                jokerLeftMs = if (blocked) (usage.graceOf(pkg) - nowMs).coerceAtLeast(0L) else 0L,
+                jokerLeftMs = if (blocked) (usage.graceEndElapsed(pkg) - nowMs).coerceAtLeast(0L) else 0L,
                 jokerTotalMs = config.emergencyMs,
             )
         }
@@ -123,7 +128,10 @@ class HomeViewModel : ViewModel() {
         val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(todayEpoch) else usage.weekStart
         val week = WeeklyGoals.weekTotals(stats, weekStart, todayEpoch)
         val goals = WeeklyGoals.compute(stats, weekStart, todayEpoch, thresholds, usage.anyBlocked, freeChallengesThisWeek = week.freeChallenges)
-        val zoned = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault())
+        // Heure du jour (tuile de 21 h) : heure de confiance estimée dans le fuseau de l'ancre. Repli d'affichage, supprimé en 3b :
+        // heure et fuseau du téléphone avant le premier avancement.
+        val zoned = Instant.ofEpochMilli(ClockState.estimateNowMs() ?: System.currentTimeMillis())
+            .atZone(ClockState.zone() ?: ZoneId.systemDefault())
         val input = HomeTilesInput(
             screenTodayMs = today.screenMs, screenLimitMs = screenLimitMin * 60_000L,
             minuteOfDay = zoned.hour * 60 + zoned.minute,
