@@ -11,6 +11,7 @@ class ProgressMetricsTest {
     private val inputs = MetricInputs(
         StatsData(mapOf(today to DayStats(pushUps = 10))), today, 3 * 3_600_000L, 150,
         linkedMapOf("com.instagram.android" to 120 * 60_000L, "com.instagram.lite" to 15 * 60_000L), anyBlocked = false, storedRecord = 7,
+        zone = java.time.ZoneId.systemDefault(),
     )
 
     @Test fun hub_lists_screen_then_one_card_per_monitored_app_then_activity() {

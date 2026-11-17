@@ -108,7 +108,7 @@ class ProgressContent4bTest {
         }
         val stats = StatsData(days)
         val sources = listOf(
-            ScreenTotalSource(stats, today, 3 * h), AppSource(stats, pkg, "Instagram", today, h), PushUpsSource(stats, today, 150),
+            ScreenTotalSource(stats, today, 3 * h), AppSource(stats, pkg, "Instagram", today, h), PushUpsSource(stats, today, 150, java.time.ZoneId.systemDefault()),
             StreakSource(stats, today, mapOf(pkg to h), false, 3, 9),
         )
         for (src in sources) for (span in Span.entries) for (offset in 0..2) {
@@ -145,7 +145,7 @@ class ProgressContent4bTest {
         assertEquals("0${nb}pompe", v.text(0).replace(' ', nb)); assertEquals("1${nb}pompe", v.text(1).replace(' ', nb)); assertEquals("2${nb}pompes", v.text(2).replace(' ', nb))
     }
 
-    private fun pushUps(vararg d: Pair<Long, DayStats>) = PushUpsSource(StatsData(mapOf(*d)), today, 150)
+    private fun pushUps(vararg d: Pair<Long, DayStats>) = PushUpsSource(StatsData(mapOf(*d)), today, 150, java.time.ZoneId.systemDefault())
 
     @Test fun detailListsAndSentencesUseTheSingularForZeroAndOne() {
         val src = pushUps(today - 1 to DayStats(pushUps = 1, frozen = FrozenDay(h, emptyMap(), 150, true)), today to DayStats(pushUps = 0))
@@ -172,7 +172,7 @@ class ProgressContent4bTest {
         }
         val stats = StatsData(days)
         val sources = listOf(
-            ScreenTotalSource(stats, today, 3 * h), AppSource(stats, pkg, "Instagram", today, h), PushUpsSource(stats, today, 150),
+            ScreenTotalSource(stats, today, 3 * h), AppSource(stats, pkg, "Instagram", today, h), PushUpsSource(stats, today, 150, java.time.ZoneId.systemDefault()),
             StreakSource(stats, today, mapOf(pkg to h), false, 3, 9),
         )
         for (src in sources) for (span in Span.entries) {

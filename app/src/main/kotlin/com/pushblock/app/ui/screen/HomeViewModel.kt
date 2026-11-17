@@ -30,7 +30,6 @@ import com.pushblock.app.time.ClockState
 import com.pushblock.app.usage.UsageState
 import com.pushblock.app.usage.UsageTracker
 import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -55,11 +54,6 @@ data class HomeUiState(
     val pages: List<HomePageUi>,
     /** Toutes les tuiles du catalogue avec leurs vraies données (écran d'édition). */
     val tiles: Map<HomeTileId, TileUiState>,
-    /**
-     * Record à sauvegarder, calculé sur le jour de confiance ; null avant le premier avancement de l'horloge (option C : aucune
-     * écriture ne dépend du repli d'affichage sur le jour du téléphone).
-     */
-    val recordToSave: Int? = null,
 )
 
 /** Une page prête à afficher : anneau et emplacements (tuile avec son identifiant, pour le tap). */
@@ -90,36 +84,45 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    val state: StateFlow<HomeUiState> = combine(
+    /**
+     * État de l'Accueil ; **null avant le premier avancement de l'horloge** (phase 3b : plus de repli sur le jour du téléphone). Les
+     * écrans attendent alors, comme avant le chargement des stats : rien n'est affiché ni écrit (record, flamme vue).
+     */
+    val state: StateFlow<HomeUiState?> = combine(
         UsageTracker.state, StatsRepository.data, BlockSettings.config, XpRepository.state, SettingsRepository.state,
         HomeLayoutRepository.layout, StreakRecordRepository.record, ClockState.today,
     ) { a -> a }
         .combine(now) { a, nowMs ->
             @Suppress("UNCHECKED_CAST")
-            build(
-                a[0] as UsageState, a[1] as StatsData, a[2] as BlockConfig, a[3] as XpState,
-                (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, a[5] as HomeLayout, a[6] as Int, nowMs,
-                a[7] as Long?,
-            )
+            (a[7] as Long?)?.let { day ->
+                build(
+                    a[0] as UsageState, a[1] as StatsData, a[2] as BlockConfig, a[3] as XpState,
+                    (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, a[5] as HomeLayout, a[6] as Int, nowMs, day,
+                )
+            }
         }
         // Debug : scénario factice de l'objectif « sous tes limites » (sans effet en release).
-        .combine(ObjectiveDebug.scenario) { ui, sc -> if (sc == null) ui else ui.copy(goals = ObjectiveDebug.apply(ui.goals, StatsRepository.todayEpoch(), sc)) }
+        .combine(ObjectiveDebug.scenario) { ui, sc ->
+            val day = ClockState.today.value
+            if (ui == null || sc == null || day == null) ui else ui.copy(goals = ObjectiveDebug.apply(ui.goals, day, sc))
+        }
         .stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5_000),
-            build(
-                UsageTracker.state.value, StatsRepository.data.value, BlockSettings.config.value, XpRepository.state.value,
-                SettingsRepository.state.value.active.screenLimitMin, HomeLayoutRepository.layout.value, StreakRecordRepository.record.value, now.value,
-                ClockState.today.value,
-            ),
+            ClockState.today.value?.let { day ->
+                build(
+                    UsageTracker.state.value, StatsRepository.data.value, BlockSettings.config.value, XpRepository.state.value,
+                    SettingsRepository.state.value.active.screenLimitMin, HomeLayoutRepository.layout.value, StreakRecordRepository.record.value, now.value,
+                    day,
+                )
+            },
         )
 
-    /** [trustedDay] : jour de confiance publié, null avant le premier avancement (repli d'affichage, rien à sauvegarder). */
+    /** [trustedDay] : jour de confiance publié ([ClockState.today]). */
     private fun build(
         usage: UsageState, stats: StatsData, config: BlockConfig, xp: XpState, screenLimitMin: Int, layout: HomeLayout, storedRecord: Int, nowMs: Long,
-        trustedDay: Long?,
+        trustedDay: Long,
     ): HomeUiState {
-        val todayEpoch = trustedDay ?: StatsRepository.todayEpoch()
-        val thresholds = UsageTracker.effectiveThresholds(usage, todayEpoch)
+        val thresholds = UsageTracker.effectiveThresholds(usage, trustedDay)
         val apps = usage.usage.map { (pkg, u) ->
             val blocked = usage.isBlocked(pkg)
             AppRow(
@@ -128,25 +131,24 @@ class HomeViewModel : ViewModel() {
                 jokerTotalMs = config.emergencyMs,
             )
         }
-        val streak = HomeLogic.streak(stats, todayEpoch, thresholds, blockedNow = usage.anyBlocked)
+        val streak = HomeLogic.streak(stats, trustedDay, thresholds, blockedNow = usage.anyBlocked)
         val best = HomeLogic.streakRecord(
-            storedRecord, HomeLogic.bestStreak(stats, todayEpoch, thresholds, blockedNow = usage.anyBlocked), streak,
+            storedRecord, HomeLogic.bestStreak(stats, trustedDay, thresholds, blockedNow = usage.anyBlocked), streak,
         )
-        val today = stats.today(todayEpoch)
+        val today = stats.today(trustedDay)
         // Semaine des objectifs : le lundi mémorisé par le minuteur (n'avance qu'au vrai minuit) ; inconnu = lundi d'aujourd'hui.
-        val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(todayEpoch) else usage.weekStart
-        val week = WeeklyGoals.weekTotals(stats, weekStart, todayEpoch)
-        val goals = WeeklyGoals.compute(stats, weekStart, todayEpoch, thresholds, usage.anyBlocked, freeChallengesThisWeek = week.freeChallenges)
-        // Heure du jour (tuile de 21 h) : heure de confiance estimée dans le fuseau de l'ancre. Repli d'affichage, supprimé en 3b :
-        // heure et fuseau du téléphone avant le premier avancement.
-        val zoned = Instant.ofEpochMilli(ClockState.estimateNowMs() ?: System.currentTimeMillis())
-            .atZone(ClockState.zone() ?: ZoneId.systemDefault())
+        val weekStart = if (usage.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(trustedDay) else usage.weekStart
+        val week = WeeklyGoals.weekTotals(stats, weekStart, trustedDay)
+        val goals = WeeklyGoals.compute(stats, weekStart, trustedDay, thresholds, usage.anyBlocked, freeChallengesThisWeek = week.freeChallenges)
+        // Heure du jour (tuile de 21 h) : heure de confiance estimée dans le fuseau du dernier avancement (publiés avec le jour).
+        val zoned = Instant.ofEpochMilli(ClockState.estimateNowMs() ?: error("heure de confiance absente après le premier avancement"))
+            .atZone(ClockState.zone() ?: error("fuseau absent après le premier avancement"))
         val input = HomeTilesInput(
             screenTodayMs = today.screenMs, screenLimitMs = screenLimitMin * 60_000L,
             minuteOfDay = zoned.hour * 60 + zoned.minute,
             apps = apps, challengesToday = usage.challengesToday,
             jokersLeft = usage.emergencyLeft, jokersTotal = usage.emergencyPerDay, weekJokersUsed = week.emergencies,
-            weekAverageScreenMs = WeeklyGoals.averageScreenMs(stats, weekStart, todayEpoch),
+            weekAverageScreenMs = WeeklyGoals.averageScreenMs(stats, weekStart, trustedDay),
             weekPushUps = week.pushUps, weekGoal = config.weeklyGoal, streak = streak, bestStreak = best,
         )
         val dailyRing = RingUiState(today.pushUps, config.dailyGoal, "Pompes")
@@ -160,10 +162,9 @@ class HomeViewModel : ViewModel() {
         }
         return HomeUiState(
             nowMs = nowMs, streak = streak, bestStreak = best, apps = apps, goals = goals, goalContext = GoalContext(
-                daysLeft = (weekStart + 6 - todayEpoch).toInt().coerceIn(0, 6), jokersUsedThisWeek = week.emergencies,
+                daysLeft = (weekStart + 6 - trustedDay).toInt().coerceIn(0, 6), jokersUsedThisWeek = week.emergencies,
             ),
             dailyRing = dailyRing, weeklyRing = weeklyRing, pages = pages, tiles = allTiles,
-            recordToSave = if (trustedDay != null) best else null,
         )
     }
 }

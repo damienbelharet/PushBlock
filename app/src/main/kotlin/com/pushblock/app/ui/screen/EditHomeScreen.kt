@@ -80,7 +80,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun EditHomeScreen(onBack: () -> Unit, vm: HomeViewModel = viewModel()) {
     val context = LocalContext.current
-    val ui by vm.state.collectAsStateWithLifecycle()
+    // Null avant le premier avancement de l'horloge : rien à afficher.
+    val ui = vm.state.collectAsStateWithLifecycle().value ?: return
     val layout by HomeLayoutRepository.layout.collectAsStateWithLifecycle()
     val pager = rememberPagerState { ui.pages.size }
     val scope = rememberCoroutineScope()

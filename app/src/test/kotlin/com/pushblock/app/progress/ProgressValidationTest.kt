@@ -80,14 +80,14 @@ class ProgressValidationTest {
     // ---- Pompes : validé dès que pompes ≥ objectif, aujourd'hui compris
     @Test fun pushups_are_validated_at_the_goal_including_today() {
         fun day(n: Int, goal: Int? = null) = DayStats(pushUps = n, frozen = goal?.let { FrozenDay(h, emptyMap(), it, true) })
-        val src = PushUpsSource(StatsData(mapOf(d(2) to day(149, 150), d(1) to day(150, 150), today to day(150))), today, 150)
+        val src = PushUpsSource(StatsData(mapOf(d(2) to day(149, 150), d(1) to day(150, 150), today to day(150))), today, 150, java.time.ZoneId.systemDefault())
         val m = week(src)
         assertFalse(m.bars[4].reached) // 149 < 150
         assertTrue(m.bars[5].reached) // pile à l'objectif : validé (≥)
         assertTrue(m.bars[6].reached) // aujourd'hui, dès que c'est fait
-        assertFalse(week(PushUpsSource(StatsData(mapOf(today to day(149))), today, 150)).bars[6].reached)
+        assertFalse(week(PushUpsSource(StatsData(mapOf(today to day(149))), today, 150, java.time.ZoneId.systemDefault())).bars[6].reached)
         // objectif figé : le 25 la limite était 100 → 120 pompes validées même si l'objectif actuel est 150
-        assertTrue(week(PushUpsSource(StatsData(mapOf(d(1) to day(120, 100), today to day(0))), today, 150)).bars[5].reached)
+        assertTrue(week(PushUpsSource(StatsData(mapOf(d(1) to day(120, 100), today to day(0))), today, 150, java.time.ZoneId.systemDefault())).bars[5].reached)
     }
 
     // ---- Série : jour validé figé à la clôture
@@ -154,7 +154,7 @@ class ProgressValidationTest {
     @Test fun pushups_average_includes_today_and_is_compared_with_greater_or_equal() {
         val goal = FrozenDay(h, emptyMap(), 100, true)
         val days = (0..3).map { LocalDate.of(2026, 10, 26).toEpochDay() + it to DayStats(pushUps = 100, frozen = goal) }.toTypedArray()
-        val src = PushUpsSource(StatsData(mapOf(*days, today to DayStats(pushUps = 100))), today, 100)
+        val src = PushUpsSource(StatsData(mapOf(*days, today to DayStats(pushUps = 100))), today, 100, java.time.ZoneId.systemDefault())
         val row = ProgressModel.build(src, Span.MONTH, 0, today).rows.first()
         assertTrue(row.reached) // moyenne 100 ≥ 100 : scellée
         assertEquals("Objectif atteint 5 jours", row.subtitle) // aujourd'hui compris

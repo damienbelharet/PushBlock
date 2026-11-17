@@ -44,7 +44,7 @@ class ProgressSourcesTest {
             today - 1 to DayStats(pushUps = 120, frozen = FrozenDay(h, emptyMap(), 100, true)), // objectif figé 100 : atteint
             today to DayStats(pushUps = 150),
         ))
-        val src = PushUpsSource(stats, today, 150)
+        val src = PushUpsSource(stats, today, 150, java.time.ZoneId.systemDefault())
         val m = ProgressModel.build(src, Span.WEEK, 0, today)
         assertTrue(m.bars[5].reached) // veille : 120 ≥ 100 figé (même si l'objectif actuel est 150)
         assertTrue(m.bars[6].reached) // aujourd'hui : 150 ≥ 150, sceau immédiat
@@ -54,7 +54,7 @@ class ProgressSourcesTest {
 
     @Test fun pushups_axis_is_exact_with_goal_label() {
         val stats = StatsData(mapOf(today - 1 to DayStats(pushUps = 300, frozen = FrozenDay(h, emptyMap(), 150, true)), today to DayStats(pushUps = 40)))
-        val m = ProgressModel.build(PushUpsSource(stats, today, 150), Span.WEEK, 0, today)
+        val m = ProgressModel.build(PushUpsSource(stats, today, 150, java.time.ZoneId.systemDefault()), Span.WEEK, 0, today)
         assertEquals(300L, m.axisMax)
         assertEquals(listOf("300", "200", "100", "0"), m.axisLabels.filter { !it.goal }.map { it.text })
         assertEquals("150", m.axisLabels.first { it.goal }.text)
@@ -65,7 +65,7 @@ class ProgressSourcesTest {
         val src = PushUpsSource(StatsData(mapOf(today to DayStats(pushUps = 35, challengeLog = log))), today, 150, ZoneOffset.UTC)
         val hours = src.hours(today)!!
         assertEquals(15L, hours[8]); assertEquals(20L, hours[19]); assertEquals(35L, hours.sum())
-        assertNull(PushUpsSource(StatsData(mapOf(today to DayStats(pushUps = 35))), today, 150).hours(today)) // avant le journal : pas de détail horaire
+        assertNull(PushUpsSource(StatsData(mapOf(today to DayStats(pushUps = 35))), today, 150, java.time.ZoneId.systemDefault()).hours(today)) // avant le journal : pas de détail horaire
     }
 
     @Test fun streak_is_binary_and_counts_validated_days() {

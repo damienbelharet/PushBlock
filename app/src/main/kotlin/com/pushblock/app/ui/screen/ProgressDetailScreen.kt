@@ -84,6 +84,7 @@ import com.pushblock.app.progress.Span
 import com.pushblock.app.progress.TextPart
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.ui.components.AppIcon
 import com.pushblock.app.ui.components.GaugeDims
 import com.pushblock.app.ui.components.MetricColors
@@ -122,15 +123,17 @@ fun ProgressDetailScreen(
     val fake by ProgressDebug.enabled.collectAsStateWithLifecycle()
     var span by rememberSaveable { mutableStateOf(initialSpan) }
     var offset by rememberSaveable { mutableIntStateOf(initialOffset) }
-    val today = StatsRepository.todayEpoch()
+    // Jour de confiance, en flux ; avant le premier avancement de l'horloge, rien à afficher.
+    val today = ClockState.today.collectAsStateWithLifecycle().value ?: return
+    val zone = ClockState.zone() ?: return
     val limitMs = settings.active.screenLimitMin * 60_000L
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val storedRecord by StreakRecordRepository.record.collectAsStateWithLifecycle()
-    val thresholds = UsageTracker.effectiveThresholds(usage)
+    val thresholds = UsageTracker.effectiveThresholds(usage, today)
     val goal = settings.active.dailyGoal
     val data = remember(stats, today, fake, limitMs, thresholds, goal) { ProgressDebug.effective(stats, today, fake, FakeLimits(limitMs, thresholds, goal)) }
-    val metric = remember(data, today, limitMs, metricKey, thresholds, usage.anyBlocked, storedRecord, goal) {
-        ProgressMetrics.resolve(metricKey, MetricInputs(data, today, limitMs, goal, thresholds, usage.anyBlocked, storedRecord))
+    val metric = remember(data, today, zone, limitMs, metricKey, thresholds, usage.anyBlocked, storedRecord, goal) {
+        ProgressMetrics.resolve(metricKey, MetricInputs(data, today, limitMs, goal, thresholds, usage.anyBlocked, storedRecord, zone))
     }
     val title = metric.title
     val source = metric.source
@@ -416,7 +419,7 @@ private fun ConditionCard(c: ConditionModel, modifier: Modifier, onOpen: (String
 // --- Aperçus : @Preview(fontScale) à 1,0 seulement pour vérifier que rien ne casse ; la référence de vérité est la capture du téléphone à 1,3.
 @Composable
 private fun PreviewScreen(span: Span) {
-    val today = com.pushblock.app.stats.StatsRepository.todayEpoch()
+    val today = 20_400L // jour fixe (aperçu)
     val data = ProgressDebug.fake(today, FakeLimits(3 * 3_600_000L, emptyMap(), 150))
     val model = ProgressModel.build(com.pushblock.app.progress.ScreenTotalSource(data, today, 3 * 3_600_000L), span, 0, today)
     PushBlockTheme { ProgressDetailContent("Temps d'écran total", model, MetricColors.Screen, { Icon(Icons.Filled.PhoneAndroid, null, tint = it) }, span, {}, {}, {}, {}, {}) }

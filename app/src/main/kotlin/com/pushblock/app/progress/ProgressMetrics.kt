@@ -3,6 +3,7 @@ package com.pushblock.app.progress
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.stats.StatsData
+import java.time.ZoneId
 
 /** Clés des métriques de Progrès (sauvegardables) : écran total, une appli surveillée, pompes, série. */
 object ProgressMetricKey {
@@ -23,6 +24,8 @@ enum class MetricPalette { SCREEN, APP, PUSHUPS, STREAK }
 data class MetricInputs(
     val stats: StatsData, val today: Long, val screenLimitMs: Long, val dailyGoal: Int,
     val thresholdsMs: Map<String, Long>, val anyBlocked: Boolean, val storedRecord: Int,
+    /** Fuseau des heures des stats (celui de l'horloge de confiance) : pompes par heure. */
+    val zone: ZoneId,
 ) {
     val streak: Int get() = HomeLogic.streak(stats, today, thresholdsMs, anyBlocked)
     val record: Int get() = HomeLogic.streakRecord(storedRecord, HomeLogic.bestStreak(stats, today, thresholdsMs, anyBlocked), streak)
@@ -32,7 +35,7 @@ data class ResolvedMetric(val key: String, val title: String, val source: DaySou
 
 object ProgressMetrics {
     fun resolve(key: String, i: MetricInputs): ResolvedMetric = when {
-        key == ProgressMetricKey.PUSHUPS -> ResolvedMetric(key, "Pompes", PushUpsSource(i.stats, i.today, i.dailyGoal), MetricPalette.PUSHUPS)
+        key == ProgressMetricKey.PUSHUPS -> ResolvedMetric(key, "Pompes", PushUpsSource(i.stats, i.today, i.dailyGoal, i.zone), MetricPalette.PUSHUPS)
         key == ProgressMetricKey.STREAK ->
             ResolvedMetric(key, "Série", StreakSource(i.stats, i.today, i.thresholdsMs, i.anyBlocked, i.streak, i.record), MetricPalette.STREAK)
         key.startsWith(ProgressMetricKey.APP_PREFIX) -> {

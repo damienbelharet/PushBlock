@@ -47,13 +47,15 @@ class ReproStatsChargementTest {
         FakeClockSource(wallMs = 1_793_000_000_000L, elapsedMs = 5_000_000L).installAndPublish()
         ClockState.source = source
         val today = ClockState.today.value!!
+        // Phase 3b : le chargement reçoit le moment du premier avancement.
+        val m = com.pushblock.app.time.Moment(1_793_000_000_000L, 5_000_000L, today, java.time.ZoneId.of("Europe/Paris"))
         StatsRepository.resetForTest()
-        StatsRepository.ensureLoaded(ctx, today)
+        StatsRepository.ensureLoaded(ctx, m)
         StatsRepository.addUsage(today - 10, "com.instagram.android", 7 * 60_000L)
         StatsRepository.flush(ctx) // historique sur le disque
         StatsRepository.resetForTest() // le processus redémarre
         StatsRepository.addScreenTime(today, "com.android.chrome", 1_000L) // compté avant la fin du chargement
-        StatsRepository.ensureLoaded(ctx, today)
+        StatsRepository.ensureLoaded(ctx, m)
         val days = StatsRepository.data.value.days
         assertEquals("historique du disque gardé", 7 * 60_000L, days[today - 10]?.usageMs)
         assertEquals("temps compté pendant le chargement gardé", 1_000L, days[today]?.screenMs)

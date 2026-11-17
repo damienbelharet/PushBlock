@@ -33,8 +33,8 @@ object StreakRecordRepository {
     }
 
     /**
-     * Monte le record à [value] s'il est plus grand, et le sauvegarde. [value] doit être calculé sur le jour de confiance
-     * (`HomeUiState.recordToSave`) : null, ou horloge pas encore avancée, = rien (option C : jamais d'écriture sur le repli d'affichage).
+     * Monte le record à [value] s'il est plus grand, et le sauvegarde. [value] est calculé sur le jour de confiance (l'Accueil n'existe
+     * pas avant le premier avancement) ; garde en plus : null, ou horloge pas encore avancée, = rien.
      */
     fun raise(context: Context, value: Int?) {
         if (value == null || ClockState.today.value == null) return

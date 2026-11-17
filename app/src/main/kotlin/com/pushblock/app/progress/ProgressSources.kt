@@ -63,7 +63,7 @@ class AppSource(
 
 /** Pompes : total du jour, objectif du jour (figé à la clôture). Sceau dès que l'objectif est atteint, y compris aujourd'hui. Pompes par heure d'après l'horodatage des défis. */
 class PushUpsSource(
-    private val stats: StatsData, private val today: Long, private val currentGoal: Int, private val zone: ZoneId = ZoneId.systemDefault(),
+    private val stats: StatsData, private val today: Long, private val currentGoal: Int, private val zone: ZoneId,
 ) : DaySource {
     override val kind = MetricKind.COUNT
     override val firstDay: Long? = stats.days.keys.minOrNull()

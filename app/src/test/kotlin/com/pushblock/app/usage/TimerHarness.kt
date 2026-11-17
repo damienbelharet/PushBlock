@@ -12,7 +12,7 @@ import java.time.ZoneId
  * (`h.onTick(at(30, 5, 0))`) ; seule la construction change.
  *
  * @param elapsedNow elapsedRealtime ; null = elapsed égal à l'heure murale (horloge cohérente, aucun saut possible).
- * @param publish vrai : chaque avancement est publié dans [ClockState] (jour de `StatsRepository.todayEpoch()`).
+ * @param publish vrai : chaque avancement est publié dans [ClockState] (jour de `ClockState.today`).
  */
 class TimerHarness(
     zone: ZoneId = ZoneId.systemDefault(),

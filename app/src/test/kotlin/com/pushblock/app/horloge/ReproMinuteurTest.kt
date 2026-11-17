@@ -3,7 +3,6 @@ package com.pushblock.app.horloge
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.settings.TimerSettings
 import com.pushblock.app.stats.StatsData
-import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.time.ClockState
 import com.pushblock.app.time.TrustedAnchor
 import com.pushblock.app.usage.TimerHarness
@@ -95,7 +94,7 @@ class ReproMinuteurTest {
 
     @Test fun p2_changement_de_fuseau_un_seul_aujourdhui() {
         withZoneChange { t, _ ->
-            assertEquals("le minuteur et les stats doivent avoir le même jour", StatsRepository.todayEpoch(), t.snapshot().dayEpoch)
+            assertEquals("le minuteur et les stats doivent avoir le même jour", ClockState.today.value!!, t.snapshot().dayEpoch)
         }
     }
 
@@ -103,7 +102,7 @@ class ReproMinuteurTest {
         withZoneChange { t, _ ->
             val timerDay = t.snapshot().dayEpoch
             val stats = StatsData().addUsage(timerDay, ig, min)
-                .freezeBefore(StatsRepository.todayEpoch(), 0L, mapOf(ig to 15 * min), 50, null, HomeLogic::dayValid)
+                .freezeBefore(ClockState.today.value!!, 0L, mapOf(ig to 15 * min), 50, null, HomeLogic::dayValid)
             assertNull("le jour en cours du minuteur ne doit pas être clos (ni validé)", stats.days[timerDay]?.frozen)
         }
     }

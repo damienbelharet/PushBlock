@@ -42,7 +42,7 @@ import com.pushblock.app.home.GoalCoaching
 import com.pushblock.app.home.GoalKind
 import com.pushblock.app.home.WeeklyGoal
 import com.pushblock.app.progress.WeekObjective
-import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.ui.components.ObjectiveDayRow
 import com.pushblock.app.ui.components.rememberDetailAppearance
 import com.pushblock.app.ui.theme.HealthBody
@@ -62,7 +62,8 @@ private val TEXT_INSET = 8.dp
  */
 @Composable
 fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, onSeries: () -> Unit, onOpenDay: (Int) -> Unit, vm: HomeViewModel = viewModel(), settled: Boolean = false) {
-    val ui by vm.state.collectAsStateWithLifecycle()
+    // Null avant le premier avancement de l'horloge : rien à afficher.
+    val ui = vm.state.collectAsStateWithLifecycle().value ?: return
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
     val goal = ui.goals.firstOrNull { it.kind == kind }
     if (goal?.objective != null) {
@@ -117,7 +118,7 @@ fun GoalDetailScreen(kind: GoalKind, onBack: () -> Unit, onQuick: () -> Unit, on
 /** Écran « 7 jours sous tes limites » : ← + titre, carte (avec lettres), phrase principale, puis une rangée par jour (lundi → dimanche). */
 @Composable
 private fun WeekObjectiveDetail(goal: WeeklyGoal, objective: WeekObjective, onBack: () -> Unit, onOpenDay: (Int) -> Unit, settled: Boolean) {
-    val today = StatsRepository.todayEpoch()
+    val today = ClockState.today.collectAsStateWithLifecycle().value ?: return // jour de confiance, en flux
     Column(Modifier.fillMaxSize().background(PbColors.Background).statusBarsPadding()) {
         // Même en-tête que les écrans détail de Progrès.
         Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp), verticalAlignment = Alignment.Top) {

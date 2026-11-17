@@ -22,12 +22,14 @@ data class Moment(
     val correctionMs: Long? = null,
     /** Un redémarrage du téléphone vient d'être reconnu à cet avancement. */
     val rebooted: Boolean = false,
+    /** Jour provisoire d'une installation neuve (jusqu'à la confirmation) : aucune clôture ni purge des stats (§15.4). */
+    val provisional: Boolean = false,
 ) {
     /** Début du jour [day] dans [zone] (ms epoch). */
     fun startOfDay(): Long = LocalDate.ofEpochDay(day).atStartOfDay(zone).toInstant().toEpochMilli()
 
     companion object {
-        fun of(t: TrustedTime, r: ClockReading) = Moment(t.nowMs, r.elapsedMs, t.day, r.zone, t.dayChange, t.correctionMs, t.rebooted)
+        fun of(t: TrustedTime, r: ClockReading) = Moment(t.nowMs, r.elapsedMs, t.day, r.zone, t.dayChange, t.correctionMs, t.rebooted, t.provisional)
     }
 }
 

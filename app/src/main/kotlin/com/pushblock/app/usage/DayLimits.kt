@@ -65,6 +65,14 @@ object DayLimitsRepository {
         }
     }
 
+    /** Tests : attend les écritures, vide le disque si [clearDisk], puis repart d'un dépôt non chargé (singleton de processus). */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun resetForTest(context: Context, clearDisk: Boolean) {
+        ioScope.launch { }.join()
+        if (clearDisk) context.applicationContext.dayLimitsDataStore.edit { it.clear() }
+        synchronized(lock) { appContext = null; day = Long.MIN_VALUE; start = emptyMap() }
+    }
+
     /** Premier passage de [today] : [current] devient la limite de début de journée. Sans effet si le jour est déjà connu. */
     fun ensureDay(today: Long, current: Map<String, Long>) {
         val ctx: Context

@@ -8,6 +8,7 @@ import com.pushblock.app.settings.AppSettings
 import com.pushblock.app.settings.MonitorableApps
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.settings.TimerSettings
+import com.pushblock.app.stats.StatsData
 import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.time.AndroidClockSource
 import com.pushblock.app.time.AnchorMigration
@@ -31,6 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Seul appelant de [TrustedClock.advance] (PLAN_horloge_serie.md §15.3). Pur : la lecture des horloges est passée en entrée.
@@ -141,9 +144,11 @@ object UsageTracker {
     private var lastSaveElapsedMs = Long.MIN_VALUE
     private var screenTimeUnsaved = false
     private var lastFrozenDay = Long.MIN_VALUE
+    private var deferred = StatsData()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val saveLock = Mutex()
 
     /** Tests : repart d'un minuteur non chargé (singleton de processus). */
     @androidx.annotation.VisibleForTesting
@@ -159,8 +164,13 @@ object UsageTracker {
         lastSaveElapsedMs = Long.MIN_VALUE
         screenTimeUnsaved = false
         lastFrozenDay = Long.MIN_VALUE
+        deferred = StatsData()
         _state.value = UsageState()
     }
+
+    /** Tests : attend la fin des sauvegardes lancées (stats puis minuteur + ancre), y compris celles suspendues dans leur `edit`. */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun awaitWritesForTest() = ioScope.launch { saveLock.withLock { } }.join()
 
     private fun log(msg: String) {
         Log.w(TAG, msg)
@@ -174,6 +184,8 @@ object UsageTracker {
     private fun advanceClock(): Moment {
         val m = driver.advance(source().read())
         ClockState.publish(driver.last!!, m)
+        // Stats sous le moment (phase 3b) : jour provisoire, correction, plage enjambée, heure et fuseau des écritures qui suivent.
+        StatsRepository.onMoment(m)
         return m
     }
 
@@ -200,7 +212,8 @@ object UsageTracker {
                 started = it
             }
         }
-        StatsRepository.ensureLoaded(ctx, m0.day)
+        // Phase 3b : le moment du premier avancement (sa CORRECTION, sa plage enjambée) est appliqué aux stats après leur lecture.
+        StatsRepository.ensureLoaded(ctx, m0)
         DayLimitsRepository.ensureLoaded(ctx)
         SettingsRepository.readDisk(ctx)
         synchronized(lock) {
@@ -223,16 +236,21 @@ object UsageTracker {
             BlockSettings.applyActive(null, active)
             loaded = true
             publish()
-            freezePastDays(m.day)
+            freezePastDays(m)
             val s = _state.value
-            DayLimitsRepository.ensureDay(m.day, s.usage.mapValues { it.value.thresholdMs })
+            noteDayLimits(m, s)
             screenTime.sync(s.foregroundPackage, s.screenOn, s.keyguardLocked, m)
             // Ancre (et grâce migrée) écrites tout de suite : une migration n'est faite qu'une fois.
             save(ctx, m)
         }
         // XP : journal chargé (premier lancement : départ propre ; défis des stats absents du journal rattrapés, plancher d'XP),
         // puis rattrapage des jours clos pendant que l'appli ne tournait pas.
-        XpRepository.ensureLoaded(ctx, trustedDay(), stats = StatsRepository.data.value)
+        val today = trustedDay()
+        val stats = StatsRepository.data.value
+        XpRepository.ensureLoaded(ctx, today, stats = stats)
+        // Lignes d'un jour encore « à venir » pour l'ancre relue (processus tué entre les stats et l'ancre juste après minuit, §15.9) :
+        // leurs défis sont rattrapés quand le jour de confiance atteint ce jour (retardés, jamais perdus).
+        synchronized(lock) { deferred = StatsData(stats.days.filterKeys { it > today }) }
         // Seulement maintenant : les défis et jokers en attente reprennent avec le journal d'XP chargé (sinon leur XP serait perdue).
         loadedFlow.value = true
         evaluateXp()
@@ -242,17 +260,45 @@ object UsageTracker {
      * Clôture les jours passés avec les limites en vigueur. Appelé AVANT le traitement d'un événement qui peut franchir minuit
      * (les assouplissements en attente deviennent actifs à minuit : ils ne doivent pas rétro-agir sur la veille). Une fois par jour.
      */
-    private fun freezePastDays(today: Long) {
+    private fun freezePastDays(m: Moment) {
+        // Pendant le jour provisoire : aucune clôture (ni jour validé, ni XP de jour) ; elle se fait à la première confirmation.
+        if (m.provisional) return
+        val today = m.day
         if (today == lastFrozenDay) return
         lastFrozenDay = today
         val active = SettingsRepository.state.value.active
-        // Limites des jours clos = les plus basses entre celles du début de journée et celles en vigueur à la clôture (voir DayLimits).
-        val limits = DayLimitsRepository.effectiveForPastDays(_state.value.usage.mapValues { it.value.thresholdMs })
+        // Limites des jours clos = les plus basses entre celles du début de journée et celles en vigueur à la clôture (voir DayLimits) ;
+        // un jour écrit pendant le jour provisoire est clos avec SES limites de début de journée (notées dans les stats).
+        val current = _state.value.usage.mapValues { it.value.thresholdMs }
+        val pastDays = DayLimitsRepository.effectiveForPastDays(current)
         StatsRepository.freezeBefore(
-            today, active.screenLimitMin * 60_000L, limits, active.dailyGoal, AppEligibility.eligibleAmong(_state.value.usage.keys),
+            today, active.screenLimitMin * 60_000L,
+            { d -> StatsRepository.provisionalLimitsFor(d)?.let { DayLimits.effective(it, current) } ?: pastDays },
+            active.dailyGoal, AppEligibility.eligibleAmong(_state.value.usage.keys),
         )
+        catchUpDeferred(today)
         // Les jours qui viennent d'être clos rapportent leur XP (aussi si l'appli n'a pas tourné pendant plusieurs jours).
         evaluateXp()
+    }
+
+    /** Défis des lignes « à venir » au chargement ([deferred]) : rattrapés quand le jour de confiance les atteint. Sous [lock]. */
+    private fun catchUpDeferred(today: Long) {
+        val d = deferred
+        if (d.days.isEmpty() || d.days.keys.min() > today) return
+        val ctx = appContext ?: return
+        val reached = StatsData(d.days.filterKeys { it <= today })
+        deferred = StatsData(d.days.filterKeys { it > today })
+        XpRepository.catchUpChallenges(ctx, reached, today)
+    }
+
+    /**
+     * Limites de début de journée : pendant le jour provisoire, notées dans les stats (même `edit` que les lignes) ; ensuite
+     * `day_limits` reprend la main, avec les limites notées pour ce jour s'il était provisoire.
+     */
+    private fun noteDayLimits(m: Moment, s: UsageState) {
+        val current = s.usage.mapValues { it.value.thresholdMs }
+        if (m.provisional) StatsRepository.noteProvisionalLimits(m.day, current)
+        else DayLimitsRepository.ensureDay(m.day, StatsRepository.provisionalLimitsFor(m.day) ?: current)
     }
 
     /** Ce dont l'XP a besoin : statistiques, limites actuelles, blocage en cours et objectif de pompes du jour. */
@@ -267,11 +313,14 @@ object UsageTracker {
 
     /**
      * Limites avec lesquelles on juge le jour courant (série, objectif 7 jours, XP, Accueil, Progrès) : la plus basse de chaque appli entre
-     * le début de journée et maintenant. Fonction unique : ne jamais relire `thresholdMs` pour juger un jour. Le jour par défaut est
-     * celui de l'affichage ([StatsRepository.todayEpoch]) : les calculs internes passent le jour de confiance.
+     * le début de journée et maintenant. Fonction unique : ne jamais relire `thresholdMs` pour juger un jour. [today] = jour de
+     * confiance ([com.pushblock.app.time.ClockState.today] pour les écrans). Pendant le jour provisoire, le début de journée est
+     * celui noté dans les stats.
      */
-    fun effectiveThresholds(usage: UsageState, today: Long = StatsRepository.todayEpoch()): Map<String, Long> =
-        DayLimitsRepository.effective(today, usage.usage.mapValues { it.value.thresholdMs })
+    fun effectiveThresholds(usage: UsageState, today: Long): Map<String, Long> {
+        val start = DayLimitsRepository.startFor(today).ifEmpty { StatsRepository.provisionalLimitsFor(today).orEmpty() }
+        return DayLimits.effective(start, usage.usage.mapValues { it.value.thresholdMs })
+    }
 
     /**
      * Recalcule l'XP à créditer : jours et semaines clos, objectif du jour, badges (ouverture de l'appli, minuit, données qui changent).
@@ -343,7 +392,7 @@ object UsageTracker {
         awaitLoaded()
         var atMs = 0L
         mutateLoaded(save = true) {
-            atMs = StatsRepository.addChallenge(it.day, pushUps)
+            atMs = StatsRepository.addChallenge(it, pushUps)
             timer.completeChallenge(pkg, it)
             timer.setGraceUntilElapsed(pkg, it.elapsedMs + graceMs, it)
         }
@@ -362,7 +411,7 @@ object UsageTracker {
         mutateLoaded(save = true) {
             val requested = if (timer.state().packages.isEmpty()) 0L else rewardMin * 60_000L
             gained = timer.earnFreeCredit(requested, it)
-            atMs = StatsRepository.addFreeChallenge(it.day, pushUps, (gained / 60_000L).toInt())
+            atMs = StatsRepository.addFreeChallenge(it, pushUps, (gained / 60_000L).toInt())
         }
         recordXp(pushUps, free = true, atMs = atMs)
         return gained
@@ -439,12 +488,16 @@ object UsageTracker {
         timer()
     }
 
-    /** Sauvegarde stats puis (minuteur + ancre). Appelé sous [lock]. */
+    /**
+     * Sauvegarde stats puis (minuteur + ancre). Appelé sous [lock]. Les sauvegardes sont faites une par une, dans l'ordre de lancement
+     * ([saveLock], équitable) : la file à un thread ne suffit pas, une sauvegarde suspendue dans son `edit` laissait passer la suivante,
+     * et l'instantané le plus ancien pouvait être écrit en dernier (trouvé en phase 3b).
+     */
     private fun save(ctx: Context, m: Moment) {
         lastSaveElapsedMs = m.elapsedMs
         screenTimeUnsaved = false
         val snapshot = timer.snapshot().copy(anchor = driver.anchor?.encode())
-        ioScope.launch { persistInOrder({ StatsRepository.flush(ctx) }, { UsageStore.save(ctx, snapshot) }) }
+        ioScope.launch { saveLock.withLock { persistInOrder({ StatsRepository.flush(ctx) }, { UsageStore.save(ctx, snapshot) }) } }
     }
 
     /** Opération des outils développeur : sans effet avant la fin du chargement. */
@@ -461,13 +514,13 @@ object UsageTracker {
             val wasCounting = _state.value.counting
             val wasTiming = screenTime.counting
             val wasBlocked = _state.value.blocked
-            if (m != null) freezePastDays(m.day)
+            if (m != null) freezePastDays(m)
             op(m)
             publish()
             if (m == null) return
             val s = _state.value
             // Limites de début de journée : mémorisées au premier passage du jour, après le minuit (assouplissements alors actifs).
-            DayLimitsRepository.ensureDay(m.day, s.usage.mapValues { it.value.thresholdMs })
+            noteDayLimits(m, s)
             screenTime.sync(s.foregroundPackage, s.screenOn, s.keyguardLocked, m)
             val stopped = wasCounting && !s.counting
             // Temps d'écran : sauvegardé à l'arrêt du comptage, ou au plus toutes les 10 s à l'occasion d'un événement (pas de tick dédié).

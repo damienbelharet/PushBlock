@@ -35,7 +35,7 @@ class StreakNoteTest {
     private val today = LocalDate.of(2026, 11, 3).toEpochDay()
 
     private fun show(note: String?) {
-        val metric = ProgressMetrics.resolve(ProgressMetricKey.STREAK, MetricInputs(StatsData(), today, 3 * 3_600_000L, 50, emptyMap(), false, 0))
+        val metric = ProgressMetrics.resolve(ProgressMetricKey.STREAK, MetricInputs(StatsData(), today, 3 * 3_600_000L, 50, emptyMap(), false, 0, java.time.ZoneId.systemDefault()))
         val model = ProgressModel.build(metric.source, Span.DAY, 0, today)
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {

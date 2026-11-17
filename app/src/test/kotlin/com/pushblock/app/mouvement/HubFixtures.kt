@@ -26,6 +26,6 @@ object HubFixtures {
                 frozen = if (isToday) null else FrozenDay(180 * MIN, mapOf(PKG to 60 * MIN), 50, m <= 150),
             )
         }
-        return MetricInputs(StatsData(days.toMap()), today, 180 * MIN, 50, mapOf(PKG to 60 * MIN), false, 3)
+        return MetricInputs(StatsData(days.toMap()), today, 180 * MIN, 50, mapOf(PKG to 60 * MIN), false, 3, java.time.ZoneId.systemDefault())
     }
 }

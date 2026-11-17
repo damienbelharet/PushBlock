@@ -170,7 +170,9 @@ fun HomeScreen(
         LaunchedEffect(pending) { pending?.let { snackbar?.show(it); DebugSnackbar.pending.value = null } }
     }
     val usage by UsageTracker.state.collectAsStateWithLifecycle()
-    val ui by vm.state.collectAsStateWithLifecycle()
+    // Avant le premier avancement de l'horloge, rien à afficher (comme avant le chargement des stats) : aucune écriture persistée
+    // (record, flamme vue) ne peut partir d'un autre jour que le jour de confiance (phase 3b, fin du repli d'affichage).
+    val ui = vm.state.collectAsStateWithLifecycle().value ?: return
     val xp by XpRepository.state.collectAsStateWithLifecycle()
     // La barre part de la dernière valeur vue sur l'Accueil (mémoire persistée, distincte de celle du Parcours), en couleur du rang.
     // Tant qu'un « LEVEL UP ! » est à jouer ou affiché par-dessus (niveau actuel au-dessus du dernier niveau vu, ou chargement du « vu » en cours), la
@@ -196,8 +198,8 @@ fun HomeScreen(
         onDispose { context.contentResolver.unregisterContentObserver(observer) }
     }
     // Le record monte dès que la série le dépasse ; il est alors sauvegardé (les statistiques ne gardent que 90 jours).
-    // Jamais avant le premier avancement de l'horloge : recordToSave est alors null (option C).
-    LaunchedEffect(ui.recordToSave) { StreakRecordRepository.raise(context, ui.recordToSave) }
+    // Jamais avant le premier avancement de l'horloge : l'Accueil n'est alors pas composé (état null).
+    LaunchedEffect(ui.bestStreak) { StreakRecordRepository.raise(context, ui.bestStreak) }
     val banner = ProtectionBanner.of(perms)
     val nowMs = ui.nowMs
     // Le joker ne s'utilise que sur une appli bloquée (même flux que l'écran de blocage).

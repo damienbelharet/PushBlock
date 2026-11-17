@@ -103,6 +103,12 @@ object UsageStore {
         }
     }
 
+    /** Tests : vide le DataStore (singleton de processus : sinon il passe d'un test à l'autre). */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun clearForTest(context: Context) {
+        context.usageDataStore.edit { it.clear() }
+    }
+
     /** Nombre de désactivations de l'accessibilité détectées. */
     fun disableCount(context: Context): Flow<Int> = context.usageDataStore.data.map { it[DISABLE_COUNT] ?: 0 }
 

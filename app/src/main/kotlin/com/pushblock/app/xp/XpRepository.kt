@@ -262,6 +262,17 @@ object XpRepository {
         return gain
     }
 
+    /**
+     * Défis de [stats] absents du journal (mêmes clés que le direct, garde d'horloge comprise), jusqu'au jour [today] : lignes restées
+     * « à venir » au chargement (processus tué entre les stats et l'ancre juste après minuit), rattrapées quand le jour de confiance
+     * les atteint (PLAN_horloge_serie.md §15.9 : retardés, jamais perdus).
+     */
+    fun catchUpChallenges(context: Context, stats: StatsData, today: Long) {
+        if (!loaded || stats.days.isEmpty()) return
+        val from = stats.days.keys.min()
+        change(context) { v -> XpRebuild.missingChallenges(stats, from, today, v, clock()) }
+    }
+
     /** Rattrapage, objectif du jour et badges (appelé à l'ouverture de l'appli, à minuit et quand les données changent). */
     fun evaluate(context: Context, inputs: XpInputs) {
         if (!loaded) return

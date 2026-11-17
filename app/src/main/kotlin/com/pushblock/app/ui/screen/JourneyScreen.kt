@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import com.pushblock.app.journey.BadgeText
 import com.pushblock.app.journey.ParcoursDetail
 import com.pushblock.app.journey.ParcoursDetails
-import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.ui.components.LocalMotionEnabled
 import com.pushblock.app.ui.components.ShakeMotion
 import com.pushblock.app.ui.components.shake
@@ -151,13 +151,15 @@ fun JourneyScreen(onOpenBadges: () -> Unit = {}) {
     val arenaSeen by ArenaSeenRepository.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var selected by remember { mutableStateOf<ParcoursRow?>(null) }
+    val today by ClockState.today.collectAsStateWithLifecycle() // jour de confiance, en flux
     ParcoursScreenContent(
         xp, onSelect = { selected = it }, Modifier.fillMaxSize().statusBarsPadding(), arenaSeen = arenaSeen ?: ArenaSeen(),
         onArenaRevealed = { ArenaSeenRepository.markSeen(context, it) }, onOpenBadges = onOpenBadges,
     )
     selected?.let { row ->
-        val detail = remember(row, xp) {
-            ParcoursDetails.of(row, ParcoursRows.state(row, xp), xp, XpRepository.entriesOfDay(StatsRepository.todayEpoch()))
+        val detail = remember(row, xp, today) {
+            // Avant le premier avancement de l'horloge : aucune entrée du jour (le jour de confiance n'est pas connu).
+            ParcoursDetails.of(row, ParcoursRows.state(row, xp), xp, today?.let { XpRepository.entriesOfDay(it) }.orEmpty())
         }
         ParcoursDetailSheet(detail, onDismiss = { selected = null })
     }

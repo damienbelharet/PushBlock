@@ -62,6 +62,7 @@ import com.pushblock.app.progress.StreakSource
 import com.pushblock.app.progress.fmt
 import com.pushblock.app.settings.SettingsRepository
 import com.pushblock.app.stats.StatsRepository
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.ui.components.MetricColors
 import com.pushblock.app.ui.components.MiniBars
 import com.pushblock.app.ui.theme.HealthBig
@@ -82,12 +83,14 @@ fun ProgressHubScreen(onOpen: (String, Span) -> Unit, onDevTools: () -> Unit, se
     val settings by SettingsRepository.state.collectAsStateWithLifecycle()
     val fake by ProgressDebug.enabled.collectAsStateWithLifecycle()
     val storedRecord by StreakRecordRepository.record.collectAsStateWithLifecycle()
-    val today = StatsRepository.todayEpoch()
-    val thresholds = UsageTracker.effectiveThresholds(usage)
-    val inputs = remember(stats, fake, today, settings.active.screenLimitMin, settings.active.dailyGoal, thresholds, usage.anyBlocked, storedRecord) {
+    // Jour de confiance, en flux ; avant le premier avancement de l'horloge, rien à afficher (l'apparition attend).
+    val today = ClockState.today.collectAsStateWithLifecycle().value ?: return
+    val zone = ClockState.zone() ?: return
+    val thresholds = UsageTracker.effectiveThresholds(usage, today)
+    val inputs = remember(stats, fake, today, zone, settings.active.screenLimitMin, settings.active.dailyGoal, thresholds, usage.anyBlocked, storedRecord) {
         MetricInputs(
             ProgressDebug.effective(stats, today, fake, FakeLimits(settings.active.screenLimitMin * 60_000L, thresholds, settings.active.dailyGoal)), today, settings.active.screenLimitMin * 60_000L, settings.active.dailyGoal,
-            thresholds, usage.anyBlocked, storedRecord,
+            thresholds, usage.anyBlocked, storedRecord, zone,
         )
     }
     // Apparition du hub (docs/PLAN_mouvement.md §23) : UNE cascade par session (même mécanisme que l'Accueil, exemplaire distinct dans le même ViewModel de session) ;

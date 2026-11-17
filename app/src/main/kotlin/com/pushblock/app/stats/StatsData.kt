@@ -74,24 +74,29 @@ data class DayStats(
  * renvoie une nouvelle instance et purge ce qui dépasse 90 jours avant le jour de l'ajout.
  */
 data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
-    /** [endMs] : instant (ms epoch) où se termine ce temps, pour le répartir par heure ; [Long.MIN_VALUE] = pas de détail horaire. */
-    fun addUsage(day: Long, pkg: String, ms: Long, endMs: Long = Long.MIN_VALUE, zone: ZoneId = ZoneId.systemDefault()) =
+    /**
+     * [endMs] : instant (ms epoch) où se termine ce temps, pour le répartir par heure ; [Long.MIN_VALUE] = pas de détail horaire.
+     * [zone] : fuseau de ces heures (celui du `Moment`), obligatoire dès qu'il y a un [endMs] (jamais le fuseau du processus).
+     */
+    fun addUsage(day: Long, pkg: String, ms: Long, endMs: Long = Long.MIN_VALUE, zone: ZoneId? = null) =
         update(day) {
             it.copy(
                 usageMs = it.usageMs + ms, perApp = it.perApp + (pkg to (it.perApp[pkg] ?: 0L) + ms),
                 appHours = if (endMs == Long.MIN_VALUE) it.appHours
-                else it.appHours + (pkg to addHours(it.appHours[pkg].orEmpty(), day, ms, endMs, zone)),
+                else it.appHours + (pkg to addHours(it.appHours[pkg].orEmpty(), day, ms, endMs, zoneFor(zone))),
             )
         }
 
     /** Temps d'écran (toutes applis) : séparé du temps des applis surveillées, qui alimente le blocage. */
-    fun addScreenTime(day: Long, pkg: String, ms: Long, endMs: Long = Long.MIN_VALUE, zone: ZoneId = ZoneId.systemDefault()) =
+    fun addScreenTime(day: Long, pkg: String, ms: Long, endMs: Long = Long.MIN_VALUE, zone: ZoneId? = null) =
         update(day) {
             it.copy(
                 screenPerApp = it.screenPerApp + (pkg to (it.screenPerApp[pkg] ?: 0L) + ms),
-                screenHours = if (endMs == Long.MIN_VALUE) it.screenHours else addHours(it.screenHours, day, ms, endMs, zone),
+                screenHours = if (endMs == Long.MIN_VALUE) it.screenHours else addHours(it.screenHours, day, ms, endMs, zoneFor(zone)),
             )
         }
+
+    private fun zoneFor(zone: ZoneId?): ZoneId = zone ?: error("fuseau obligatoire avec un instant de fin (heures des stats)")
 
     /** Défi réussi de [reps] répétitions de [exercise] (la pompe par défaut : les données existantes sont des pompes). */
     fun addChallenge(day: Long, reps: Int, exercise: Exercise = Exercise.POMPE, atMs: Long = Long.MIN_VALUE) = update(day) {
@@ -123,10 +128,19 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
     fun freezeBefore(
         today: Long, screenLimitMs: Long, appLimits: Map<String, Long>, pushGoal: Int, eligibleApps: Set<String>? = null,
         validate: (DayStats, Map<String, Long>) -> Boolean,
+    ): StatsData = freezeBefore(today, screenLimitMs, { appLimits }, pushGoal, eligibleApps, validate)
+
+    /** Comme ci-dessus, avec les limites propres à chaque jour clos ([appLimitsFor], jours provisoires de la phase 3b). */
+    fun freezeBefore(
+        today: Long, screenLimitMs: Long, appLimitsFor: (Long) -> Map<String, Long>, pushGoal: Int, eligibleApps: Set<String>?,
+        validate: (DayStats, Map<String, Long>) -> Boolean,
     ): StatsData {
         if (days.none { (d, s) -> d < today && s.frozen == null }) return this
         return StatsData(days.mapValues { (d, s) ->
-            if (d < today && s.frozen == null) s.copy(frozen = FrozenDay(screenLimitMs, appLimits, pushGoal, validate(s, appLimits), eligibleApps)) else s
+            if (d < today && s.frozen == null) {
+                val limits = appLimitsFor(d)
+                s.copy(frozen = FrozenDay(screenLimitMs, limits, pushGoal, validate(s, limits), eligibleApps))
+            } else s
         })
     }
 
