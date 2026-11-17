@@ -55,6 +55,11 @@ data class HomeUiState(
     val pages: List<HomePageUi>,
     /** Toutes les tuiles du catalogue avec leurs vraies données (écran d'édition). */
     val tiles: Map<HomeTileId, TileUiState>,
+    /**
+     * Record à sauvegarder, calculé sur le jour de confiance ; null avant le premier avancement de l'horloge (option C : aucune
+     * écriture ne dépend du repli d'affichage sur le jour du téléphone).
+     */
+    val recordToSave: Int? = null,
 )
 
 /** Une page prête à afficher : anneau et emplacements (tuile avec son identifiant, pour le tap). */
@@ -87,13 +92,14 @@ class HomeViewModel : ViewModel() {
 
     val state: StateFlow<HomeUiState> = combine(
         UsageTracker.state, StatsRepository.data, BlockSettings.config, XpRepository.state, SettingsRepository.state,
-        HomeLayoutRepository.layout, StreakRecordRepository.record,
+        HomeLayoutRepository.layout, StreakRecordRepository.record, ClockState.today,
     ) { a -> a }
         .combine(now) { a, nowMs ->
             @Suppress("UNCHECKED_CAST")
             build(
                 a[0] as UsageState, a[1] as StatsData, a[2] as BlockConfig, a[3] as XpState,
                 (a[4] as com.pushblock.app.settings.SettingsState).active.screenLimitMin, a[5] as HomeLayout, a[6] as Int, nowMs,
+                a[7] as Long?,
             )
         }
         // Debug : scénario factice de l'objectif « sous tes limites » (sans effet en release).
@@ -103,13 +109,16 @@ class HomeViewModel : ViewModel() {
             build(
                 UsageTracker.state.value, StatsRepository.data.value, BlockSettings.config.value, XpRepository.state.value,
                 SettingsRepository.state.value.active.screenLimitMin, HomeLayoutRepository.layout.value, StreakRecordRepository.record.value, now.value,
+                ClockState.today.value,
             ),
         )
 
+    /** [trustedDay] : jour de confiance publié, null avant le premier avancement (repli d'affichage, rien à sauvegarder). */
     private fun build(
         usage: UsageState, stats: StatsData, config: BlockConfig, xp: XpState, screenLimitMin: Int, layout: HomeLayout, storedRecord: Int, nowMs: Long,
+        trustedDay: Long?,
     ): HomeUiState {
-        val todayEpoch = StatsRepository.todayEpoch()
+        val todayEpoch = trustedDay ?: StatsRepository.todayEpoch()
         val thresholds = UsageTracker.effectiveThresholds(usage, todayEpoch)
         val apps = usage.usage.map { (pkg, u) ->
             val blocked = usage.isBlocked(pkg)
@@ -154,6 +163,7 @@ class HomeViewModel : ViewModel() {
                 daysLeft = (weekStart + 6 - todayEpoch).toInt().coerceIn(0, 6), jokersUsedThisWeek = week.emergencies,
             ),
             dailyRing = dailyRing, weeklyRing = weeklyRing, pages = pages, tiles = allTiles,
+            recordToSave = if (trustedDay != null) best else null,
         )
     }
 }

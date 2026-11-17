@@ -3,6 +3,7 @@ package com.pushblock.app.home
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import com.pushblock.app.time.ClockState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,11 +32,23 @@ object StreakRecordRepository {
         if (stored > _record.value) _record.value = stored
     }
 
-    /** Monte le record à [value] s'il est plus grand, et le sauvegarde. */
-    fun raise(context: Context, value: Int) {
+    /**
+     * Monte le record à [value] s'il est plus grand, et le sauvegarde. [value] doit être calculé sur le jour de confiance
+     * (`HomeUiState.recordToSave`) : null, ou horloge pas encore avancée, = rien (option C : jamais d'écriture sur le repli d'affichage).
+     */
+    fun raise(context: Context, value: Int?) {
+        if (value == null || ClockState.today.value == null) return
         if (value <= _record.value) return
         _record.value = value
         val ctx = context.applicationContext
         ioScope.launch { ctx.homeDataStore.edit { it[BEST] = value } }
+    }
+
+    /** Tests : attend la fin des écritures en cours, puis repart d'un record à 0 (singleton de processus). */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun resetForTest(context: Context) {
+        ioScope.launch { }.join()
+        context.applicationContext.homeDataStore.edit { it.remove(BEST) }
+        _record.value = 0
     }
 }

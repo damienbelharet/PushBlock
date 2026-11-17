@@ -1,4 +1,4 @@
-# PushBlock — état d'aujourd'hui (15/11/2026)
+# PushBlock — état d'aujourd'hui (17/11/2026)
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
@@ -36,6 +36,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - `UsageTimer` / `ScreenTimeTracker` sur `Moment` : durées en elapsed (P13), coupe au changement de jour, 4 causes, grâce et joker en elapsed (Q25, Q32), semaine.
   - `todayEpoch()` = affichage seulement (option C du 15/11) : **limite entre 3a et 3b = repli d'affichage** sur le jour du téléphone avant le premier avancement. Les écritures ne l'appellent jamais.
   - P1, P2, P7, P11, P13 réactivés (9 tests verts, dont la variante P11 avec `BOOT_COUNT`). Limite connue de 3a : une `CORRECTION` laisse les lignes de stats à l'ancien jour (3b).
+  - **Correction du 17/11 (point bloquant de Damien)** : le record de série ne monte plus sur le repli d'affichage. `HomeUiState.recordToSave` (calculé sur le jour de confiance, null avant le premier avancement ; `ClockState.today` ajouté au flux de l'Accueil) ; `StreakRecordRepository.raise` ne fait rien sur null ni sans avancement. Tests : `RecordAvantLePremierAvancementTest` (`horloge/Phase3aRecordTest.kt`), P24 ajouté à `DayCauseTimerTest` (semaine avancée au `REANCHOR` et au `REBOOT`).
 - **Prochaine étape : validation de la 3a, puis 3b** (§15.8 : stats sous le `Moment`, `CORRECTION` côté stats, écrans en flux, test de source, suite complète).
 
 ## Notes de travail
@@ -46,7 +47,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Branche et tests
 - Branche `ui-5c`. Pas de commit par Claude.
-- Dernière suite complète : 1165 tests, 0 échec, 15 ignorés (tests de phase 0 des phases 3 à 5) (15/11/2026, fin de la phase 1, 5 min 9 s ; mémoire disponible minimale 1 911 Mo, pic du processus de test 1,5 Go). Toujours via `/suite-tests`. Depuis : phase 3a (15/11), seules les classes touchées lancées (vertes), tests recompilés ; prochaine suite complète à la fin de la 3b.
+- Dernière suite complète : 1165 tests, 0 échec, 15 ignorés (tests de phase 0 des phases 3 à 5) (15/11/2026, fin de la phase 1, 5 min 9 s ; mémoire disponible minimale 1 911 Mo, pic du processus de test 1,5 Go). Toujours via `/suite-tests`. Depuis : phase 3a (15/11) et sa correction (17/11), seules les classes touchées lancées (vertes), tests recompilés ; prochaine suite complète à la fin de la 3b.
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 

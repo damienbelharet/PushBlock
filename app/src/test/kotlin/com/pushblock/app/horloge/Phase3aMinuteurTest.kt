@@ -212,6 +212,38 @@ class DayCauseTimerTest {
     }
 
     /**
+     * P24 : un changement de jour qui n'est pas un vrai minuit fait avancer la semaine des objectifs (avant : `weekStart` restait
+     * sur l'ancienne semaine jusqu'au minuit cohérent suivant). Dimanche 1er novembre au soir → lundi 2 au matin.
+     */
+    @Test fun p24_semaine_avancee_au_reanchor_et_au_reboot() {
+        // REANCHOR : graine de migration, l'heure réseau dit le lundi matin.
+        val h = harness()
+        val seedElapsed = elapsed
+        elapsed += MIN
+        h.clock.networkMs = at(2, 9, 0, month = 11)
+        val snap = UsageSnapshot(
+            used = mapOf(IG to MIN), dayEpoch = day(1, 11), thresholds = mapOf(IG to 5 * MIN), weekStart = WeeklyGoals.mondayOf(day(1, 11)),
+            lastWallMs = at(1, 23, 0, month = 11), lastElapsedMs = seedElapsed, emergencyLeft = 2, emergencyPerDay = 2,
+        )
+        h.restore(snap, at(1, 23, 1, month = 11))
+        assertEquals(DayCause.REANCHOR, h.last!!.dayChange!!.cause)
+        assertEquals("nouvelle semaine", day(2, 11), h.state().weekStart)
+
+        // REBOOT : heure confirmée le dimanche soir, téléphone éteint la nuit, heure réseau le lundi matin.
+        val r = harness()
+        r.clock.networkMs = at(1, 22, 0, month = 11)
+        blockedAndJokerUsed(r, at(1, 22, 0, month = 11))
+        assertEquals(WeeklyGoals.mondayOf(day(1, 11)), r.state().weekStart)
+        val rs = r.snapshot()
+        elapsed = 2 * MIN
+        val r2 = harness()
+        r2.clock.networkMs = at(2, 8, 0, month = 11)
+        r2.restore(rs, at(2, 8, 0, month = 11))
+        assertEquals(DayCause.REBOOT, r2.last!!.dayChange!!.cause)
+        assertEquals("nouvelle semaine", day(2, 11), r2.state().weekStart)
+    }
+
+    /**
      * CORRECTION (installation neuve, jour provisoire, pas de redémarrage) : téléphone réglé au lundi 2 novembre, vrai jour le
      * dimanche 1er. Pas de remise à zéro ; la semaine recule (seul cas) ; l'intervalle en cours va entièrement au vrai jour.
      */

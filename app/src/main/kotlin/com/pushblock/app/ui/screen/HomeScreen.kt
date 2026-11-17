@@ -196,7 +196,8 @@ fun HomeScreen(
         onDispose { context.contentResolver.unregisterContentObserver(observer) }
     }
     // Le record monte dès que la série le dépasse ; il est alors sauvegardé (les statistiques ne gardent que 90 jours).
-    LaunchedEffect(ui.bestStreak) { StreakRecordRepository.raise(context, ui.bestStreak) }
+    // Jamais avant le premier avancement de l'horloge : recordToSave est alors null (option C).
+    LaunchedEffect(ui.recordToSave) { StreakRecordRepository.raise(context, ui.recordToSave) }
     val banner = ProtectionBanner.of(perms)
     val nowMs = ui.nowMs
     // Le joker ne s'utilise que sur une appli bloquée (même flux que l'écran de blocage).
