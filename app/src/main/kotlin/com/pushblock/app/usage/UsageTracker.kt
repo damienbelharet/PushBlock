@@ -26,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -497,8 +498,12 @@ object UsageTracker {
         lastSaveElapsedMs = m.elapsedMs
         screenTimeUnsaved = false
         val snapshot = timer.snapshot().copy(anchor = driver.anchor?.encode())
-        ioScope.launch { saveLock.withLock { persistInOrder({ StatsRepository.flush(ctx) }, { UsageStore.save(ctx, snapshot) }) } }
+        launchSave({ StatsRepository.flush(ctx) }, { UsageStore.save(ctx, snapshot) })
     }
+
+    /** Lance une sauvegarde (stats puis minuteur + ancre) dans la file, une à la fois sous [saveLock]. Testée par `SaveLockTest`. */
+    internal fun launchSave(stats: suspend () -> Unit, timer: suspend () -> Unit): Job =
+        ioScope.launch { saveLock.withLock { persistInOrder(stats, timer) } }
 
     /** Opération des outils développeur : sans effet avant la fin du chargement. */
     private fun mutateLoaded(save: Boolean = false, op: (Moment) -> Unit) = mutate(save) { m -> if (m != null) op(m) }
