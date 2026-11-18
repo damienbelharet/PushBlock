@@ -40,14 +40,13 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - **Test corrigé le 18/11** : `TueApresMinuitRedemarrageHorsLigneTest` échouait après `OrdreStatsPuisAncreTest` dans la même JVM (défaut du TEST, déjà présent à `eaedda5`) : même clé `pushups:<d+1 00:00:10>` et journal Room `xp.db` jamais vidé (`XpRepository.database`, singleton). `Processus.wipe()` vide maintenant le journal Room ; le test est sur jours fixes (15/06/2025 et 28/03/2026, classe `…AutreDateTest`) avec une horloge d'XP simulée. Lot `horloge/` + `usage/` : 148 tests, 0 échec, 7 ignorés.
   - **Téléphone le 18/11 (service DEV désactivé, police ×1,3)** : après installation, Android relance l'appli seul ; elle s'ouvre sur l'écran « Service d'accessibilité / Pas encore autorisé » (première image complète, ≈ 4 s après le nouveau processus). Après la croix, la PREMIÈRE image de l'Accueil est déjà remplie (cascade au départ), 0 image vide, sur 2 essais ; cascade jouée une fois, pas rejouée au retour d'onglet. Jour affiché = mercredi 18/11, série 1, record 5 j. Service resté désactivé après les 2 installations. Limite : le cas « Accueil en premier écran juste après un démarrage à froid » n'existe pas service coupé (l'horloge avait déjà avancé quand l'Accueil s'est affiché). Références `docs/ref/horloge/telephone_3b/`.
   - Tests : `horloge/Phase3bStatsTest.kt` (purs : `CorrectionStatsTest`, `ProvisionalFreezeTest`, `CrossedRangeTest`, instants), `Phase3bChargementTest.kt` (Robolectric, processus tué/relancé : ordre, tué après minuit hors ligne, XP figée, P5 A/B, P17, +400 jours provisoire), `Phase3bAccueilTest.kt` (flamme et record, vu rouge sur la 3a : série 8 écrite), `SourceHorlogeTest.kt` (§15.6, 23 exceptions à nombre exact).
-- **Phase 4 : plan détaillé écrit le 18/11 (§16 du plan), EN ATTENTE DE VALIDATION par Damien, aucun code.** Points clés :
+- **Phase 4 : plan détaillé au §16, corrigé le 18/11 après relecture Damien + Gemini (décisions Q34 à Q42 au §12), EN ATTENTE DE VALIDATION des corrections, aucun code.** Points clés :
   - `XpClock` supprimé, plus aucun refus global ; instants des bonus = heure de confiance.
-  - Entrées d'XP du jour provisoire décalées en place (champ `day`, marqueur Room, ordre stats → XP → ancre) ; jour de départ effectif = premier jour confirmé.
-  - Verdict unique d'un jour (`DayVerdict`) : sauté tiré de `crossed`, raté `NotMonitored`.
-  - Badges de série sur les jours clos éligibles ; P14, P15, P16.
-  - Découpage proposé 4a (XP) puis 4b (série et semaine).
-  - Questions Q34 à Q40 au §16.9.
-- **Prochaine étape : validation du §16 par Damien, puis 4a.**
+  - Entrées d'XP du jour provisoire décalées en place (champ `day`, marqueur Room, ordre stats → XP → ancre, étape 0 de `ensureLoaded` avant tout rattrapage) ; `confirmed_from` = jour du premier moment confirmé (jours provisoires décalés = hors série) ; clé `day_goal:<iso>@<atMs>` sans collision ; ordre des verrous prouvé ; Room en échec : une tentative par sauvegarde, relance plafonnée à 30 s.
+  - Verdict unique d'un jour (`DayVerdict`) : sauté tiré de `crossed`, raté `NotMonitored` (sans ligne, ou coupure du service > 15 min, Q41) ; `gaps_known_from` = lendemain de la mise à jour (Q42).
+  - Badges de série sur les jours clos éligibles ; P14 (`startDay < today` seul), P15, P16.
+  - Découpage 4a (XP) puis 4b (série, semaine, coupures ; captures « PushBlock désactivé » ×1,0 à ×2,0 à l'ARRÊT).
+- **Prochaine étape : validation des corrections du §16 par Damien, puis 4a.**
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -80,6 +79,8 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Blocage optionnel de la page de réglages d'accessibilité (empêcher de désactiver le service).
 - Exercices SQUAT et GAINAGE (prévus dans `journey/Exercise.kt`, non implémentés).
 - Chantier « grandes polices » (×1,5 / ×2,0).
+- Chantier « tests indépendants de l'ordre » (noté le 18/11) : journal d'XP Room partagé entre classes de test, captures de typographie qui dépendent de l'ordre des classes, tests calés sur `LocalDate.now()` (`Phase4aCaptureTest`, `Phase4bCaptureTest`, `Phase4bPixelIdentityTest`).
+- `XpRepository.resetForTest` (ou équivalent public de test) à la place de la réflexion dans `Phase3bChargementTest` (noté le 18/11).
 
 ## Procédure de release (résumé)
 1. Clé : `keytool -genkeypair -v -keystore ~/pushblock-release.jks -alias pushblock -keyalg RSA -keysize 2048 -validity 10000` (une seule fois, à sauvegarder hors du dépôt : sans elle, plus de mise à jour par-dessus).
