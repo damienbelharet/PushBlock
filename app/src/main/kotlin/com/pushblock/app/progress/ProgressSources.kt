@@ -1,6 +1,8 @@
 package com.pushblock.app.progress
 
+import com.pushblock.app.home.DayVerdict
 import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.home.VerdictKind
 import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.stats.DayStats
 import com.pushblock.app.text.pompes
@@ -108,8 +110,8 @@ class PushUpsSource(
 }
 
 /**
- * Série : un jour est validé s'il est « sous les limites » (règle de la série). Jour clos : valeur figée à la clôture ; aujourd'hui :
- * règle actuelle (bloqué = non validé). Jours sans enregistrement depuis le premier jour de stats : validés (comme la série).
+ * Série : verdict de chaque jour ([DayVerdict], §16.3, le même que l'Accueil). Validé (ou aujourd'hui pas encore raté) = 1 ; raté = 0
+ * (« Pas validé », dont PushBlock désactivé) ; sauté ou hors série = « Pas de données » ([hasData] faux).
  */
 class StreakSource(
     private val stats: StatsData, private val today: Long, private val thresholdsMs: Map<String, Long>, private val blockedNow: Boolean,
@@ -117,12 +119,9 @@ class StreakSource(
 ) : DaySource {
     override val kind = MetricKind.YES_NO
     override val firstDay: Long? = stats.days.keys.minOrNull()
-    override fun value(day: Long): Long {
-        if (day == today && blockedNow) return 0L
-        val d = stats.days[day] ?: return 1L
-        val ok = if (day < today && d.frozen != null) d.frozen.validated else HomeLogic.dayValid(d, thresholdsMs)
-        return if (ok) 1L else 0L
-    }
+    private fun verdict(day: Long) = DayVerdict.of(stats, day, today, thresholdsMs, blockedNow)
+    override fun value(day: Long): Long = if (verdict(day).counts) 1L else 0L
+    override fun hasData(day: Long): Boolean = verdict(day).kind.let { it != VerdictKind.SAUTE && it != VerdictKind.HORS_SERIE }
     override fun goal(day: Long) = 1L
     override fun hours(day: Long): LongArray? = null
     override fun met(value: Long, goal: Long) = value >= goal
@@ -142,12 +141,20 @@ class StreakSource(
     override fun metAgg(vals: List<Long>, goal: Long) = vals.isNotEmpty() && vals.all { it >= 1 }
     override fun periodHeadline(vals: List<Long>) = listOf(TextPart("${vals.sum()}", true)) to " sur ${jours(vals.size)}"
 
-    /** Série en cours ce jour-là : jours validés consécutifs jusqu'à [day] inclus (0 si [day] n'est pas validé). */
+    /** Série en cours ce jour-là : jours validés consécutifs jusqu'à [day] inclus, jours sautés passés (0 si [day] n'est pas validé). */
     fun streakAt(day: Long): Int {
         val first = firstDay ?: return 0
         var n = 0
         var d = day
-        while (d >= first && value(d) >= 1) { n++; d-- }
+        while (d >= first) {
+            val v = verdict(d)
+            when {
+                v.counts -> n++
+                v.kind == VerdictKind.SAUTE -> Unit
+                else -> return n
+            }
+            d--
+        }
         return n
     }
 

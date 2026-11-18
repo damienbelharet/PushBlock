@@ -19,6 +19,8 @@ enum class ObjectiveScenario(val label: String) {
     REACHED_MONDAY("Lundi : semaine finie, atteinte"),
     MISSED_MONDAY("Lundi : semaine finie, manquée"),
     NOT_ENOUGH_DATA_MONDAY("Lundi : semaine finie, pas assez de données"),
+    /** Q38 (phase 4b) : mardi sans surveillance, mercredi coupure de plus de 15 min avec d'autres causes. */
+    NOT_MONITORED("Manqué : PushBlock désactivé (jeudi)"),
 }
 
 object ObjectiveDebug {
@@ -59,6 +61,15 @@ object ObjectiveDebug {
                 val start = monday - 7
                 WeekObjective(start, monday, (0..6).map { if (it < 3) d(it, v, start = start) else d(it, nd, start = start) }, true)
             }
+            ObjectiveScenario.NOT_MONITORED -> WeekObjective(
+                monday, monday + 3,
+                listOf(
+                    d(0, v), d(1, x, DayFailure.NotMonitored),
+                    d(2, x, DayFailure.NotMonitored, DayFailure.AppOverLimit(ig, 27 * 60_000L, 15 * 60_000L), DayFailure.Emergencies(1)),
+                    d(3, t), d(4, fu), d(5, fu), d(6, fu),
+                ),
+                false,
+            )
             ObjectiveScenario.MISSED_MONDAY -> {
                 val start = monday - 7
                 WeekObjective(start, monday, (0..6).map { if (it == 4) d(it, x, DayFailure.Emergencies(2), start = start) else d(it, v, start = start) }, true)

@@ -74,7 +74,8 @@ class RecordAvantLePremierAvancementTest {
         assertEquals(trusted, ClockState.today.value)
         val after = showHome()
         assertNotNull(after)
-        assertEquals("série du jour de confiance", 3, after!!.bestStreak)
-        assertEquals("record calculé sur le jour de confiance", 3, StreakRecordRepository.record.value)
+        // Phase 4b (§16.3, Q35) : la veille du jour de confiance, sans ligne, est sautée : série 2 (avant : 3).
+        assertEquals("série du jour de confiance", 2, after!!.bestStreak)
+        assertEquals("record calculé sur le jour de confiance", 2, StreakRecordRepository.record.value)
     }
 }

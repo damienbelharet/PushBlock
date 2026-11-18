@@ -1,0 +1,618 @@
+Captures de la suite (écrites après 1795030595) : 894
+Copie de référence : 801 identiques sur 804 comparées ; 90 sans copie
+  DIFFÈRE  typographie/apres/reglages_info_x1_3.png : 78 pixels différents (écart max 1/255)
+  DIFFÈRE  typographie/apres/reglages_info_x1_5.png : 11 pixels différents (écart max 1/255)
+  DIFFÈRE  typographie/planches/reglages_info.png : 6 pixels différents (écart max 1/255)
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/anneau_defi_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/anneau_defi_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/anneau_defi_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/anneau_defi_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/anneau_defi_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/anneau_defi_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/anneau_defi_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/anneau_defi_x2_0_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0250.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0600.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0900.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0250.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0600.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0900.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/arene_x2_0_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/defilement_page_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/defilement_page_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/defilement_page_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/defilement_page_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/defilement_page_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/defilement_page_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/defilement_page_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/defilement_page_x2_0_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onboarding_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onboarding_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onboarding_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onboarding_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onboarding_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onboarding_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onboarding_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onboarding_x2_0_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onglets_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onglets_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onglets_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onglets_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onglets_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onglets_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onglets_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/onglets_x2_0_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/points_pagination_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/points_pagination_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/points_pagination_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/points_pagination_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/points_pagination_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/points_pagination_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/points_pagination_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/points_pagination_x2_0_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t1200.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t1800.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t1200.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t1800.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0030.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0060.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0090.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0200.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0030.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0060.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0090.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0200.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x1_3_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x1_3_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x1_3_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x1_3_t3000.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x2_0_t0016.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x2_0_t0150.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x2_0_t0400.png
+  SANS COPIE  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x2_0_t3000.png
+docs/ref : 372 identiques sur 504 comparées ; 390 sans référence dans docs/ref
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_debut_x1_0.png <> docs/ref/mouvement/fin_defi/gain_simple_debut_x1_0.png : 27043 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_debut_x1_3.png <> docs/ref/mouvement/fin_defi/gain_simple_debut_x1_3.png : 30751 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_debut_x1_5.png <> docs/ref/mouvement/fin_defi/gain_simple_debut_x1_5.png : 33863 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_debut_x2_0.png <> docs/ref/mouvement/fin_defi/gain_simple_debut_x2_0.png : 31768 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_fin_x1_0.png <> docs/ref/mouvement/fin_defi/gain_simple_fin_x1_0.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_fin_x1_3.png <> docs/ref/mouvement/fin_defi/gain_simple_fin_x1_3.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_fin_x1_5.png <> docs/ref/mouvement/fin_defi/gain_simple_fin_x1_5.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_fin_x2_0.png <> docs/ref/mouvement/fin_defi/gain_simple_fin_x2_0.png : 11324 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_milieu_x1_0.png <> docs/ref/mouvement/fin_defi/gain_simple_milieu_x1_0.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_milieu_x1_3.png <> docs/ref/mouvement/fin_defi/gain_simple_milieu_x1_3.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_milieu_x1_5.png <> docs/ref/mouvement/fin_defi/gain_simple_milieu_x1_5.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/gain_simple_milieu_x2_0.png <> docs/ref/mouvement/fin_defi/gain_simple_milieu_x2_0.png : 11324 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_debut_x1_0.png <> docs/ref/mouvement/fin_defi/niveau_7_8_debut_x1_0.png : 27043 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_debut_x1_3.png <> docs/ref/mouvement/fin_defi/niveau_7_8_debut_x1_3.png : 30751 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_debut_x1_5.png <> docs/ref/mouvement/fin_defi/niveau_7_8_debut_x1_5.png : 33863 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_debut_x2_0.png <> docs/ref/mouvement/fin_defi/niveau_7_8_debut_x2_0.png : 31768 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_fin_x1_0.png <> docs/ref/mouvement/fin_defi/niveau_7_8_fin_x1_0.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_fin_x1_3.png <> docs/ref/mouvement/fin_defi/niveau_7_8_fin_x1_3.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_fin_x1_5.png <> docs/ref/mouvement/fin_defi/niveau_7_8_fin_x1_5.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_fin_x2_0.png <> docs/ref/mouvement/fin_defi/niveau_7_8_fin_x2_0.png : 11324 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_milieu_x1_0.png <> docs/ref/mouvement/fin_defi/niveau_7_8_milieu_x1_0.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_milieu_x1_3.png <> docs/ref/mouvement/fin_defi/niveau_7_8_milieu_x1_3.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_milieu_x1_5.png <> docs/ref/mouvement/fin_defi/niveau_7_8_milieu_x1_5.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveau_7_8_milieu_x2_0.png <> docs/ref/mouvement/fin_defi/niveau_7_8_milieu_x2_0.png : 11324 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_debut_x1_0.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_debut_x1_0.png : 27043 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_debut_x1_3.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_debut_x1_3.png : 30751 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_debut_x1_5.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_debut_x1_5.png : 33863 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_debut_x2_0.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_debut_x2_0.png : 31768 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_fin_x1_0.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_fin_x1_0.png : 20959 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_fin_x1_3.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_fin_x1_3.png : 20959 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_fin_x1_5.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_fin_x1_5.png : 20959 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_fin_x2_0.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_fin_x2_0.png : 13414 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_milieu_x1_0.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_milieu_x1_0.png : 20959 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_milieu_x1_3.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_milieu_x1_3.png : 20959 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_milieu_x1_5.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_milieu_x1_5.png : 20959 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/niveaux_5_9_milieu_x2_0.png <> docs/ref/mouvement/fin_defi/niveaux_5_9_milieu_x2_0.png : 13414 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_debut_x1_0.png <> docs/ref/mouvement/fin_defi/plafond_minutes_debut_x1_0.png : 30181 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_debut_x1_3.png <> docs/ref/mouvement/fin_defi/plafond_minutes_debut_x1_3.png : 33889 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_debut_x1_5.png <> docs/ref/mouvement/fin_defi/plafond_minutes_debut_x1_5.png : 37001 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_debut_x2_0.png <> docs/ref/mouvement/fin_defi/plafond_minutes_debut_x2_0.png : 39090 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_fin_x1_0.png <> docs/ref/mouvement/fin_defi/plafond_minutes_fin_x1_0.png : 22992 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_fin_x1_3.png <> docs/ref/mouvement/fin_defi/plafond_minutes_fin_x1_3.png : 22992 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_fin_x1_5.png <> docs/ref/mouvement/fin_defi/plafond_minutes_fin_x1_5.png : 22992 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_fin_x2_0.png <> docs/ref/mouvement/fin_defi/plafond_minutes_fin_x2_0.png : 19182 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_milieu_x1_0.png <> docs/ref/mouvement/fin_defi/plafond_minutes_milieu_x1_0.png : 22992 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_milieu_x1_3.png <> docs/ref/mouvement/fin_defi/plafond_minutes_milieu_x1_3.png : 22992 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_milieu_x1_5.png <> docs/ref/mouvement/fin_defi/plafond_minutes_milieu_x1_5.png : 22992 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_minutes_milieu_x2_0.png <> docs/ref/mouvement/fin_defi/plafond_minutes_milieu_x2_0.png : 19182 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_debut_x1_0.png <> docs/ref/mouvement/fin_defi/plafond_xp_debut_x1_0.png : 27043 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_debut_x1_3.png <> docs/ref/mouvement/fin_defi/plafond_xp_debut_x1_3.png : 30751 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_debut_x1_5.png <> docs/ref/mouvement/fin_defi/plafond_xp_debut_x1_5.png : 33863 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_debut_x2_0.png <> docs/ref/mouvement/fin_defi/plafond_xp_debut_x2_0.png : 31768 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_fin_x1_0.png <> docs/ref/mouvement/fin_defi/plafond_xp_fin_x1_0.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_fin_x1_3.png <> docs/ref/mouvement/fin_defi/plafond_xp_fin_x1_3.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_fin_x1_5.png <> docs/ref/mouvement/fin_defi/plafond_xp_fin_x1_5.png : 19471 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_fin_x2_0.png <> docs/ref/mouvement/fin_defi/plafond_xp_fin_x2_0.png : 11324 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_milieu_x1_0.png <> docs/ref/mouvement/fin_defi/plafond_xp_milieu_x1_0.png : 26696 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_milieu_x1_3.png <> docs/ref/mouvement/fin_defi/plafond_xp_milieu_x1_3.png : 30404 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_milieu_x1_5.png <> docs/ref/mouvement/fin_defi/plafond_xp_milieu_x1_5.png : 33516 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/plafond_xp_milieu_x2_0.png <> docs/ref/mouvement/fin_defi/plafond_xp_milieu_x2_0.png : 31244 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_debut_x1_0.png <> docs/ref/mouvement/fin_defi/rang_9_10_debut_x1_0.png : 27043 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_debut_x1_3.png <> docs/ref/mouvement/fin_defi/rang_9_10_debut_x1_3.png : 30751 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_debut_x1_5.png <> docs/ref/mouvement/fin_defi/rang_9_10_debut_x1_5.png : 33863 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_debut_x2_0.png <> docs/ref/mouvement/fin_defi/rang_9_10_debut_x2_0.png : 31768 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_fin_x1_0.png <> docs/ref/mouvement/fin_defi/rang_9_10_fin_x1_0.png : 20355 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_fin_x1_3.png <> docs/ref/mouvement/fin_defi/rang_9_10_fin_x1_3.png : 20355 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_fin_x1_5.png <> docs/ref/mouvement/fin_defi/rang_9_10_fin_x1_5.png : 20355 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_fin_x2_0.png <> docs/ref/mouvement/fin_defi/rang_9_10_fin_x2_0.png : 12573 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_milieu_x1_0.png <> docs/ref/mouvement/fin_defi/rang_9_10_milieu_x1_0.png : 20355 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_milieu_x1_3.png <> docs/ref/mouvement/fin_defi/rang_9_10_milieu_x1_3.png : 20355 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_milieu_x1_5.png <> docs/ref/mouvement/fin_defi/rang_9_10_milieu_x1_5.png : 20355 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/fin_defi/rang_9_10_milieu_x2_0.png <> docs/ref/mouvement/fin_defi/rang_9_10_milieu_x2_0.png : 12573 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/phase4a/hub_debut_x1_0.png <> docs/ref/mouvement/phase4a/hub_debut_x1_0.png : 400 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4a/hub_debut_x1_3.png <> docs/ref/mouvement/phase4a/hub_debut_x1_3.png : 609 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4a/hub_debut_x1_5.png <> docs/ref/mouvement/phase4a/hub_debut_x1_5.png : 780 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4a/hub_debut_x2_0.png <> docs/ref/mouvement/phase4a/hub_debut_x2_0.png : 1122 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4a/hub_milieu_x1_0.png <> docs/ref/mouvement/phase4a/hub_milieu_x1_0.png : 400 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4a/hub_milieu_x1_3.png <> docs/ref/mouvement/phase4a/hub_milieu_x1_3.png : 609 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4a/hub_milieu_x1_5.png <> docs/ref/mouvement/phase4a/hub_milieu_x1_5.png : 780 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4a/hub_milieu_x2_0.png <> docs/ref/mouvement/phase4a/hub_milieu_x2_0.png : 1122 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_debut_x1_0.png <> docs/ref/mouvement/phase4b/detail_day_debut_x1_0.png : 26342 pixels différents (écart max 179/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_debut_x1_3.png <> docs/ref/mouvement/phase4b/detail_day_debut_x1_3.png : 42315 pixels différents (écart max 179/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_debut_x1_5.png <> docs/ref/mouvement/phase4b/detail_day_debut_x1_5.png : 55621 pixels différents (écart max 179/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_debut_x2_0.png <> docs/ref/mouvement/phase4b/detail_day_debut_x2_0.png : 82796 pixels différents (écart max 179/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_fin_x1_0.png <> docs/ref/mouvement/phase4b/detail_day_fin_x1_0.png : 190576 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_fin_x1_3.png <> docs/ref/mouvement/phase4b/detail_day_fin_x1_3.png : 216648 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_fin_x1_5.png <> docs/ref/mouvement/phase4b/detail_day_fin_x1_5.png : 239986 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_fin_x2_0.png <> docs/ref/mouvement/phase4b/detail_day_fin_x2_0.png : 271064 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_milieu_x1_0.png <> docs/ref/mouvement/phase4b/detail_day_milieu_x1_0.png : 133060 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_milieu_x1_3.png <> docs/ref/mouvement/phase4b/detail_day_milieu_x1_3.png : 154585 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_milieu_x1_5.png <> docs/ref/mouvement/phase4b/detail_day_milieu_x1_5.png : 173331 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_day_milieu_x2_0.png <> docs/ref/mouvement/phase4b/detail_day_milieu_x2_0.png : 204077 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_month_debut_x1_3.png <> docs/ref/mouvement/phase4b/detail_month_debut_x1_3.png : 357543 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_month_fin_x1_3.png <> docs/ref/mouvement/phase4b/detail_month_fin_x1_3.png : 566272 pixels différents (écart max 235/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_month_milieu_x1_3.png <> docs/ref/mouvement/phase4b/detail_month_milieu_x1_3.png : 488561 pixels différents (écart max 235/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_quarter_debut_x1_3.png <> docs/ref/mouvement/phase4b/detail_quarter_debut_x1_3.png : 92258 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_quarter_fin_x1_3.png <> docs/ref/mouvement/phase4b/detail_quarter_fin_x1_3.png : 357329 pixels différents (écart max 235/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_quarter_milieu_x1_3.png <> docs/ref/mouvement/phase4b/detail_quarter_milieu_x1_3.png : 253374 pixels différents (écart max 235/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_week_debut_x1_3.png <> docs/ref/mouvement/phase4b/detail_week_debut_x1_3.png : 59492 pixels différents (écart max 208/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_week_fin_x1_3.png <> docs/ref/mouvement/phase4b/detail_week_fin_x1_3.png : 286090 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_week_milieu_x1_3.png <> docs/ref/mouvement/phase4b/detail_week_milieu_x1_3.png : 258391 pixels différents (écart max 235/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_year_debut_x1_3.png <> docs/ref/mouvement/phase4b/detail_year_debut_x1_3.png : 20403 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_year_fin_x1_3.png <> docs/ref/mouvement/phase4b/detail_year_fin_x1_3.png : 48276 pixels différents (écart max 230/255)
+  DIFFÈRE  docs-ref/mouvement/phase4b/detail_year_milieu_x1_3.png <> docs/ref/mouvement/phase4b/detail_year_milieu_x1_3.png : 20403 pixels différents (écart max 197/255)
+  DIFFÈRE  docs-ref/mouvement/phase5a/cas_fin_1h28min_x1_3.png <> docs/ref/mouvement/phase5a/cas_fin_1h28min_x1_3.png : 3470 pixels différents (écart max 180/255)
+  DIFFÈRE  docs-ref/mouvement/phase5a/cas_reglages_en_attente_x1_3.png <> docs/ref/mouvement/phase5a/cas_reglages_en_attente_x1_3.png : 65424 pixels différents (écart max 223/255)
+  DIFFÈRE  outputs/roborazzi/badges/badges_x1_0.png <> docs/ref/parcours/2b/badges_x1_0.png : 28883 pixels différents (écart max 208/255)
+  DIFFÈRE  outputs/roborazzi/badges/badges_x1_3.png <> docs/ref/parcours/2b/badges_x1_3.png : 45947 pixels différents (écart max 208/255)
+  DIFFÈRE  outputs/roborazzi/badges/badges_x1_5.png <> docs/ref/parcours/2b/badges_x1_5.png : 59310 pixels différents (écart max 208/255)
+  DIFFÈRE  outputs/roborazzi/badges/badges_x2_0.png <> docs/ref/parcours/2b/badges_x2_0.png : 72434 pixels différents (écart max 208/255)
+  DIFFÈRE  outputs/roborazzi/badges/parcours_sheet_athlete_x1_3.png <> docs/ref/parcours/2b/parcours_sheet_athlete_x1_3.png : 3196 pixels différents (écart max 197/255)
+  DIFFÈRE  outputs/roborazzi/badges/parcours_sheet_level6_x1_3.png <> docs/ref/parcours/2b/parcours_sheet_level6_x1_3.png : 19509 pixels différents (écart max 197/255)
+  DIFFÈRE  outputs/roborazzi/badges/parcours_sheet_progress_x1_3.png <> docs/ref/parcours/2b/parcours_sheet_progress_x1_3.png : 31910 pixels différents (écart max 218/255)
+  DIFFÈRE  outputs/roborazzi/badges/sheet_journees_x1_3.png <> docs/ref/parcours/2b/sheet_journees_x1_3.png : 8732 pixels différents (écart max 197/255)
+  DIFFÈRE  outputs/roborazzi/badges/sheet_pompes_x1_3.png <> docs/ref/parcours/2b/sheet_pompes_x1_3.png : 16172 pixels différents (écart max 197/255)
+  DIFFÈRE  outputs/roborazzi/comparaison/comparaison_x1_0.png <> docs/ref/parcours/3/comparaison/comparaison_x1_0.png : 39764 pixels différents (écart max 236/255)
+  DIFFÈRE  outputs/roborazzi/comparaison/comparaison_x1_5.png <> docs/ref/parcours/3/comparaison/comparaison_x1_5.png : 79572 pixels différents (écart max 236/255)
+  DIFFÈRE  outputs/roborazzi/comparaison/comparaison_x2_0.png <> docs/ref/parcours/3/comparaison/comparaison_x2_0.png : taille 1344x854 au lieu de 1344x602
+  DIFFÈRE  outputs/roborazzi/home/home_dessous_x1_0_L10.png <> docs/ref/parcours/3/home_dessous_x1_0_L10.png : taille 1344x2991 au lieu de 1344x230
+  DIFFÈRE  outputs/roborazzi/home/home_dessous_x1_3_L10.png <> docs/ref/parcours/3/home_dessous_x1_3_L10.png : taille 1344x2991 au lieu de 1344x230
+  DIFFÈRE  outputs/roborazzi/home/home_dessous_x1_5_L10.png <> docs/ref/parcours/3/home_dessous_x1_5_L10.png : taille 1344x2991 au lieu de 1344x230
+  DIFFÈRE  outputs/roborazzi/home/home_dessous_x2_0_L10.png <> docs/ref/parcours/3/home_dessous_x2_0_L10.png : taille 1344x2991 au lieu de 1344x230
+  DIFFÈRE  outputs/roborazzi/taille_serie/taille_serie_x1_3.png <> docs/ref/parcours/3/taille_serie/taille_serie_x1_3.png : 71354 pixels différents (écart max 236/255)
+  DIFFÈRE  outputs/roborazzi/taille_serie/taille_serie_x2_0.png <> docs/ref/parcours/3/taille_serie/taille_serie_x2_0.png : taille 1344x1026 au lieu de 1344x900
+  DIFFÈRE  typographie/apres/reglages_choix_applis_x1_0.png <> docs/ref/typographie/apres/reglages_choix_applis_x1_0.png : 9798 pixels différents (écart max 125/255)
+  DIFFÈRE  typographie/apres/reglages_choix_applis_x1_3.png <> docs/ref/typographie/apres/reglages_choix_applis_x1_3.png : 15616 pixels différents (écart max 125/255)
+  DIFFÈRE  typographie/apres/reglages_choix_applis_x1_5.png <> docs/ref/typographie/apres/reglages_choix_applis_x1_5.png : 20928 pixels différents (écart max 125/255)
+  DIFFÈRE  typographie/apres/reglages_choix_applis_x2_0.png <> docs/ref/typographie/apres/reglages_choix_applis_x2_0.png : 37326 pixels différents (écart max 125/255)
+  DIFFÈRE  typographie/apres/reglages_info_x1_3.png <> docs/ref/typographie/apres/reglages_info_x1_3.png : 38 pixels différents (écart max 1/255)
+  DIFFÈRE  typographie/apres/reglages_info_x1_5.png <> docs/ref/typographie/apres/reglages_info_x1_5.png : 60 pixels différents (écart max 1/255)
+  DIFFÈRE  typographie/planches/reglages_choix_applis.png <> docs/ref/typographie/planches/reglages_choix_applis.png : 10514 pixels différents (écart max 125/255)
+  DIFFÈRE  typographie/planches/reglages_info.png <> docs/ref/typographie/planches/reglages_info.png : 7 pixels différents (écart max 1/255)
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5a/cas_reglages_en_attente_x1_0.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5a/cas_reglages_en_attente_x1_5.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5a/cas_reglages_en_attente_x2_0.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/anneau_defi_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/anneau_defi_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/anneau_defi_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/anneau_defi_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/anneau_defi_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/anneau_defi_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/anneau_defi_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/anneau_defi_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0250.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0600.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x1_3_t0900.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0250.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0600.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x2_0_t0900.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/arene_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/defilement_page_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/defilement_page_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/defilement_page_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/defilement_page_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/defilement_page_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/defilement_page_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/defilement_page_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/defilement_page_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onboarding_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onboarding_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onboarding_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onboarding_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onboarding_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onboarding_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onboarding_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onboarding_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onglets_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onglets_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onglets_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onglets_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onglets_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onglets_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onglets_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/onglets_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/points_pagination_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/points_pagination_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/points_pagination_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/points_pagination_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/points_pagination_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/points_pagination_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/points_pagination_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/points_pagination_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t1200.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t1800.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t1200.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t1800.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/repere_joueur_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0030.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0060.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0090.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0200.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0030.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0060.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0090.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0200.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tremblement_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x1_3_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x1_3_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x1_3_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x1_3_t3000.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x2_0_t0016.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x2_0_t0150.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x2_0_t0400.png
+  SANS RÉFÉRENCE docs/ref  docs-ref/mouvement/phase5b/apres/tuile_couleurs_x2_0_t3000.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/comparaison/comparaison_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/goal_card/IN_PROGRESS_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/goal_card/LATE_START_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/goal_card/MISSED_CLOSED_DAY_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/goal_card/MISSED_MONDAY_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/goal_card/MISSED_TODAY_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/goal_card/NOT_ENOUGH_DATA_MONDAY_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/goal_card/NOT_ENOUGH_DATA_MONDAY_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/goal_card/REACHED_MONDAY_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_0_L120.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_0_L50.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_0_L50_s365.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_3_L10_k100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_3_L10_k130.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_3_L10_s0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_3_L120.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_3_L50.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_3_L50_s365.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_5_L10_s365.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_5_L120.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_5_L50.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x1_5_L50_s365.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x2_0_L10_k100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x2_0_L10_k130.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x2_0_L10_s0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x2_0_L10_s365.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x2_0_L120.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x2_0_L50.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_dessous_x2_0_L50_s365.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_droite_x1_0_L10.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_droite_x1_3_L10.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_droite_x1_5_L10.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/home/home_droite_x2_0_L10.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_49to50_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_49to50_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_49to50_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_49to50_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_7to8_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_7to8_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_7to8_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_7to8_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_9to10_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_9to10_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_9to10_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_normal_9to10_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_reduit_49to50_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_reduit_49to50_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_reduit_49to50_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_reduit_49to50_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_reduit_7to8_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_reduit_7to8_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_reduit_7to8_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/cmp_reduit_7to8_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_100_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_100_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_100_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_100_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_10_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_10_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_10_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_10_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_120_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_120_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_120_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_120_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_19_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_19_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_19_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_19_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_25_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_25_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_25_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_25_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_2_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_2_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_2_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_2_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_35_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_35_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_35_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_35_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_45_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_45_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_45_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_45_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_50_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_50_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_50_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_50_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_5_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_5_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_5_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_5_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_99_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_99_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_99_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_99_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_9_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_9_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_9_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/levelup/ink_9_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t1000.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t1100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t1200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t1300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t1400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t600.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t800.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_11_11_x1.0_t900.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t1700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t2400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t3200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t600.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t800.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_5_9_x1.3_t900.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t600.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t800.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x1.3_t900.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t600.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t800.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coh_9_10_x2.0_t900.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t1000.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t1100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t1200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t1300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t1400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t1500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t600.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t800.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_2_3_x1_0_t900.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t1000.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t1100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t1200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t1300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t1400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t1500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t600.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t800.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_5_6_x1_3_t900.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t1000.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t1100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t600.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t800.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_8_8_x1_5_t900.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t1000.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t1100.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t1200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t1300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t1400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t1500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t200.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t300.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t400.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t500.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t600.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t700.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t800.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/coherence_9_10_x2_0_t900.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/fin_normal_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/mouvement/fin_reduit_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L10_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L10_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L1_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L1_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L50_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L50_x1_3_finale.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L55_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_rail_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x1_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x1_0_arena.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x1_0_heights.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x1_0_shapes.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x1_0_shapes_locked.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x1_3_finale.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x1_5.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/L7_x2_0.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/arena_athlete.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/arena_civil.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/arena_legende.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/arena_machine.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/arena_master.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/parcours/arena_pnj.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/rank_shapes_final.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/streak_note_x1_3.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/typographie/chiffre.png
+  SANS RÉFÉRENCE docs/ref  outputs/roborazzi/typographie/ecran_fin.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_0_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_0_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_0_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_0_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_1_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_1_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_1_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_1_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_2_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_2_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_2_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_2_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_3_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_3_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_3_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/fin_3_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_0_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_0_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_0_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_0_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_1_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_1_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_1_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_1_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_2_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_2_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_2_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_2_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_3_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_3_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_3_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase3_identite/pose_3_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4a_identite/fin_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4a_identite/fin_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4a_identite/fin_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4a_identite/fin_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4a_identite/pose_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4a_identite/pose_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4a_identite/pose_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4a_identite/pose_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/fin_DAY_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/fin_DAY_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/fin_DAY_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/fin_DAY_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/fin_WEEK_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/fin_WEEK_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/pose_DAY_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/pose_DAY_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/pose_DAY_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/pose_DAY_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/pose_WEEK_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase4b_identite/pose_WEEK_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/fin_ecran_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/fin_ecran_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/fin_ecran_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/fin_ecran_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/fin_feuille_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/fin_feuille_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/pose_ecran_1.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/pose_ecran_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/pose_ecran_1.5.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/pose_ecran_2.0.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/pose_feuille_1.3.png
+  SANS RÉFÉRENCE docs/ref  tmp/phase5a_identite/pose_feuille_2.0.png

@@ -109,7 +109,8 @@ class AccueilAvantLePremierAvancementTest {
         compose.waitForIdle()
         onHome.value = false
         compose.waitForIdle()
-        assertEquals("flamme vue = série du jour de confiance", 3, storedFlame())
-        assertEquals("record = série du jour de confiance", 3, StreakRecordRepository.record.value)
+        // Phase 4b (§16.3, Q35) : la veille du jour de confiance, sans ligne, est sautée : série 2 (avant : 3).
+        assertEquals("flamme vue = série du jour de confiance", 2, storedFlame())
+        assertEquals("record = série du jour de confiance", 2, StreakRecordRepository.record.value)
     }
 }

@@ -33,6 +33,7 @@ object StatsRepository {
     private val CORRECTION_DONE = stringPreferencesKey("correction_done")
     private val CROSSED = stringPreferencesKey("crossed")
     private val CONFIRMED_FROM = stringPreferencesKey("confirmed_from")
+    private val GAPS_KNOWN_FROM = stringPreferencesKey("gaps_known_from")
 
     private val lock = Any()
     private var book = StatsBook()
@@ -71,7 +72,7 @@ object StatsRepository {
     private fun commit(next: StatsBook) {
         if (next === book) return
         book = next
-        _data.value = next.data
+        _data.value = published(next)
         dirty.set(true)
     }
 
@@ -86,7 +87,7 @@ object StatsRepository {
             val p = context.applicationContext.statsDataStore.data.first()
             val disk = StatsBook(
                 StatsData.decode(p[KEY].orEmpty()),
-                StatsMeta.decode(p[PROVISIONAL_DAYS], p[PROVISIONAL_LIMITS], p[CORRECTION_DONE], p[CROSSED], p[CONFIRMED_FROM]),
+                StatsMeta.decode(p[PROVISIONAL_DAYS], p[PROVISIONAL_LIMITS], p[CORRECTION_DONE], p[CROSSED], p[CONFIRMED_FROM], p[GAPS_KNOWN_FROM]),
             )
             synchronized(lock) { commitLoaded(disk.mergedWith(book)) }
             loaded = true
@@ -96,8 +97,11 @@ object StatsRepository {
 
     private fun commitLoaded(b: StatsBook) {
         book = b
-        _data.value = b.data
+        _data.value = published(b)
     }
+
+    /** Stats publiées : lignes + calendrier du verdict d'un jour (§16.3), jamais encodé dans les lignes. */
+    private fun published(b: StatsBook): StatsData = b.data.copy(calendar = b.meta.calendar())
 
     /**
      * Après chaque avancement de l'horloge (sous le verrou de `UsageTracker`, avant tout traitement) : plage enjambée notée ; fin du
@@ -111,6 +115,8 @@ object StatsRepository {
         if (!m.provisional && (b.meta.provisionalDays.isNotEmpty() || m.dayChange?.cause == DayCause.CORRECTION)) {
             b = b.endProvisional(m.dayChange, m.day) { d -> Log.w(TAG, "correction : jour clos $d laissé en place (cas impossible)") }
         }
+        // Q42 : lendemain du premier avancement non provisoire, disque déjà lu (une valeur relue n'est jamais remplacée).
+        if (!m.provisional && loaded) b = b.noteGapsKnownFrom(m.day + 1)
         commit(b)
     }
 
@@ -159,14 +165,31 @@ object StatsRepository {
     fun provisionalLimitsFor(day: Long): Map<String, Long>? = synchronized(lock) { book.meta.provisionalLimits[day] }
 
     /**
-     * Clôture les jours passés non encore figés, chacun avec ses limites ([appLimitsFor], voir [StatsBook.freezeBefore]).
+     * Clôture les jours passés non encore figés, chacun avec ses limites ([appLimitsFor], voir [StatsBook.freezeBefore]) et ses applis
+     * éligibles ([eligibleFor], P16). La règle de validation est [HomeLogic.dayValid] (coupure de plus de 15 min comprise, Q41).
      * Sans effet pendant le jour provisoire (aucune clôture, donc ni jour validé ni XP de jour).
      */
     fun freezeBefore(
-        today: Long, screenLimitMs: Long, appLimitsFor: (Long) -> Map<String, Long>, pushGoal: Int, eligibleApps: Set<String>? = null,
+        today: Long, screenLimitMs: Long, appLimitsFor: (Long) -> Map<String, Long>, pushGoal: Int, eligibleFor: (Long) -> Set<String>?,
     ) = synchronized(lock) {
         if (current?.provisional == true) return@synchronized
-        commit(book.freezeBefore(today, screenLimitMs, appLimitsFor, pushGoal, eligibleApps, HomeLogic::dayValid))
+        commit(book.freezeBeforeEach(today, screenLimitMs, appLimitsFor, pushGoal, eligibleFor, HomeLogic::dayValid))
+    }
+
+    /**
+     * Q34 : ligne vide du jour [day] au premier avancement de chaque jour où le service est connecté (hors jour provisoire), pour que
+     * « pas de ligne » veuille dire « pas surveillé ». Vrai si la ligne vient d'être créée (à sauvegarder).
+     */
+    fun touch(day: Long): Boolean = synchronized(lock) {
+        if (current?.provisional == true || day in book.data.days) return@synchronized false
+        commit(book.copy(data = book.data.touch(day)))
+        true
+    }
+
+    /** Q41 : [ms] sans surveillance sur le jour [day] (jamais sur un jour clos : R5, Q10). */
+    fun addUnmonitored(day: Long, ms: Long) = synchronized(lock) {
+        if (ms <= 0L || book.data.days[day]?.frozen != null) return@synchronized
+        write(day) { it.addUnmonitored(day, ms) }
     }
 
     /** Écrit sur disque si quelque chose a changé depuis la dernière écriture (à appeler hors thread principal) : UN seul `edit`. */
@@ -181,6 +204,7 @@ object StatsRepository {
             put(it, CORRECTION_DONE, b.meta.correctionDone.orEmpty())
             put(it, CROSSED, b.meta.encodeCrossed())
             put(it, CONFIRMED_FROM, b.meta.confirmedFrom?.toString().orEmpty())
+            put(it, GAPS_KNOWN_FROM, b.meta.gapsKnownFrom?.toString().orEmpty())
         }
     }
 

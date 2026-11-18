@@ -97,6 +97,8 @@ data class UsageSnapshot(
     val graceUntilElapsed: Map<String, Long> = emptyMap(),
     /** Ancre de l'horloge de confiance ([com.pushblock.app.time.TrustedAnchor.encode]) ; null = ancienne sauvegarde, à migrer. */
     val anchor: String? = null,
+    /** Repère de surveillance ([ServiceWatch.encode], Q41), écrit avec l'ancre ; null = inconnu (aucune coupure comptée). */
+    val watch: String? = null,
 ) {
     companion object {
         /**

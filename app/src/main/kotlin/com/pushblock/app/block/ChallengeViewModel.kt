@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.pushblock.app.pushup.DetectorSnapshot
 import com.pushblock.app.pushup.PushUpDetector
 import com.pushblock.app.pushup.ViewMode
+import com.pushblock.app.time.ClockState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,7 +100,12 @@ class ChallengeViewModel : ViewModel() {
         _snapshot.value = null
     }
 
+    /** Jour de confiance au lancement du défi (P14 : minuit passé pendant un défi de blocage) ; null si l'horloge n'a pas encore avancé. */
+    var startDay: Long? = null
+        private set
+
     private fun begin(pushUps: Int, target: String?, config: BlockConfig, sets: Int = 1) {
+        startDay = ClockState.today.value
         this.sets = sets
         setIndex = 0
         required = pushUps

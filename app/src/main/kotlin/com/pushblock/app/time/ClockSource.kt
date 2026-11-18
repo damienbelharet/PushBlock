@@ -6,4 +6,10 @@ fun interface ClockSource {
 
     /** elapsedRealtime seul (grâce, joker, anti-rebond) : sans lire l'heure réseau. */
     fun elapsedMs(): Long = read().elapsedMs
+
+    /**
+     * Instant de la dernière mort du processus principal (`ApplicationExitInfo`), converti en elapsedRealtime ; null si inconnu (Q41).
+     * Lu une fois au chargement, pour borner la coupure du service mesurée après un redémarrage du processus.
+     */
+    fun lastDeathElapsedMs(): Long? = null
 }

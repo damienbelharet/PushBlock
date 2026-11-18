@@ -25,6 +25,8 @@ interface DaySource {
     val firstDay: Long?
     /** Valeur du jour (ms, nombre, ou 0/1) ; 0 sans enregistrement. */
     fun value(day: Long): Long
+    /** Jour à partir de [firstDay] qui a pourtant « Pas de données » (Série : jour sauté ou hors série, §16.3). */
+    fun hasData(day: Long): Boolean = true
     /** Limite (durée) ou objectif (nombre) du jour : figé à la clôture, actuel pour aujourd'hui ; 0 = aucun. */
     fun goal(day: Long): Long
     /** 24 valeurs horaires, ou null s'il n'y a pas de détail horaire pour ce jour. */
@@ -170,7 +172,7 @@ object ProgressModel {
     fun build(src: DaySource, span: Span, offset: Int, today: Long): DetailModel {
         val r = range(span, offset, today)
         val first = src.firstDay
-        fun has(day: Long) = first != null && day >= first && day <= today
+        fun has(day: Long) = first != null && day >= first && day <= today && src.hasData(day)
         val canPrev = first != null && first < r.first
         val label = periodLabel(span, offset, today)
         val daysWithData = r.filter(::has)

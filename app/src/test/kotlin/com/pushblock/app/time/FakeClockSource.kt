@@ -19,6 +19,11 @@ class FakeClockSource(
 
     override fun elapsedMs(): Long = elapsedMs
 
+    /** Mort du processus précédent (`ApplicationExitInfo` simulé, en elapsedRealtime) ; null = inconnue (Q41). */
+    var deathElapsedMs: Long? = null
+
+    override fun lastDeathElapsedMs(): Long? = deathElapsedMs
+
     /**
      * Tests d'écran : installe cette source dans [ClockState] et publie un premier avancement (jour de confiance = jour de
      * [wallMs] dans [zone]), sans charger `UsageTracker`. À défaire par [ClockState.resetForTest] et `ClockState.source = null`.

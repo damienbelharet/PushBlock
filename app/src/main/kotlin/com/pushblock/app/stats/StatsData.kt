@@ -46,6 +46,11 @@ data class DayStats(
     val challengeLog: List<ChallengeEntry> = emptyList(),
     /** Limites figées à la clôture du jour ; null tant que le jour n'est pas clos. */
     val frozen: FrozenDay? = null,
+    /**
+     * Durée sans surveillance de ce jour (service d'accessibilité coupé, mesurée sur elapsedRealtime dans un même démarrage, Q41).
+     * Au-delà de [com.pushblock.app.home.DayVerdict.MAX_UNMONITORED_MS], le jour est raté.
+     */
+    val unmonitoredMs: Long = 0L,
 ) {
     /** Répétitions de [e] ce jour-là ([pushUps] pour la pompe). */
     fun reps(e: Exercise): Int = if (e == Exercise.POMPE) pushUps else otherReps[e] ?: 0
@@ -60,7 +65,7 @@ data class DayStats(
         (otherReps.keys + o.otherReps.keys).associateWith { (otherReps[it] ?: 0) + (o.otherReps[it] ?: 0) },
         mergeHours(screenHours, o.screenHours),
         (appHours.keys + o.appHours.keys).associateWith { mergeHours(appHours[it].orEmpty(), o.appHours[it].orEmpty()) },
-        challengeLog + o.challengeLog, null,
+        challengeLog + o.challengeLog, null, unmonitoredMs + o.unmonitoredMs,
     )
 
     private fun mergeHours(a: Map<Int, Long>, b: Map<Int, Long>) = (a.keys + b.keys).associateWith { (a[it] ?: 0L) + (b[it] ?: 0L) }
@@ -72,8 +77,10 @@ data class DayStats(
 /**
  * Statistiques par jour (clé = jour local en epoch day), 90 jours conservés. Immuable et pur : chaque ajout
  * renvoie une nouvelle instance et purge ce qui dépasse 90 jours avant le jour de l'ajout.
+ * [calendar] : ce que l'horloge de confiance sait des jours (plages enjambées, premier jour confirmé, `gaps_known_from`), attaché à
+ * chaque publication par `StatsRepository`, jamais encodé ; gardé par toutes les opérations.
  */
-data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
+data class StatsData(val days: Map<Long, DayStats> = emptyMap(), val calendar: DayCalendar = DayCalendar()) {
     /**
      * [endMs] : instant (ms epoch) où se termine ce temps, pour le répartir par heure ; [Long.MIN_VALUE] = pas de détail horaire.
      * [zone] : fuseau de ces heures (celui du `Moment`), obligatoire dès qu'il y a un [endMs] (jamais le fuseau du processus).
@@ -118,8 +125,15 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
 
     fun addEmergency(day: Long) = update(day) { it.copy(emergencies = it.emergencies + 1) }
 
+    /** Ligne vide du jour [day] si elle n'existe pas (jour surveillé sans usage, Q34) ; sans effet sinon. */
+    fun touch(day: Long): StatsData = if (day in days) this else update(day) { it }
+
+    /** [ms] sans surveillance sur le jour [day] (Q41). */
+    fun addUnmonitored(day: Long, ms: Long): StatsData =
+        if (ms <= 0L) this else update(day) { it.copy(unmonitoredMs = it.unmonitoredMs + ms) }
+
     private fun update(day: Long, f: (DayStats) -> DayStats): StatsData =
-        StatsData(days + (day to f(days[day] ?: DayStats()))).purge(day)
+        copy(days = days + (day to f(days[day] ?: DayStats()))).purge(day)
 
     /**
      * Fige les jours passés (avant [today]) qui ont des données et ne sont pas encore clos : [screenLimitMs], limites par appli et objectif
@@ -134,12 +148,18 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
     fun freezeBefore(
         today: Long, screenLimitMs: Long, appLimitsFor: (Long) -> Map<String, Long>, pushGoal: Int, eligibleApps: Set<String>?,
         validate: (DayStats, Map<String, Long>) -> Boolean,
+    ): StatsData = freezeBeforeEach(today, screenLimitMs, appLimitsFor, pushGoal, { eligibleApps }, validate)
+
+    /** Comme ci-dessus, avec les applis éligibles propres à chaque jour clos ([eligibleFor], P16). */
+    fun freezeBeforeEach(
+        today: Long, screenLimitMs: Long, appLimitsFor: (Long) -> Map<String, Long>, pushGoal: Int, eligibleFor: (Long) -> Set<String>?,
+        validate: (DayStats, Map<String, Long>) -> Boolean,
     ): StatsData {
         if (days.none { (d, s) -> d < today && s.frozen == null }) return this
-        return StatsData(days.mapValues { (d, s) ->
+        return copy(days = days.mapValues { (d, s) ->
             if (d < today && s.frozen == null) {
                 val limits = appLimitsFor(d)
-                s.copy(frozen = FrozenDay(screenLimitMs, limits, pushGoal, validate(s, limits), eligibleApps))
+                s.copy(frozen = FrozenDay(screenLimitMs, limits, pushGoal, validate(s, limits), eligibleFor(d)))
             } else s
         })
     }
@@ -151,7 +171,7 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
     fun mergedWith(other: StatsData): StatsData {
         if (other.days.isEmpty()) return this
         if (days.isEmpty()) return other
-        return StatsData((days.keys + other.days.keys).associateWith { d ->
+        return copy(days = (days.keys + other.days.keys).associateWith { d ->
             val a = days[d]
             val b = other.days[d]
             when {
@@ -165,7 +185,7 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
     /** Garde les [KEEP_DAYS] derniers jours jusqu'à [today] inclus. */
     fun purge(today: Long): StatsData {
         val oldest = today - KEEP_DAYS + 1
-        return if (days.keys.all { it >= oldest }) this else StatsData(days.filterKeys { it >= oldest })
+        return if (days.keys.all { it >= oldest }) this else copy(days = days.filterKeys { it >= oldest })
     }
 
     /** Les [n] derniers jours jusqu'à [today] inclus, du plus ancien au plus récent, jours vides compris. */
@@ -193,6 +213,8 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
                 "${f.screenLimitMs}|${f.pushGoal}|${if (f.validated) 1 else 0}|${encodeApps(f.appLimits)}" +
                     (f.eligibleApps?.let { "|" + it.sorted().joinToString(",") } ?: "")
             }.orEmpty(),
+            // 14ᵉ champ (Q41) : seulement s'il est non nul ; `frozen` vide garde alors sa place.
+            if (s.unmonitoredMs != 0L) "${s.unmonitoredMs}" else "",
         ).dropLastWhile { it.isEmpty() }
         (listOf("$d", "${s.usageMs}", "${s.challenges}", "${s.pushUps}", "${s.emergencies}") + fields).joinToString(";")
     }
@@ -257,7 +279,7 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
         fun decode(text: String): StatsData = StatsData(
             text.lineSequence().mapNotNull { line ->
                 val p = line.trim().split(';')
-                if (p.size !in 5..13) return@mapNotNull null
+                if (p.size !in 5..14) return@mapNotNull null
                 val n = p.take(5).map { it.toLongOrNull() ?: return@mapNotNull null }
                 val perApp = if (p.size >= 6) decodeApps(p[5]) else emptyMap()
                 val screen = if (p.size >= 7) decodeApps(p[6]) else emptyMap()
@@ -270,10 +292,11 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap()) {
                     if (i <= 0 || t == null || r == null) null else ChallengeEntry(t, r)
                 } else emptyList()
                 val frozen = if (p.size >= 13) decodeFrozen(p[12]) else null
+                val unmonitored = if (p.size >= 14) p[13].toLongOrNull() ?: 0L else 0L
                 n[0] to DayStats(
                     n[1], n[2].toInt(), n[3].toInt(), n[4].toInt(), perApp, screen,
                     free.getOrElse(0) { 0 }, free.getOrElse(1) { 0 }, free.getOrElse(2) { 0 }, others,
-                    sHours, aHours, log, frozen,
+                    sHours, aHours, log, frozen, unmonitored,
                 )
             }.toMap(),
         )

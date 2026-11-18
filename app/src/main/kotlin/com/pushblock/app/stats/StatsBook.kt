@@ -14,7 +14,9 @@ data class CrossedRange(val first: Long, val last: Long, val skipped: Boolean)
  * - [correctionDone] : clé d'idempotence de la correction, « <from>><to> » ;
  * - [crossed] : plages de jours enjambés (écrites seulement en phase 3, Q29) ;
  * - [confirmedFrom] : premier jour confirmé (jour de confiance du premier moment non provisoire), posé une seule fois et seulement
- *   s'il y a eu un jour provisoire (PLAN_horloge_serie.md §16.2).
+ *   s'il y a eu un jour provisoire (PLAN_horloge_serie.md §16.2) ;
+ * - [gapsKnownFrom] : premier jour où « pas de ligne » veut dire « pas surveillé » (Q42) = lendemain du premier avancement non
+ *   provisoire du code de la phase 4 ; posé une seule fois, jamais reposé ni avancé.
  */
 data class StatsMeta(
     val provisionalDays: Set<Long> = emptySet(),
@@ -22,6 +24,7 @@ data class StatsMeta(
     val correctionDone: String? = null,
     val crossed: List<CrossedRange> = emptyList(),
     val confirmedFrom: Long? = null,
+    val gapsKnownFrom: Long? = null,
 ) {
     fun mergedWith(o: StatsMeta) = StatsMeta(
         provisionalDays + o.provisionalDays,
@@ -29,7 +32,11 @@ data class StatsMeta(
         correctionDone ?: o.correctionDone,
         (crossed + o.crossed).distinct(),
         confirmedFrom ?: o.confirmedFrom,
+        gapsKnownFrom ?: o.gapsKnownFrom,
     )
+
+    /** Calendrier du verdict d'un jour (§16.3), attaché aux stats publiées. */
+    fun calendar() = DayCalendar(crossed, confirmedFrom, gapsKnownFrom)
 
     fun encodeProvisionalDays(): String = provisionalDays.sorted().joinToString(",")
     fun encodeProvisionalLimits(): String =
@@ -38,7 +45,9 @@ data class StatsMeta(
 
     companion object {
         /** Textes illisibles ignorés (morceau par morceau). */
-        fun decode(days: String?, limits: String?, correction: String?, crossed: String?, confirmedFrom: String? = null) = StatsMeta(
+        fun decode(
+            days: String?, limits: String?, correction: String?, crossed: String?, confirmedFrom: String? = null, gapsKnownFrom: String? = null,
+        ) = StatsMeta(
             days.orEmpty().split(',').mapNotNull { it.toLongOrNull() }.toSet(),
             limits.orEmpty().split(';').mapNotNull { e ->
                 val i = e.indexOf(':')
@@ -57,6 +66,7 @@ data class StatsMeta(
                 if (a == null || b == null) null else CrossedRange(a, b, e.substring(c + 1) == "sauté")
             },
             confirmedFrom?.toLongOrNull(),
+            gapsKnownFrom?.toLongOrNull(),
         )
     }
 }
@@ -77,6 +87,10 @@ data class StatsBook(val data: StatsData = StatsData(), val meta: StatsMeta = St
         // La purge de StatsData ne retire que des jours ; on les remet (le jour écrit vient de [next]).
         return StatsBook(StatsData(data.days + next.days), meta.copy(provisionalDays = meta.provisionalDays + day))
     }
+
+    /** Q42 : [day] devient `gaps_known_from` s'il n'est pas déjà posé (jamais reposé ni avancé). */
+    fun noteGapsKnownFrom(day: Long): StatsBook =
+        if (meta.gapsKnownFrom != null) this else copy(meta = meta.copy(gapsKnownFrom = day))
 
     /** Limites de début de journée d'un jour provisoire, mémorisées au premier passage de ce jour. */
     fun noteProvisionalLimits(day: Long, limits: Map<String, Long>): StatsBook =
@@ -142,8 +156,14 @@ data class StatsBook(val data: StatsData = StatsData(), val meta: StatsMeta = St
     fun freezeBefore(
         today: Long, screenLimitMs: Long, appLimitsFor: (Long) -> Map<String, Long>, pushGoal: Int, eligibleApps: Set<String>?,
         validate: (DayStats, Map<String, Long>) -> Boolean,
+    ): StatsBook = freezeBeforeEach(today, screenLimitMs, appLimitsFor, pushGoal, { eligibleApps }, validate)
+
+    /** Comme [freezeBefore], avec les applis éligibles de CHAQUE jour clos ([eligibleFor], P16). */
+    fun freezeBeforeEach(
+        today: Long, screenLimitMs: Long, appLimitsFor: (Long) -> Map<String, Long>, pushGoal: Int, eligibleFor: (Long) -> Set<String>?,
+        validate: (DayStats, Map<String, Long>) -> Boolean,
     ): StatsBook {
-        val frozen = data.freezeBefore(today, screenLimitMs, appLimitsFor, pushGoal, eligibleApps, validate)
+        val frozen = data.freezeBeforeEach(today, screenLimitMs, appLimitsFor, pushGoal, eligibleFor, validate)
         val limits = meta.provisionalLimits.filterKeys { it >= today }
         if (frozen === data && limits.size == meta.provisionalLimits.size) return this
         return StatsBook(frozen, meta.copy(provisionalLimits = limits))

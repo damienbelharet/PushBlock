@@ -71,14 +71,15 @@ class HomeModulesLogicTest {
 
     @Test fun bestStreakIsTheLongestRun() {
         val s = stats(1L to DayStats(), 4L to DayStats(challenges = 1), 9L to DayStats(emergencies = 1))
-        // jours 1-3 (3), 4 raté, 5-8 (4), 9 raté, 10-11 (2)
-        assertEquals(4, HomeLogic.bestStreak(s, 11, limits, false))
+        // Phase 4b (§16.3, Q35) : les jours sans ligne (2-3, 5-8, 10) sont SAUTÉS, ni comptés ni cassants : 1 (1), 4 raté, 9 raté,
+        // 11 (1). Avant : 4 (5-8 comptés comme validés).
+        assertEquals(1, HomeLogic.bestStreak(s, 11, limits, false))
     }
 
     @Test fun bestStreakWithoutStatsAndBlocked() {
         assertEquals(1, HomeLogic.bestStreak(StatsData(), 5, limits, false))
         assertEquals(0, HomeLogic.bestStreak(StatsData(), 5, limits, true))
         val s = stats(1L to DayStats())
-        assertEquals(2, HomeLogic.bestStreak(s, 3, limits, true)) // 1-2 réussis, aujourd'hui bloqué
+        assertEquals(1, HomeLogic.bestStreak(s, 3, limits, true)) // 1 réussi, 2 sauté (phase 4b, avant : 2), aujourd'hui bloqué
     }
 }

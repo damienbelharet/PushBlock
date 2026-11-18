@@ -422,11 +422,12 @@ class XpEngineTest {
 
     @Test fun streakTiersCountOnlyDaysFromTheMigrationDay() {
         val stats = valid(100L..109L)
-        // départ propre : 105..110 = 6 jours (aujourd'hui compte s'il est « bon ») : pas de Série de 7 jours
+        // Phase 4b (Q7) : la série des badges ne compte que les jours CLOS (aujourd'hui jamais) ; attendus inchangés.
+        // départ propre : 105..109 = 5 jours clos (avant la 4b : 105..110 = 6) : pas de Série de 7 jours
         val clean = Sim(startDay = 105)
         clean.evaluate(clean.ctx(110, stats))
         assertTrue(tierKey("serie", 1) !in clean.keys())
-        // départ au 103 : 103..110 = 8 jours
+        // départ au 103 : 103..109 = 7 jours clos (avant la 4b : 103..110 = 8)
         val earlier = Sim(startDay = 103)
         earlier.evaluate(earlier.ctx(110, stats))
         assertTrue(tierKey("serie", 1) in earlier.keys())

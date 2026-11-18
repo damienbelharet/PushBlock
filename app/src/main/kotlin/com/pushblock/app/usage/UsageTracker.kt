@@ -15,6 +15,7 @@ import com.pushblock.app.time.AnchorMigration
 import com.pushblock.app.time.ClockReading
 import com.pushblock.app.time.ClockSource
 import com.pushblock.app.time.ClockState
+import com.pushblock.app.time.DayChange
 import com.pushblock.app.time.Moment
 import com.pushblock.app.time.TrustedAnchor
 import com.pushblock.app.time.TrustedClock
@@ -151,6 +152,9 @@ object UsageTracker {
     /** Une fin de jour provisoire vient d'être appliquée à l'XP : la sauvegarde suivante est forcée (elle l'écrit, §16.2). */
     private var xpEndToSave = false
 
+    /** Repère de surveillance du dernier avancement (Q41) : sauvegardé avec l'ancre. */
+    private var lastWatch: ServiceWatch? = null
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val saveLock = Mutex()
@@ -171,6 +175,7 @@ object UsageTracker {
         lastFrozenDay = Long.MIN_VALUE
         deferred = StatsData()
         xpEndToSave = false
+        lastWatch = null
         _state.value = UsageState()
     }
 
@@ -200,6 +205,23 @@ object UsageTracker {
             if (cf != null && XpRepository.onProvisionalEnd(ProvisionalEnd(cf, meta.correctionDone))) xpEndToSave = true
         }
         return m
+    }
+
+    /**
+     * Q41 : durée sans surveillance depuis le repère, ajoutée à la ligne de chaque jour (coupée aux minuits), AVANT la clôture des jours
+     * ([freezePastDays]) : un jour est clos en connaissant sa coupure. [change] : changement de jour depuis le repère. Sous [lock].
+     */
+    private fun measureUnmonitored(m: Moment, change: DayChange?) {
+        Unmonitored.parts(lastWatch, driver.anchor?.bootCount, m, change).forEach { (day, ms) -> StatsRepository.addUnmonitored(day, ms) }
+    }
+
+    /**
+     * Après l'opération d'un avancement : repère de surveillance mis à jour (état du service APRÈS l'opération) et ligne vide du jour
+     * si le service est connecté (Q34). Vrai si une ligne vient d'être créée (sauvegarde forcée). Sous [lock].
+     */
+    private fun afterAdvance(m: Moment): Boolean {
+        lastWatch = ServiceWatch(driver.anchor?.bootCount, m.elapsedMs, serviceConnected)
+        return serviceConnected && !m.provisional && StatsRepository.touch(m.day)
     }
 
     /** Heure de confiance du dernier avancement (instant des bonus d'XP) ; [Long.MIN_VALUE] avant le premier. */
@@ -245,7 +267,10 @@ object UsageTracker {
             )
             SettingsRepository.install(ctx, legacy, MonitorableApps.forbidden(ctx))
             if (restored != null) timer.restore(restored, m0)
+            // Q41 : repère du processus précédent, borné par sa mort (`ApplicationExitInfo`) : ensuite, coupé jusqu'à la reconnexion.
+            lastWatch = Unmonitored.afterDeath(ServiceWatch.decode(restored?.watch), source().lastDeathElapsedMs())
             val m = advanceClock()
+            measureUnmonitored(m, m.dayChange ?: m0.dayChange)
             // Les réglages actifs font foi sur ce que le minuteur avait sauvegardé.
             val active = SettingsRepository.state.value.active
             timer.applySettings(active.timerSettings(), m)
@@ -256,6 +281,7 @@ object UsageTracker {
             val s = _state.value
             noteDayLimits(m, s)
             screenTime.sync(s.foregroundPackage, s.screenOn, s.keyguardLocked, m)
+            afterAdvance(m)
             // Ancre (et grâce migrée) écrites tout de suite : une migration n'est faite qu'une fois.
             save(ctx, m)
         }
@@ -296,7 +322,7 @@ object UsageTracker {
         StatsRepository.freezeBefore(
             today, active.screenLimitMin * 60_000L,
             { d -> StatsRepository.provisionalLimitsFor(d)?.let { DayLimits.effective(it, current) } ?: pastDays },
-            active.dailyGoal, AppEligibility.eligibleAmong(_state.value.usage.keys),
+            active.dailyGoal, ::eligibleOf,
         )
         catchUpDeferred(today)
         // Les jours qui viennent d'être clos rapportent leur XP (aussi si l'appli n'a pas tourné pendant plusieurs jours).
@@ -323,13 +349,23 @@ object UsageTracker {
         else DayLimitsRepository.ensureDay(m.day, StatsRepository.provisionalLimitsFor(m.day) ?: current)
     }
 
+    /**
+     * P16 : applis éligibles du jour [day] = éligibles parmi les applis de ses limites de DÉBUT de journée (`day_limits`, ou limites
+     * notées pendant le jour provisoire, décalées par une correction) : une appli ajoutée en cours de journée ne rend pas le jour
+     * éligible. Limites de début inconnues (historique) : applis surveillées maintenant (règle d'avant).
+     */
+    private fun eligibleOf(day: Long): Set<String> {
+        val start = DayLimitsRepository.startFor(day).ifEmpty { StatsRepository.provisionalLimitsFor(day).orEmpty() }
+        return AppEligibility.eligibleAmong(start.keys.ifEmpty { _state.value.usage.keys })
+    }
+
     /** Ce dont l'XP a besoin : statistiques, limites actuelles, blocage en cours et objectif de pompes du jour. */
     private fun xpInputs(): XpInputs {
         val s = _state.value
         val today = trustedDay()
         return XpInputs(
             StatsRepository.data.value, today, effectiveThresholds(s, today), s.anyBlocked,
-            SettingsRepository.state.value.active.dailyGoal, eligibleNow = AppEligibility.eligibleAmong(s.usage.keys).isNotEmpty(),
+            SettingsRepository.state.value.active.dailyGoal, eligibleNow = eligibleOf(today).isNotEmpty(),
             nowMs = trustedNowMs(),
         )
     }
@@ -410,16 +446,31 @@ object UsageTracker {
     /**
      * Défi réussi pour [pkg] : son cumul à 0, son blocage levé, et sa grâce de [graceMs] de temps réel (une seule mutation).
      * Attend la fin du chargement : un défi terminé pendant le chargement est compté après, une seule fois.
+     * P14 (§16.4) : [startDay] = jour de confiance au lancement du défi. Si le jour a changé pendant le défi (minuit passé), ce n'est
+     * pas un défi de blocage : pompes et XP comptées comme un défi libre sans gain de temps (Q37), le jour qui commence n'est pas raté
+     * et la difficulté ne monte pas ; le cumul de [pkg] et sa grâce suivent la règle habituelle s'il est encore bloqué.
      */
-    suspend fun completeChallenge(pkg: String, graceMs: Long, pushUps: Int = 0) {
+    suspend fun completeChallenge(pkg: String, graceMs: Long, pushUps: Int = 0, startDay: Long? = null) {
         awaitLoaded()
         var atMs = 0L
+        var free = false
         mutateLoaded(save = true) {
-            atMs = StatsRepository.addChallenge(it, pushUps)
-            timer.completeChallenge(pkg, it)
-            timer.setGraceUntilElapsed(pkg, it.elapsedMs + graceMs, it)
+            free = startDay != null && startDay < it.day
+            if (free) {
+                atMs = StatsRepository.addFreeChallenge(it, pushUps, 0)
+                // Encore bloquée après minuit : débloquée, sans compter un défi du jour (difficulté inchangée).
+                timer.refresh(it)
+                if (pkg in timer.state().blocked) {
+                    timer.resetAfterChallenge(pkg, it)
+                    timer.setGraceUntilElapsed(pkg, it.elapsedMs + graceMs, it)
+                }
+            } else {
+                atMs = StatsRepository.addChallenge(it, pushUps)
+                timer.completeChallenge(pkg, it)
+                timer.setGraceUntilElapsed(pkg, it.elapsedMs + graceMs, it)
+            }
         }
-        recordXp(pushUps, free = false, atMs = atMs)
+        recordXp(pushUps, free = free, atMs = atMs)
     }
 
     /**
@@ -521,7 +572,7 @@ object UsageTracker {
         lastSaveElapsedMs = m.elapsedMs
         screenTimeUnsaved = false
         xpEndToSave = false
-        val snapshot = timer.snapshot().copy(anchor = driver.anchor?.encode())
+        val snapshot = timer.snapshot().copy(anchor = driver.anchor?.encode(), watch = lastWatch?.encode())
         return launchSave({ StatsRepository.flush(ctx) }, { UsageStore.save(ctx, snapshot) })
     }
 
@@ -548,7 +599,10 @@ object UsageTracker {
             val wasCounting = _state.value.counting
             val wasTiming = screenTime.counting
             val wasBlocked = _state.value.blocked
-            if (m != null) freezePastDays(m)
+            if (m != null) {
+                measureUnmonitored(m, m.dayChange) // coupure comptée AVANT la clôture (Q41)
+                freezePastDays(m)
+            }
             op(m)
             publish()
             if (m == null) return
@@ -556,10 +610,11 @@ object UsageTracker {
             // Limites de début de journée : mémorisées au premier passage du jour, après le minuit (assouplissements alors actifs).
             noteDayLimits(m, s)
             screenTime.sync(s.foregroundPackage, s.screenOn, s.keyguardLocked, m)
+            val touched = afterAdvance(m)
             val stopped = wasCounting && !s.counting
             // Temps d'écran : sauvegardé à l'arrêt du comptage, ou au plus toutes les 10 s à l'occasion d'un événement (pas de tick dédié).
             val screenStopped = wasTiming && !screenTime.counting
-            if (shouldSave(save || xpEndToSave, m, wasBlocked, s.blocked, stopped || screenStopped, s.counting || screenTimeUnsaved, lastSaveElapsedMs)) {
+            if (shouldSave(save || xpEndToSave || touched, m, wasBlocked, s.blocked, stopped || screenStopped, s.counting || screenTimeUnsaved, lastSaveElapsedMs)) {
                 val ctx = appContext ?: return
                 save(ctx, m)
             }

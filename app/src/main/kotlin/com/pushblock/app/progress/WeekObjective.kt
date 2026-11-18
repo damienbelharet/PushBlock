@@ -1,7 +1,9 @@
 package com.pushblock.app.progress
 
 import com.pushblock.app.home.DayFailure
+import com.pushblock.app.home.DayVerdict
 import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.home.VerdictKind
 import com.pushblock.app.settings.AppLabels
 import com.pushblock.app.stats.DayStats
 import com.pushblock.app.stats.StatsData
@@ -136,6 +138,7 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
             is DayFailure.Emergencies -> if (f.count > 1) "${f.count} jokers" else "1 joker"
             is DayFailure.BlockChallenges -> if (f.count > 1) "${f.count} défis de blocage" else "1 défi de blocage"
             DayFailure.AppBlockedNow -> "Appli bloquée"
+            DayFailure.NotMonitored -> "PushBlock désactivé"
         }
 
         /** Cause en proposition de la phrase principale : « Instagram a dépassé sa limite », « un joker a été utilisé ». */
@@ -145,6 +148,7 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
             is DayFailure.Emergencies -> if (f.count > 1) "${f.count} jokers ont été utilisés" else "un joker a été utilisé"
             is DayFailure.BlockChallenges -> if (f.count > 1) "${f.count} défis de blocage ont été lancés" else "un défi de blocage a été lancé"
             DayFailure.AppBlockedNow -> "une appli est bloquée"
+            DayFailure.NotMonitored -> "PushBlock était désactivé"
         }
     }
 }
@@ -160,11 +164,11 @@ object WeekObjectives {
      * (résultat final), sinon la semaine en cours.
      *
      * Règles pour chaque jour :
-     * - après [today] : à venir ; avant le premier jour de statistiques : sans données (jamais raté) ;
+     * - après [today] : à venir ;
      * - [today] : jamais validé ; raté dès qu'il a une cause d'échec ([HomeLogic.failures] avec les limites actuelles, ou [blockedNow]) ;
-     * - jour clos avec ligne : valeur figée (`frozen.validated`) et causes calculées avec les limites figées de ce jour ; sans figeage
-     *   (pas encore clos par le minuteur) : limites actuelles, comme la série ;
-     * - jour clos sans ligne : sans données (ni validé ni raté : il ne fait pas échouer la semaine, ne compte pas et ne rapporte pas de bonus).
+     * - jour clos : verdict du jour ([DayVerdict], §16.3) : validé ; raté avec ses causes (limites figées de ce jour, ou « PushBlock
+     *   désactivé ») ; sauté ou hors série → sans données (ni validé ni raté : il ne fait pas échouer la semaine, ne compte pas et ne
+     *   rapporte pas de bonus).
      */
     fun build(stats: StatsData, currentWeekStart: Long, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean): WeekObjective {
         val finished = today == currentWeekStart
@@ -174,9 +178,9 @@ object WeekObjectives {
             val day = start + i
             when {
                 day > today -> ObjectiveDay(day, ObjectiveDayState.FUTURE)
-                day < first -> ObjectiveDay(day, ObjectiveDayState.NO_DATA)
-                day == today -> todayOf(stats.days[day] ?: DayStats(), day, thresholdsMs, blockedNow)
-                else -> closedDay(stats.days[day], day, thresholdsMs)
+                day == today -> if (day < first) ObjectiveDay(day, ObjectiveDayState.NO_DATA)
+                else todayOf(stats.days[day] ?: DayStats(), day, thresholdsMs, blockedNow)
+                else -> closedDay(DayVerdict.of(stats, day, today, thresholdsMs, blockedNow), day)
             }
         }
         return WeekObjective(start, today, days, finished)
@@ -190,10 +194,9 @@ object WeekObjectives {
         return ObjectiveDay(day, ObjectiveDayState.TODAY, warn = warn)
     }
 
-    private fun closedDay(d: DayStats?, day: Long, thresholdsMs: Map<String, Long>): ObjectiveDay {
-        if (d == null) return ObjectiveDay(day, ObjectiveDayState.NO_DATA)
-        val limits = d.frozen?.appLimits ?: thresholdsMs
-        val ok = d.frozen?.validated ?: HomeLogic.dayValid(d, thresholdsMs)
-        return if (ok) ObjectiveDay(day, ObjectiveDayState.VALID) else ObjectiveDay(day, ObjectiveDayState.FAILED, HomeLogic.failures(d, limits))
+    private fun closedDay(v: DayVerdict, day: Long): ObjectiveDay = when (v.kind) {
+        VerdictKind.VALIDE -> ObjectiveDay(day, ObjectiveDayState.VALID)
+        VerdictKind.RATE -> ObjectiveDay(day, ObjectiveDayState.FAILED, v.failures)
+        else -> ObjectiveDay(day, ObjectiveDayState.NO_DATA)
     }
 }

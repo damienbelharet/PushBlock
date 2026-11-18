@@ -44,8 +44,9 @@ class HomeLogicTest {
             10L to DayStats(usageMs = 5 * min, perApp = mapOf(ig to 5 * min)),
             12L to DayStats(usageMs = 9 * min, perApp = mapOf(ig to 9 * min)),
         )
-        // jours 10, 11 (sans données), 12, 13 : le jour 9 est avant la première statistique
-        assertEquals(4, HomeLogic.streak(s, 13, limits, blockedNow = false))
+        // jours 10, 12, 13 : le jour 9 est avant la première statistique. Phase 4b (§16.3, Q35) : 11, sans ligne ni calendrier
+        // (trou d'historique), est SAUTÉ : ni compté ni cassant. Avant : 4 (11 compté comme validé).
+        assertEquals(3, HomeLogic.streak(s, 13, limits, blockedNow = false))
     }
 
     @Test fun streakStopsAtDayWithChallengeOrJoker() {
@@ -54,7 +55,7 @@ class HomeLogicTest {
             5L to DayStats(challenges = 1, pushUps = 10),
             7L to DayStats(emergencies = 1),
         )
-        assertEquals(2, HomeLogic.streak(s, 9, limits, false)) // 9 et 8 ; 7 casse
+        assertEquals(1, HomeLogic.streak(s, 9, limits, false)) // 9 ; 8 sans ligne = sauté (phase 4b, avant : 2) ; 7 casse
         assertEquals(1, HomeLogic.streak(s, 6, limits, false)) // 6 ; 5 casse
     }
 
@@ -68,7 +69,7 @@ class HomeLogicTest {
 
     @Test fun streakIgnoresAppsNoLongerMonitored() {
         val s = stats(1L to DayStats(usageMs = 90 * min, perApp = mapOf("autre" to 90 * min)))
-        assertEquals(3, HomeLogic.streak(s, 3, limits, false))
+        assertEquals(2, HomeLogic.streak(s, 3, limits, false)) // 3 et 1 ; 2 sans ligne = sauté (phase 4b, avant : 3)
     }
 
     @Test fun streakLegacyDayWithoutDetailComparesTotalToSmallestLimit() {

@@ -179,4 +179,34 @@ class StatsDataTest {
         assertEquals(disk, disk.mergedWith(StatsData()))
         assertEquals(mem, StatsData().mergedWith(mem))
     }
+
+    /**
+     * Phase 4b (Q41) : durée sans surveillance en 14ᵉ champ, seulement si non nulle. Une ligne à 13 champs (sans coupure) et une à 14 sont
+     * relues, `frozen` vide ou non ; applis éligibles intactes.
+     */
+    @Test fun q41_ligne_a_13_et_14_champs() {
+        val f = FrozenDay(1L, mapOf(ig to 900_000L), 50, true, setOf(ig, tt))
+        val thirteen = "${today - 1};60000;0;0;0;$ig=60000;;;;;;;1|50|1|$ig=900000|$ig,$tt"
+        assertEquals(13, thirteen.split(';').size)
+        val old = StatsData.decode(thirteen).days.getValue(today - 1)
+        assertEquals(f, old.frozen)
+        assertEquals(0L, old.unmonitoredMs)
+        assertEquals("sans coupure : 13 champs, comme avant", thirteen, StatsData(mapOf(today - 1 to old)).encode())
+        // 14 champs, `frozen` présent : coupure relue, applis éligibles intactes.
+        val cut = StatsData(mapOf(today - 1 to old.copy(unmonitoredMs = 960_000L)))
+        val line = cut.encode()
+        assertEquals(14, line.split(';').size)
+        assertEquals(cut, StatsData.decode(line))
+        assertEquals(setOf(ig, tt), StatsData.decode(line).days.getValue(today - 1).frozen!!.eligibleApps)
+        // 14 champs, `frozen` vide (jour en cours) : sa place est gardée.
+        val open = StatsData().addUsage(today, ig, 5_000).addUnmonitored(today, 20_000L)
+        assertEquals("", open.encode().split(';')[12])
+        assertEquals(open, StatsData.decode(open.encode()))
+        assertEquals(20_000L, StatsData.decode(open.encode()).days.getValue(today).unmonitoredMs)
+        // Une ligne vide (Q34, `touch`) est gardée, sans rien d'autre.
+        val touched = StatsData().touch(today)
+        assertEquals("$today;0;0;0;0", touched.encode())
+        assertEquals(touched, StatsData.decode(touched.encode()))
+        assertEquals("touch n'écrase jamais une ligne", open, open.touch(today))
+    }
 }

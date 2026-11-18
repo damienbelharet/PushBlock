@@ -163,8 +163,9 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
                     vm.targetPackage?.let { pkg ->
                         val grace = BlockSettings.config.value.graceMs
                         val required = vm.required
+                        val startDay = vm.startDay // P14
                         creditScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                            withContext(NonCancellable) { UsageTracker.completeChallenge(pkg, grace, required) }
+                            withContext(NonCancellable) { UsageTracker.completeChallenge(pkg, grace, required, startDay) }
                         }
                     }
                     Toast.makeText(context, "Défi réussi", Toast.LENGTH_SHORT).show()

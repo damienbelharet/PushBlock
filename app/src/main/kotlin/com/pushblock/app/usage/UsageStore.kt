@@ -32,6 +32,8 @@ object UsageStore {
     // Horloge de confiance (PLAN_horloge_serie.md §15.2) : ancre et grâce en elapsed, écrites dans le même edit que le minuteur.
     private val TRUSTED_ANCHOR = stringPreferencesKey("trusted_anchor")
     private val APPS_GRACE_ELAPSED = stringSetPreferencesKey("apps_grace_elapsed")
+    /** Repère de surveillance (Q41) : avec l'ancre, dans le même `edit`. */
+    private val WATCH = stringPreferencesKey("watch")
     private val EMERGENCY_LEFT = intPreferencesKey("emergency_left")
     private val EMERGENCY_PER_DAY = intPreferencesKey("emergency_per_day")
     private val CHALLENGES_TODAY = intPreferencesKey("challenges_today")
@@ -70,6 +72,7 @@ object UsageStore {
             freeCreditMs = p[FREE_CREDIT_MS] ?: 0L,
             graceUntilElapsed = decode(p[APPS_GRACE_ELAPSED].orEmpty()),
             anchor = p[TRUSTED_ANCHOR],
+            watch = p[WATCH],
         )
     }
 
@@ -92,6 +95,7 @@ object UsageStore {
             it[APPS_THRESHOLD] = encode(s.thresholds)
             it[APPS_GRACE_ELAPSED] = encode(s.graceUntilElapsed)
             if (s.anchor != null) it[TRUSTED_ANCHOR] = s.anchor else it.remove(TRUSTED_ANCHOR)
+            if (s.watch != null) it[WATCH] = s.watch else it.remove(WATCH)
             it.remove(APPS_GRACE)
             it.remove(LAST_WALL_MS)
             it.remove(LAST_ELAPSED_MS)

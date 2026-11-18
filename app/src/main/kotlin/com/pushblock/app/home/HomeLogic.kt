@@ -50,6 +50,8 @@ sealed interface DayFailure {
     data class BlockChallenges(val count: Int) : DayFailure
     /** Aujourd'hui seulement : une appli est bloquée en ce moment sans que les statistiques le montrent encore. */
     data object AppBlockedNow : DayFailure
+    /** PushBlock n'a pas surveillé ce jour : service coupé plus de 15 min, ou jour sans ligne téléphone allumé (Q4, Q34, Q41). */
+    data object NotMonitored : DayFailure
 }
 
 /** Logique pure de l'Accueil : couleur d'usage, série de jours, phrase-résumé. */
@@ -63,18 +65,22 @@ object HomeLogic {
     }
 
     /**
-     * Nombre de jours d'affilée sous les limites, aujourd'hui compris. Un jour est « sous les limites » si aucun défi
-     * ni joker n'a été utilisé et qu'aucune appli actuellement surveillée n'a atteint sa limite. Les jours sans
-     * statistiques comptent (aucun usage), mais pas ceux d'avant la première statistique enregistrée.
-     * Si une appli est bloquée en ce moment, aujourd'hui échoue : série à 0.
+     * Nombre de jours d'affilée sous les limites, aujourd'hui compris, d'après le verdict de chaque jour ([DayVerdict], §16.3) : un jour
+     * validé compte, un jour sauté est passé sans compter ni casser (Q1), un jour raté ou hors série arrête. Si une appli est bloquée en
+     * ce moment, aujourd'hui échoue : série à 0.
      */
     fun streak(stats: StatsData, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean): Int {
         if (blockedNow) return 0
-        val first = stats.days.keys.minOrNull() ?: today
+        val start = DayVerdict.startOf(stats, today)
         var n = 0
         var day = today
-        while (day >= first && underLimits(stats, day, thresholdsMs)) {
-            n++
+        while (day >= start) {
+            val v = DayVerdict.of(stats, day, today, thresholdsMs, blockedNow)
+            when {
+                v.counts -> n++
+                v.kind == VerdictKind.SAUTE -> Unit
+                else -> return n
+            }
             day--
         }
         return n
@@ -82,12 +88,16 @@ object HomeLogic {
 
     /** Plus longue série de jours sous les limites (même règle que [streak], aujourd'hui compris ; aujourd'hui échoue si une appli est bloquée). */
     fun bestStreak(stats: StatsData, today: Long, thresholdsMs: Map<String, Long>, blockedNow: Boolean): Int {
-        val first = stats.days.keys.minOrNull() ?: return if (blockedNow) 0 else 1
+        if (stats.days.isEmpty()) return if (blockedNow) 0 else 1
         var best = 0
         var run = 0
-        for (day in first..today) {
-            val ok = !(day == today && blockedNow) && underLimits(stats, day, thresholdsMs)
-            run = if (ok) run + 1 else 0
+        for (day in DayVerdict.startOf(stats, today)..today) {
+            val v = DayVerdict.of(stats, day, today, thresholdsMs, blockedNow)
+            when {
+                v.counts -> run++
+                v.kind == VerdictKind.SAUTE -> Unit
+                else -> run = 0
+            }
             best = maxOf(best, run)
         }
         return best
@@ -129,28 +139,27 @@ object HomeLogic {
 
     fun jokersLabel(n: Int): String = if (n > 1) "$n restants" else "$n restant"
 
-    /** Jour clos : les limites figées à la clôture font foi (jamais les limites actuelles). */
-    private fun underLimits(stats: StatsData, day: Long, thresholdsMs: Map<String, Long>): Boolean {
-        val d = stats.days[day] ?: return true
-        d.frozen?.let { return it.validated }
-        return dayValid(d, thresholdsMs)
-    }
-
-    /** Règle d'un jour « validé » pour la série : aucun défi ni joker, aucune appli surveillée à sa limite ([thresholdsMs]). */
+    /**
+     * Règle d'un jour « validé » pour la série : aucun défi ni joker, aucune appli surveillée à sa limite ([thresholdsMs]), pas plus de
+     * 15 min sans surveillance (Q41).
+     */
     fun dayValid(d: DayStats, thresholdsMs: Map<String, Long>): Boolean = failures(d, thresholdsMs).isEmpty()
 
     /**
-     * Causes pour lesquelles un jour n'est pas validé : source unique de la règle ([dayValid] = aucune cause). Ordre : applis (plus gros
-     * dépassement d'abord), jokers, défis de blocage. Un jour d'une ancienne ligne sans détail par appli compare le total à la plus petite limite.
+     * Causes pour lesquelles un jour n'est pas validé : source unique de la règle ([dayValid] = aucune cause). Ordre : PushBlock désactivé
+     * (coupure de plus de 15 min, Q41), applis (plus gros dépassement d'abord), jokers, défis de blocage. Un jour d'une ancienne ligne
+     * sans détail par appli compare le total à la plus petite limite.
      */
     fun failures(d: DayStats, thresholdsMs: Map<String, Long>): List<DayFailure> {
         val out = mutableListOf<DayFailure>()
+        if (d.unmonitoredMs > DayVerdict.MAX_UNMONITORED_MS) out += DayFailure.NotMonitored
         if (d.perApp.isEmpty()) {
             val min = thresholdsMs.values.minOrNull()
             if (min != null && d.usageMs >= min) out += DayFailure.TotalOverLimit(d.usageMs, min)
         } else {
-            d.perApp.forEach { (pkg, ms) -> thresholdsMs[pkg]?.let { if (ms >= it) out += DayFailure.AppOverLimit(pkg, ms, it) } }
-            out.sortByDescending { (it as DayFailure.AppOverLimit).usedMs - it.limitMs }
+            val apps = mutableListOf<DayFailure.AppOverLimit>()
+            d.perApp.forEach { (pkg, ms) -> thresholdsMs[pkg]?.let { if (ms >= it) apps += DayFailure.AppOverLimit(pkg, ms, it) } }
+            out += apps.sortedByDescending { it.usedMs - it.limitMs }
         }
         if (d.emergencies > 0) out += DayFailure.Emergencies(d.emergencies)
         if (d.challenges > 0) out += DayFailure.BlockChallenges(d.challenges)

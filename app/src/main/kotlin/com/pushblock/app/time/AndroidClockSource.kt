@@ -1,5 +1,6 @@
 package com.pushblock.app.time
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -9,7 +10,8 @@ import java.time.ZoneId
 
 /** SEUL lecteur des horloges du système (§15.1). Seul fichier Android de `time/`. */
 class AndroidClockSource(context: Context) : ClockSource {
-    private val resolver = context.applicationContext.contentResolver
+    private val app = context.applicationContext
+    private val resolver = app.contentResolver
 
     override fun read(): ClockReading {
         val api = Build.VERSION.SDK_INT
@@ -41,4 +43,17 @@ class AndroidClockSource(context: Context) : ClockSource {
     }
 
     override fun elapsedMs(): Long = SystemClock.elapsedRealtime()
+
+    /**
+     * Dernière mort du processus principal (minSdk 31 : `getHistoricalProcessExitReasons`), heure murale de l'événement convertie en
+     * elapsedRealtime avec UNE lecture des horloges ([read]). Les autres processus du paquet (ML Kit) sont écartés. Échec : null.
+     */
+    override fun lastDeathElapsedMs(): Long? = try {
+        val am = app.getSystemService(ActivityManager::class.java)
+        val main = app.applicationInfo.processName
+        val info = am?.getHistoricalProcessExitReasons(app.packageName, 0, 8)?.firstOrNull { it.processName == main }
+        info?.let { val r = read(); r.elapsedMs - (r.wallMs - it.timestamp) }
+    } catch (e: RuntimeException) {
+        null
+    }
 }

@@ -104,8 +104,9 @@ class ProgressValidationTest {
         // aujourd'hui avec l'appli à sa limite (pas encore bloquée) : non validé par la règle actuelle
         val atLimit = StatsData(mapOf(today to DayStats(perApp = mapOf(ig to h))))
         assertEquals(0L, StreakSource(atLimit, today, mapOf(ig to h), false, 0, 0).value(today))
-        // jour sans enregistrement après le premier jour de stats : validé (comme le calcul de la série)
-        assertEquals(1L, StreakSource(StatsData(mapOf(d(3) to DayStats(frozen = ok), today to DayStats())), today, emptyMap(), false, 4, 4).value(d(1)))
+        // jour sans enregistrement après le premier jour de stats : phase 4b (§16.3, Q35), SAUTÉ (« Pas de données »), plus validé
+        // (avant : 1)
+        assertEquals(0L, StreakSource(StatsData(mapOf(d(3) to DayStats(frozen = ok), today to DayStats())), today, emptyMap(), false, 4, 4).value(d(1)))
     }
 
     // ---- Agrégats : moyenne par jour des jours comptés comparée à la limite

@@ -86,10 +86,11 @@ class BlockActivity : ComponentActivity() {
         if (pkg != null) {
             Log.i("PushBlockA11y", "Défi réussi ($pkg) : cumul de cette appli à 0, grâce ${grace / 1000} s")
             val required = vm.required
+            val startDay = vm.startDay // P14 : jour du lancement (minuit passé pendant le défi = défi libre sans gain)
             // Attend la fin du chargement : un défi terminé pendant le chargement est compté après, une seule fois. Fermé ensuite
             // seulement (sinon le service relancerait le blocage d'une appli encore bloquée).
             lifecycleScope.launch {
-                withContext(NonCancellable) { UsageTracker.completeChallenge(pkg, grace, required) } // jamais perdu si l'activité est détruite
+                withContext(NonCancellable) { UsageTracker.completeChallenge(pkg, grace, required, startDay) } // jamais perdu si l'activité est détruite
                 finish()
             }
         } else {

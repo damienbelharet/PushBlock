@@ -14,6 +14,8 @@ Inspiration : la nouvelle appli Google Health / Fitbit (Material 3 Expressive). 
 - **Chiffres qui changent : `tnum`** (`fontFeatureSettings = "tnum"`, constante `TNUM`, `tnumStyle()`) sur tous les nombres animés (XP, minutes, pompes, compteurs, pourcentages, minuteur du joker) : tous les chiffres ont la même largeur, rien ne bouge autour. Vérifié sur les pixels (écart 0 px entre « 0 » et « 9 », aux 4 échelles).
 - Un bouton n'est jamais coupé : `PbPillButton` et les puces de contour grandissent en hauteur et passent sur 2 lignes centrées. Libellés de la barre du bas : échelle de police plafonnée à 1,85 (`NAV_LABEL_MAX_FONT_SCALE`). Noms d'applis : points de suspension acceptés, nom complet conservé pour TalkBack.
 - Compose + Material 3. Bord à bord (edge-to-edge), transitions animées entre onglets, retours haptiques légers sur les actions importantes.
+- **Un seul jour, celui de l'horloge de confiance** (`ClockState.today`, chantier horloge + série) : aucun écran ne lit la date du téléphone. Chaque jour a UN verdict (`home/DayVerdict.kt`) lu par la flamme, le record, Progrès, l'objectif de la semaine et l'XP : validé, raté (avec ses causes), **sauté**, hors série, aujourd'hui (en cours ou déjà raté).
+- **Jour sauté** (téléphone éteint, heure corrigée, trou d'historique d'avant la phase 4b) : ni compté ni cassant. Affiché « Pas de données » (Progrès, objectif de la semaine), jamais en rouge. **Jour non surveillé** (service coupé téléphone allumé : jour sans ligne, ou plus de 15 min sans surveillance) : raté, cause « PushBlock désactivé » (liste) / « PushBlock était désactivé » (phrase) ; l'Accueil n'affiche aucune cause (flamme à 0, phrase existante).
 
 ## Couleurs (tokens)
 
@@ -69,7 +71,7 @@ Onglet actif : icône **Filled** dans une pilule 60×32 dp `#004A77` (icône `#C
 7. (Carte « Temps restant » : voir 4.)
 8. **Objectifs** (titre 22 sp) : 3 cartes (fond `#1E1F20`, rayon 28 dp, padding 22 dp), texte à gauche, visuel à droite. Semaine = lundi → dimanche, remise à zéro **le lundi au vrai minuit** (le minuteur mémorise le lundi de départ et ne l'avance que dans la branche « vrai minuit » : horloge modifiée à la main = rien ne change, et la semaine ne recule jamais).
    - « 3 défis libres cette semaine » : cercles 3 · 2 · 1 (`#333537`, chiffres `#8E918F`) qui se remplissent en `#A8C7FA` ; = défis libres réussis cette semaine (DayStats.freeChallenges, plafond atteint compris).
-   - « 7 jours sous tes limites » : 7 barres arrondies 12×38 dp, `#A8C7FA` pour les jours réussis, « Encore N jours ». Jour réussi = même règle que la série (aucun défi ni joker, aucune appli à sa limite) ; aujourd'hui compte tant qu'il n'a pas échoué ; les jours d'avant la première statistique ne comptent pas.
+   - « 7 jours sous tes limites » : 7 barres arrondies 12×38 dp, `#A8C7FA` pour les jours réussis, « Encore N jours ». Jour réussi = même verdict que la série (aucun défi ni joker, aucune appli à sa limite, pas plus de 15 min sans surveillance) ; aujourd'hui compte tant qu'il n'a pas échoué ; jours sautés et jours d'avant le départ : « Pas de données ».
    - « 3 jours sans joker » : cercles 3 · 2 · 1, « N jours restants ». Jours d'affilée sans joker jusqu'à aujourd'hui, sans remonter avant le lundi.
    - Objectif atteint : le visuel devient le sceau vert de Google (cookie 12 crans `#34A853`, coche `#0D1F12`) et le sous-texte disparaît.
 9. Pas de FAB sur l'Accueil : « Défi libre » n'existe que comme bouton pilule (feuille de choix : voir « Défi libre » plus bas).

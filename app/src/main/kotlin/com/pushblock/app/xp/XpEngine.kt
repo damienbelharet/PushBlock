@@ -1,6 +1,9 @@
 package com.pushblock.app.xp
 
+import com.pushblock.app.home.DayFailure
+import com.pushblock.app.home.DayVerdict
 import com.pushblock.app.home.HomeLogic
+import com.pushblock.app.home.VerdictKind
 import com.pushblock.app.home.WeeklyGoals
 import com.pushblock.app.journey.Exercise
 import com.pushblock.app.progress.ObjectiveDayState
@@ -166,7 +169,8 @@ object XpEngine {
         ctx.stats.days.keys.sorted().forEach { day ->
             if (day < ctx.startDay || day >= ctx.today) return@forEach
             val f = ctx.stats.days.getValue(day).frozen ?: return@forEach
-            if (!f.validated || !f.hasEligibleApp) return@forEach
+            // Même verdict que la série (§16.3) : figé validé, coupure de 15 min au plus, jour pas hors série.
+            if (!f.hasEligibleApp || DayVerdict.of(ctx.stats, day, ctx.today, ctx.thresholdsMs, false).kind != VerdictKind.VALIDE) return@forEach
             if (!v.has(dayValidKey(day))) add(XpEntry(dayValidKey(day), day, atMs, XpSource.DAY_VALID, XpRules.DAY_VALID_XP))
             if (v.hasDayGoal(day) && !v.has(dayCompleteKey(day))) {
                 add(XpEntry(dayCompleteKey(day), day, atMs, XpSource.DAY_COMPLETE, XpRules.DAY_COMPLETE_XP))
@@ -178,7 +182,7 @@ object XpEngine {
         while (monday + 6 < ctx.today) {
             val key = weekKey(monday)
             val noJokerKey = weekNoJokerKey(monday)
-            if (!v.has(noJokerKey) && isWeekWithoutJoker(ctx.stats, monday)) {
+            if (!v.has(noJokerKey) && isWeekWithoutJoker(ctx.stats, monday, ctx.today)) {
                 add(XpEntry(noJokerKey, monday + 6, atMs, XpSource.WEEK_NO_JOKER, 0))
             }
             if (!v.has(key)) {
@@ -197,17 +201,38 @@ object XpEngine {
      * Semaine Lun–Dim [monday] entière sans joker : aucun joker sur les 7 jours, et au moins [XpRules.MIN_WEEK_DATA_DAYS] jours de données
      * figées dont une appli surveillée était éligible (un jour sans ligne ne compte pas comme « sans joker » à lui seul).
      */
-    fun isWeekWithoutJoker(stats: StatsData, monday: Long): Boolean {
+    fun isWeekWithoutJoker(stats: StatsData, monday: Long, today: Long = monday + 7): Boolean {
         val days = (monday..monday + 6)
         if (days.any { (stats.days[it]?.emergencies ?: 0) > 0 }) return false
-        return days.count { stats.days[it]?.frozen?.hasEligibleApp == true } >= XpRules.MIN_WEEK_DATA_DAYS
+        // Même verdict que la série (§16.3) : un jour hors série, sauté ou non surveillé (PushBlock désactivé) ne compte pas.
+        return days.count { d ->
+            stats.days[d]?.frozen?.hasEligibleApp == true && DayVerdict.of(stats, d, today, emptyMap(), false).let {
+                (it.kind == VerdictKind.VALIDE || it.kind == VerdictKind.RATE) && DayFailure.NotMonitored !in it.failures
+            }
+        } >= XpRules.MIN_WEEK_DATA_DAYS
     }
 
-    /** Série en cours pour les badges : jours >= départ, appli éligible requise ([XpContext.eligibleNow]). */
+    /**
+     * Série des badges (Q7, P15, Q36) : jours **clos** consécutifs validés dont la ligne figée a une appli éligible, à partir d'hier
+     * (aujourd'hui ne compte jamais : un badge tombe à la clôture). Un jour sauté est passé ; tout autre jour arrête. Jours >= départ,
+     * appli éligible requise maintenant ([XpContext.eligibleNow]). La flamme de l'Accueil garde [HomeLogic.streak] (aujourd'hui compris).
+     */
     fun streakOf(ctx: XpContext): Int {
         if (!ctx.eligibleNow) return 0
         val fresh = ctx.stats.copy(days = ctx.stats.days.filterKeys { it >= ctx.startDay })
-        return HomeLogic.streak(fresh, ctx.today, ctx.thresholdsMs, ctx.blockedNow)
+        val start = maxOf(DayVerdict.startOf(fresh, ctx.today), ctx.startDay)
+        var n = 0
+        var day = ctx.today - 1
+        while (day >= start) {
+            val v = DayVerdict.of(fresh, day, ctx.today, ctx.thresholdsMs, false)
+            when {
+                v.kind == VerdictKind.SAUTE -> Unit
+                v.kind == VerdictKind.VALIDE && fresh.days[day]?.frozen?.hasEligibleApp == true -> n++
+                else -> return n
+            }
+            day--
+        }
+        return n
     }
 
     /**
