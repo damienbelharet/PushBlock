@@ -12,11 +12,14 @@ import com.pushblock.app.time.TrustedAnchor
 import com.pushblock.app.usage.DayLimitsRepository
 import com.pushblock.app.usage.UsageStore
 import com.pushblock.app.usage.UsageTracker
+import com.pushblock.app.xp.XpDatabase
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.xp.journeyDataStore
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,8 +80,20 @@ abstract class Processus {
         DayLimitsRepository.resetForTest(ctx, clearDisk = true)
         UsageStore.clearForTest(ctx)
         ctx.journeyDataStore.edit { it.clear() }
+        clearXpLedger()
         XpRepository.resetForTest()
         ClockState.resetForTest()
+    }
+
+    /**
+     * Journal d'XP Room (`xp.db`) : sa base est gardée par [XpRepository] pour tout le processus de test (singleton), donc un test
+     * suivant de la même JVM retrouvait les entrées du précédent (même clé `pushups:<atMs>` quand deux tests datent un défi au même
+     * instant). Vidé ici (hors du fil principal : Room l'interdit).
+     */
+    private suspend fun clearXpLedger() {
+        val field = XpRepository::class.java.getDeclaredField("database").apply { isAccessible = true }
+        val db = field.get(XpRepository) as XpDatabase? ?: return
+        withContext(Dispatchers.IO) { db.clearAllTables() }
     }
 
     /** À appeler en tête du test, avec la première lecture des horloges. */
@@ -142,12 +157,17 @@ class OrdreStatsPuisAncreTest : Processus() {
  * Tué juste après minuit entre les stats et l'ancre, puis téléphone redémarré hors ligne (heure du téléphone fausse) : la borne basse est
  * encore la veille. Défi et XP retardés, jamais perdus ; aucune écriture sous un jour passé ; instants strictement croissants.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
-class TueApresMinuitRedemarrageHorsLigneTest : Processus() {
+abstract class TueApresMinuitRedemarrageHorsLigne : Processus() {
+    /** Jour d, fixe (ne dépend pas de la date réelle). */
+    protected abstract val d: Long
+
+    /** Horloge murale de l'XP (XpClock, jusqu'à la phase 4) : simulée, 3 jours après d, pour que les défis soient dans son passé. */
+    private fun xpClock() { XpRepository.clock = { at(d + 3, 12) } }
+
     @Test fun defi_et_xp_retardes_jamais_perdus() = runBlocking {
-        val d = daysAgo(2)
+        val d = d
         install(FakeClockSource(wallMs = at(d, 23, 59, 50), elapsedMs = 50_000_000L, bootCount = 7, zone = ZONE, networkMs = at(d, 23, 59, 50)))
+        xpClock()
         UsageTracker.ensureLoaded(ctx)
         UsageTracker.awaitWritesForTest()
         val before = UsageStore.load(ctx)!!
@@ -165,6 +185,7 @@ class TueApresMinuitRedemarrageHorsLigneTest : Processus() {
         fake.elapsedMs = 5_000L
         fake.networkMs = null
         fake.wallMs = 0L
+        xpClock() // kill() a remis l'horloge réelle de l'XP
         UsageTracker.ensureLoaded(ctx)
         XpRepository.flush()
         assertEquals("borne basse : encore la veille", d, ClockState.today.value)
@@ -185,6 +206,20 @@ class TueApresMinuitRedemarrageHorsLigneTest : Processus() {
         assertEquals("XP du défi retardé créditée une fois, sur son jour", 1, credited.size)
         assertEquals("défi compté une seule fois", 1, stats()[d + 1]?.challenges)
     }
+}
+
+/** Jour d = 15/06/2025. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class TueApresMinuitRedemarrageHorsLigneTest : TueApresMinuitRedemarrageHorsLigne() {
+    override val d = LocalDate.of(2025, 6, 15).toEpochDay()
+}
+
+/** Seconde date : d = 28/03/2026, d + 1 = jour du passage à l'heure d'été à Paris. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class TueApresMinuitRedemarrageHorsLigneAutreDateTest : TueApresMinuitRedemarrageHorsLigne() {
+    override val d = LocalDate.of(2026, 3, 28).toEpochDay()
 }
 
 /**
