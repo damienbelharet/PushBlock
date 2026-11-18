@@ -1,5 +1,6 @@
 package com.pushblock.app.journey
 
+import com.pushblock.app.time.ClockState
 import com.pushblock.app.xp.FrNumber
 import com.pushblock.app.xp.LevelRewards
 import com.pushblock.app.xp.Rank
@@ -20,11 +21,18 @@ object JourneyDates {
     /** « 12 oct. 2026 » ; « » pour une date inconnue ([UNKNOWN_DAY]). */
     fun label(epochDay: Long): String = if (epochDay == UNKNOWN_DAY) "" else LocalDate.ofEpochDay(epochDay).format(FORMAT)
 
-    /** « 30 oct. » (l'année s'ajoute si elle n'est pas [thisYear]) ; null pour une date inconnue. */
-    fun short(epochDay: Long?, thisYear: Int = LocalDate.now().year): String? = epochDay?.takeIf { it != UNKNOWN_DAY }?.let {
+    /**
+     * « 30 oct. » (l'année s'ajoute si elle n'est pas [thisYear]) ; null pour une date inconnue. Année en cours = celle du jour de
+     * confiance ([ClockState.today], phase 4a : plus aucune lecture de l'horloge du téléphone) ; inconnue (avant le premier avancement) :
+     * pas d'année ajoutée.
+     */
+    fun short(epochDay: Long?, thisYear: Int? = trustedYear()): String? = epochDay?.takeIf { it != UNKNOWN_DAY }?.let {
         val d = LocalDate.ofEpochDay(it)
-        if (d.year == thisYear) d.format(SHORT) else d.format(FORMAT)
+        if (thisYear == null || d.year == thisYear) d.format(SHORT) else d.format(FORMAT)
     }
+
+    /** Année du jour de confiance, null avant le premier avancement de l'horloge. */
+    private fun trustedYear(): Int? = ClockState.today.value?.let { LocalDate.ofEpochDay(it).year }
 
     /** « 12 octobre » pour TalkBack ; null pour une date inconnue. */
     fun spoken(epochDay: Long?): String? = epochDay?.takeIf { it != UNKNOWN_DAY }?.let { LocalDate.ofEpochDay(it).format(LONG) }

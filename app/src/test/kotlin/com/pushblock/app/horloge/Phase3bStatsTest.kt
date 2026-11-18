@@ -102,8 +102,12 @@ class CorrectionStatsTest {
         // Même après relecture du disque (clé et jours provisoires vides dans la même écriture).
         val reread = StatsBook(
             StatsData.decode(once.data.encode()),
-            StatsMeta.decode(once.meta.encodeProvisionalDays(), once.meta.encodeProvisionalLimits(), once.meta.correctionDone, once.meta.encodeCrossed()),
+            StatsMeta.decode(
+                once.meta.encodeProvisionalDays(), once.meta.encodeProvisionalLimits(), once.meta.correctionDone, once.meta.encodeCrossed(),
+                once.meta.confirmedFrom?.toString(), // phase 4a : confirmed_from, même écriture
+            ),
         )
+        assertEquals(p - 3, reread.meta.confirmedFrom)
         assertEquals(reread, reread.endProvisional(correction(p + 2, p - 3)))
         assertEquals(once.meta.provisionalLimits, reread.meta.provisionalLimits)
     }

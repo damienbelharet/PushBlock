@@ -43,6 +43,8 @@ private class LedgerEnPanne : XpLedgerStore {
     override suspend fun credit(entries: List<XpEntry>): List<XpEntry> =
         if (fail) throw java.io.IOException("écriture impossible") else inner.credit(entries)
     override suspend fun clear() = inner.clear()
+    override suspend fun shiftDays(delta: Long, marker: XpEntry) =
+        if (fail) throw java.io.IOException("écriture impossible") else inner.shiftDays(delta, marker)
 }
 
 private val appCtx get() = ApplicationProvider.getApplicationContext<Context>()
@@ -122,7 +124,7 @@ class Q9PlancherTest {
     @Test fun q9_xp_relue_jamais_sous_le_plus_haut_total_publie() = runBlocking {
         val ledger = InMemoryXpLedger()
         XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger)
-        XpRepository.debugAddXp(appCtx, 500, 600)
+        XpRepository.debugAddXp(appCtx, 500, 600, Long.MIN_VALUE)
         XpRepository.flush()
         assertEquals(500, XpRepository.state.value.totalXp)
 
@@ -184,6 +186,7 @@ private class LedgerEchecs(var failures: Int = 0) : XpLedgerStore {
         return inner.credit(entries)
     }
     override suspend fun clear() = inner.clear()
+    override suspend fun shiftDays(delta: Long, marker: XpEntry) = inner.shiftDays(delta, marker)
 }
 
 /**
@@ -201,7 +204,7 @@ class ChargementUneEcritureTest {
         val now = System.currentTimeMillis()
         val stats = StatsData(mapOf(600L to DayStats(freeChallenges = 1, freePushUps = 30, pushUps = 30, challengeLog = listOf(ChallengeEntry(now, 30)))))
         XpRepository.ensureLoaded(appCtx, today = 600, ledger = ledger)
-        XpRepository.debugAddXp(appCtx, 440, 600)
+        XpRepository.debugAddXp(appCtx, 440, 600, Long.MIN_VALUE)
         XpRepository.recordChallenge(appCtx, free = true, reps = 30, atMs = now, inputs = inputs(stats = stats)) // 60 + badge 25
         XpRepository.flush()
         val floor = XpRepository.state.value.totalXp
@@ -269,5 +272,10 @@ class P18OrdreEcrituresTest {
         order.clear()
         runCatching { UsageTracker.persistInOrder({ error("stats en échec") }, { order += "minuteur" }) }
         assertTrue("minuteur non écrit après un échec des stats", order.isEmpty())
+
+        // Phase 4a (§16.2) : fin du jour provisoire de l'XP entre les deux (stats → XP → minuteur + ancre).
+        order.clear()
+        UsageTracker.persistInOrder({ order += "stats" }, { order += "minuteur" }, { order += "xp" })
+        assertEquals(listOf("stats", "xp", "minuteur"), order)
     }
 }

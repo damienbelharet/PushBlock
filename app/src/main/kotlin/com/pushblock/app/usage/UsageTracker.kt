@@ -20,6 +20,7 @@ import com.pushblock.app.time.TrustedAnchor
 import com.pushblock.app.time.TrustedClock
 import com.pushblock.app.time.TrustedTime
 import com.pushblock.app.xp.AppEligibility
+import com.pushblock.app.xp.ProvisionalEnd
 import com.pushblock.app.xp.XpInputs
 import com.pushblock.app.xp.XpRepository
 import java.util.concurrent.ConcurrentHashMap
@@ -147,6 +148,9 @@ object UsageTracker {
     private var lastFrozenDay = Long.MIN_VALUE
     private var deferred = StatsData()
 
+    /** Une fin de jour provisoire vient d'être appliquée à l'XP : la sauvegarde suivante est forcée (elle l'écrit, §16.2). */
+    private var xpEndToSave = false
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val saveLock = Mutex()
@@ -166,6 +170,7 @@ object UsageTracker {
         screenTimeUnsaved = false
         lastFrozenDay = Long.MIN_VALUE
         deferred = StatsData()
+        xpEndToSave = false
         _state.value = UsageState()
     }
 
@@ -187,8 +192,18 @@ object UsageTracker {
         ClockState.publish(driver.last!!, m)
         // Stats sous le moment (phase 3b) : jour provisoire, correction, plage enjambée, heure et fuseau des écritures qui suivent.
         StatsRepository.onMoment(m)
+        // Phase 4a (§16.2) : fin du jour provisoire appliquée à l'XP en mémoire (sous le verrou de l'XP, avant toute décision) ; elle
+        // est écrite par la sauvegarde qui suit, après les stats.
+        if (!m.provisional) {
+            val meta = StatsRepository.meta()
+            val cf = meta.confirmedFrom
+            if (cf != null && XpRepository.onProvisionalEnd(ProvisionalEnd(cf, meta.correctionDone))) xpEndToSave = true
+        }
         return m
     }
+
+    /** Heure de confiance du dernier avancement (instant des bonus d'XP) ; [Long.MIN_VALUE] avant le premier. */
+    private fun trustedNowMs(): Long = driver.last?.nowMs ?: Long.MIN_VALUE
 
     /** Jour de confiance, pour les ÉCRITURES (stats, limites, XP). Erreur s'il n'y a pas encore eu d'avancement : jamais de repli. */
     internal fun trustedDay(): Long = driver.last?.day ?: error("jour de confiance demandé avant le premier avancement de l'horloge")
@@ -217,7 +232,7 @@ object UsageTracker {
         StatsRepository.ensureLoaded(ctx, m0)
         DayLimitsRepository.ensureLoaded(ctx)
         SettingsRepository.readDisk(ctx)
-        synchronized(lock) {
+        val firstSave = synchronized(lock) {
             if (loaded) return
             // Premier lancement des réglages : reprise des valeurs déjà utilisées (minuteur et défi).
             val block = BlockSettings.config.value
@@ -244,11 +259,17 @@ object UsageTracker {
             // Ancre (et grâce migrée) écrites tout de suite : une migration n'est faite qu'une fois.
             save(ctx, m)
         }
-        // XP : journal chargé (premier lancement : départ propre ; défis des stats absents du journal rattrapés, plancher d'XP),
-        // puis rattrapage des jours clos pendant que l'appli ne tournait pas.
+        // Stats sur le disque AVANT le chargement de l'XP : une fin de jour provisoire (correction_done) n'est jamais écrite dans Room
+        // avant les stats (§16.2, ordre stats → XP → ancre).
+        firstSave.join()
+        // XP : journal chargé (premier lancement : départ propre ; fin du jour provisoire ; défis des stats absents du journal
+        // rattrapés, plancher d'XP), puis rattrapage des jours clos pendant que l'appli ne tournait pas.
         val today = trustedDay()
         val stats = StatsRepository.data.value
-        XpRepository.ensureLoaded(ctx, today, stats = stats)
+        val provisional = driver.last?.provisional == true
+        XpRepository.ensureLoaded(ctx, today, stats = stats, provisional = provisional) {
+            StatsRepository.meta().let { meta -> meta.confirmedFrom?.let { ProvisionalEnd(it, meta.correctionDone) } }
+        }
         // Lignes d'un jour encore « à venir » pour l'ancre relue (processus tué entre les stats et l'ancre juste après minuit, §15.9) :
         // leurs défis sont rattrapés quand le jour de confiance atteint ce jour (retardés, jamais perdus).
         synchronized(lock) { deferred = StatsData(stats.days.filterKeys { it > today }) }
@@ -309,6 +330,7 @@ object UsageTracker {
         return XpInputs(
             StatsRepository.data.value, today, effectiveThresholds(s, today), s.anyBlocked,
             SettingsRepository.state.value.active.dailyGoal, eligibleNow = AppEligibility.eligibleAmong(s.usage.keys).isNotEmpty(),
+            nowMs = trustedNowMs(),
         )
     }
 
@@ -484,8 +506,9 @@ object UsageTracker {
      * le défi est dans les stats (pompes et jour raté gardés, XP rattrapée au chargement par [XpRepository.ensureLoaded]) mais pas
      * dans le minuteur (appli encore bloquée : défi à refaire). L'inverse (appli débloquée, défi absent des stats) n'est plus possible.
      */
-    internal suspend fun persistInOrder(stats: suspend () -> Unit, timer: suspend () -> Unit) {
+    internal suspend fun persistInOrder(stats: suspend () -> Unit, timer: suspend () -> Unit, xp: suspend () -> Unit = {}) {
         stats()
+        xp() // phase 4a : fin du jour provisoire de l'XP, après les stats (correction_done) et avant l'ancre (§16.2)
         timer()
     }
 
@@ -494,16 +517,22 @@ object UsageTracker {
      * ([saveLock], équitable) : la file à un thread ne suffit pas, une sauvegarde suspendue dans son `edit` laissait passer la suivante,
      * et l'instantané le plus ancien pouvait être écrit en dernier (trouvé en phase 3b).
      */
-    private fun save(ctx: Context, m: Moment) {
+    private fun save(ctx: Context, m: Moment): Job {
         lastSaveElapsedMs = m.elapsedMs
         screenTimeUnsaved = false
+        xpEndToSave = false
         val snapshot = timer.snapshot().copy(anchor = driver.anchor?.encode())
-        launchSave({ StatsRepository.flush(ctx) }, { UsageStore.save(ctx, snapshot) })
+        return launchSave({ StatsRepository.flush(ctx) }, { UsageStore.save(ctx, snapshot) })
     }
 
-    /** Lance une sauvegarde (stats puis minuteur + ancre) dans la file, une à la fois sous [saveLock]. Testée par `SaveLockTest`. */
-    internal fun launchSave(stats: suspend () -> Unit, timer: suspend () -> Unit): Job =
-        ioScope.launch { saveLock.withLock { persistInOrder(stats, timer) } }
+    /**
+     * Lance une sauvegarde dans la file, une à la fois sous [saveLock] : stats, puis fin du jour provisoire de l'XP
+     * ([XpRepository.writeCorrection], une tentative, sans effet s'il n'y a rien en attente), puis minuteur + ancre (§16.2).
+     * Testée par `SaveLockTest` et `VerrousCorrectionTest`.
+     */
+    internal fun launchSave(
+        stats: suspend () -> Unit, timer: suspend () -> Unit, xp: suspend () -> Unit = { XpRepository.writeCorrection() },
+    ): Job = ioScope.launch { saveLock.withLock { persistInOrder(stats, timer, xp) } }
 
     /** Opération des outils développeur : sans effet avant la fin du chargement. */
     private fun mutateLoaded(save: Boolean = false, op: (Moment) -> Unit) = mutate(save) { m -> if (m != null) op(m) }
@@ -530,7 +559,7 @@ object UsageTracker {
             val stopped = wasCounting && !s.counting
             // Temps d'écran : sauvegardé à l'arrêt du comptage, ou au plus toutes les 10 s à l'occasion d'un événement (pas de tick dédié).
             val screenStopped = wasTiming && !screenTime.counting
-            if (shouldSave(save, m, wasBlocked, s.blocked, stopped || screenStopped, s.counting || screenTimeUnsaved, lastSaveElapsedMs)) {
+            if (shouldSave(save || xpEndToSave, m, wasBlocked, s.blocked, stopped || screenStopped, s.counting || screenTimeUnsaved, lastSaveElapsedMs)) {
                 val ctx = appContext ?: return
                 save(ctx, m)
             }

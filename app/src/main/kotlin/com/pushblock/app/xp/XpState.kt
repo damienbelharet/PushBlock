@@ -1,8 +1,6 @@
 package com.pushblock.app.xp
 
 import com.pushblock.app.home.LevelProgress
-import java.time.Instant
-import java.time.ZoneId
 
 /**
  * État dérivé du journal (jamais stocké) : XP totale, niveau, pompes à vie, date d'obtention des niveaux et des badges.
@@ -41,7 +39,8 @@ data class XpState(
     fun withStreak(value: Int): XpState = if (value == streak) this else copy(streak = value)
 
     companion object {
-        fun from(entries: List<XpEntry>, zone: ZoneId = ZoneId.systemDefault()): XpState {
+        /** Jour d'un niveau = champ [XpEntry.day] de l'entrée qui le fait atteindre (jour de confiance, décalé par une correction). */
+        fun from(entries: List<XpEntry>): XpState {
             var total = 0
             var pushUps = 0
             var level = 1
@@ -53,8 +52,7 @@ data class XpState(
                 if (e.source == XpSource.BADGE) BadgeFamilies.parse(e.key)?.let { tiers.putIfAbsent(it, e.day) }
                 val reached = XpCurve.levelOf(total)
                 if (reached > level) {
-                    val day = Instant.ofEpochMilli(e.atMs).atZone(zone).toLocalDate().toEpochDay()
-                    for (l in level + 1..reached) levels[l] = day
+                    for (l in level + 1..reached) levels[l] = e.day
                     level = reached
                 }
             }

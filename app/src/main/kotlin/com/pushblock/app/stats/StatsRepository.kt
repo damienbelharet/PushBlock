@@ -32,6 +32,7 @@ object StatsRepository {
     private val PROVISIONAL_LIMITS = stringPreferencesKey("provisional_limits")
     private val CORRECTION_DONE = stringPreferencesKey("correction_done")
     private val CROSSED = stringPreferencesKey("crossed")
+    private val CONFIRMED_FROM = stringPreferencesKey("confirmed_from")
 
     private val lock = Any()
     private var book = StatsBook()
@@ -85,7 +86,7 @@ object StatsRepository {
             val p = context.applicationContext.statsDataStore.data.first()
             val disk = StatsBook(
                 StatsData.decode(p[KEY].orEmpty()),
-                StatsMeta.decode(p[PROVISIONAL_DAYS], p[PROVISIONAL_LIMITS], p[CORRECTION_DONE], p[CROSSED]),
+                StatsMeta.decode(p[PROVISIONAL_DAYS], p[PROVISIONAL_LIMITS], p[CORRECTION_DONE], p[CROSSED], p[CONFIRMED_FROM]),
             )
             synchronized(lock) { commitLoaded(disk.mergedWith(book)) }
             loaded = true
@@ -106,8 +107,9 @@ object StatsRepository {
         current = m
         var b = book
         m.dayChange?.let { b = b.noteCrossed(it) }
+        if (m.provisional) b = b.markProvisional(m.day)
         if (!m.provisional && (b.meta.provisionalDays.isNotEmpty() || m.dayChange?.cause == DayCause.CORRECTION)) {
-            b = b.endProvisional(m.dayChange) { d -> Log.w(TAG, "correction : jour clos $d laissé en place (cas impossible)") }
+            b = b.endProvisional(m.dayChange, m.day) { d -> Log.w(TAG, "correction : jour clos $d laissé en place (cas impossible)") }
         }
         commit(b)
     }
@@ -178,6 +180,7 @@ object StatsRepository {
             put(it, PROVISIONAL_LIMITS, b.meta.encodeProvisionalLimits())
             put(it, CORRECTION_DONE, b.meta.correctionDone.orEmpty())
             put(it, CROSSED, b.meta.encodeCrossed())
+            put(it, CONFIRMED_FROM, b.meta.confirmedFrom?.toString().orEmpty())
         }
     }
 

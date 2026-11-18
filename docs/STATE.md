@@ -40,13 +40,14 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - **Test corrigé le 18/11** : `TueApresMinuitRedemarrageHorsLigneTest` échouait après `OrdreStatsPuisAncreTest` dans la même JVM (défaut du TEST, déjà présent à `eaedda5`) : même clé `pushups:<d+1 00:00:10>` et journal Room `xp.db` jamais vidé (`XpRepository.database`, singleton). `Processus.wipe()` vide maintenant le journal Room ; le test est sur jours fixes (15/06/2025 et 28/03/2026, classe `…AutreDateTest`) avec une horloge d'XP simulée. Lot `horloge/` + `usage/` : 148 tests, 0 échec, 7 ignorés.
   - **Téléphone le 18/11 (service DEV désactivé, police ×1,3)** : après installation, Android relance l'appli seul ; elle s'ouvre sur l'écran « Service d'accessibilité / Pas encore autorisé » (première image complète, ≈ 4 s après le nouveau processus). Après la croix, la PREMIÈRE image de l'Accueil est déjà remplie (cascade au départ), 0 image vide, sur 2 essais ; cascade jouée une fois, pas rejouée au retour d'onglet. Jour affiché = mercredi 18/11, série 1, record 5 j. Service resté désactivé après les 2 installations. Limite : le cas « Accueil en premier écran juste après un démarrage à froid » n'existe pas service coupé (l'horloge avait déjà avancé quand l'Accueil s'est affiché). Références `docs/ref/horloge/telephone_3b/`.
   - Tests : `horloge/Phase3bStatsTest.kt` (purs : `CorrectionStatsTest`, `ProvisionalFreezeTest`, `CrossedRangeTest`, instants), `Phase3bChargementTest.kt` (Robolectric, processus tué/relancé : ordre, tué après minuit hors ligne, XP figée, P5 A/B, P17, +400 jours provisoire), `Phase3bAccueilTest.kt` (flamme et record, vu rouge sur la 3a : série 8 écrite), `SourceHorlogeTest.kt` (§15.6, 23 exceptions à nombre exact).
-- **Phase 4 : plan détaillé au §16, corrigé le 18/11 après relecture Damien + Gemini (décisions Q34 à Q42 au §12), EN ATTENTE DE VALIDATION des corrections, aucun code.** Points clés :
-  - `XpClock` supprimé, plus aucun refus global ; instants des bonus = heure de confiance.
-  - Entrées d'XP du jour provisoire décalées en place (champ `day`, marqueur Room, ordre stats → XP → ancre, étape 0 de `ensureLoaded` avant tout rattrapage) ; `confirmed_from` = jour du premier moment confirmé (jours provisoires décalés = hors série) ; clé `day_goal:<iso>@<atMs>` sans collision ; ordre des verrous prouvé ; Room en échec : une tentative par sauvegarde, relance plafonnée à 30 s.
-  - Verdict unique d'un jour (`DayVerdict`) : sauté tiré de `crossed`, raté `NotMonitored` (sans ligne, ou coupure du service > 15 min, Q41) ; `gaps_known_from` = lendemain de la mise à jour (Q42).
-  - Badges de série sur les jours clos éligibles ; P14 (`startDay < today` seul), P15, P16.
-  - Découpage 4a (XP) puis 4b (série, semaine, coupures ; captures « PushBlock désactivé » ×1,0 à ×2,0 à l'ARRÊT).
-- **Prochaine étape : validation des corrections du §16 par Damien, puis 4a.**
+- **Phase 4 : plan du §16 VALIDÉ par Damien le 18/11** (décisions Q34 à Q42 au §12 ; ajouts du 18/11 : déconnexion du service notée dans `watch`, chargements dans le tableau des verrous, Accueil sans nouveau texte quand la coupure dépasse 15 min).
+- **Phase 4a codée le 18/11, EN ATTENTE DE VALIDATION** (§16.1, §16.2) :
+  - `xp/XpClock.kt` supprimé, plus aucun refus ; jour = `XpInputs.today`, instant des bonus = `max(XpInputs.nowMs, dernier + 1)` ; repère `xp_high_water_ms` effacé ; jour d'un niveau = `day` de l'entrée ; année du Parcours = jour de confiance.
+  - Fin du jour provisoire : `confirmed_from` (stats), `xp_start_provisional` (journey), `XpRepository.onProvisionalEnd` (mémoire) → `writeCorrection` (2ᵉ étape de `launchSave`, stats → XP → ancre), `XpLedgerStore.shiftDays` (transaction Room + marqueur `correction:`), étape 0 de `load`, relance 1 s → 30 s.
+  - `day_goal:<iso>@<atMs>` + `XpLedgerView.hasDayGoal(day)`.
+  - Tests vus rouges avant la correction : P6 A, P6 B (`XpSousReculTest`), `XpRepositoryMigrationTest` inversé, `ReculSousLaVeilleXpTest`, P19. Nouveaux tests (`horloge/Phase4aCorrectionTest.kt`, `Phase4aXpTest.kt`) contrôlés en cassant volontairement le code (étape 0, décalage en mémoire, ancienne clé `day_goal`) : ils échouent.
+  - Reporté en 4b : « série 1 à la fin de R » (verdict d'un jour).
+- **Prochaine étape : validation de la 4a par Damien, puis 4b.**
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -56,6 +57,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Branche et tests
 - Branche `ui-5c`. Pas de commit par Claude.
+- Phase 4a (18/11) : lot `horloge/` + `xp/` **175 tests, 0 échec, 6 ignorés** (P3 ×2, P10, P8 ×3) ; `parcours/` + `levelup/` 207 tests, 0 échec ; tests recompilés. Pas de suite complète (prévue à l'ARRÊT de la 4b).
 - Dernière suite complète : **1222 tests, 0 échec, 7 ignorés** (phase 0 des phases 4 et 5) (17/11/2026, fin de la 3b, 5 min 31 s ; mémoire disponible minimale 1 431 Mo, pic du processus de test 1,9 Go). Toujours via `/suite-tests`. Captures comparées au pixel par `docs/ref/tools/compare_captures.py` (rapport `app/build/comparaison_captures_3b.txt`, copie de référence `app/build/ref_avant_3b/`).
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.

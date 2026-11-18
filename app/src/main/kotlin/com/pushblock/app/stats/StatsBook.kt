@@ -12,19 +12,23 @@ data class CrossedRange(val first: Long, val last: Long, val skipped: Boolean)
  * - [provisionalDays] : jours écrits pendant le jour provisoire d'une installation neuve (seuls jours décalés par une `CORRECTION`) ;
  * - [provisionalLimits] : limites de début de journée de chaque jour provisoire (`day_limits` n'est pas touché pendant ce temps) ;
  * - [correctionDone] : clé d'idempotence de la correction, « <from>><to> » ;
- * - [crossed] : plages de jours enjambés (écrites seulement en phase 3, Q29).
+ * - [crossed] : plages de jours enjambés (écrites seulement en phase 3, Q29) ;
+ * - [confirmedFrom] : premier jour confirmé (jour de confiance du premier moment non provisoire), posé une seule fois et seulement
+ *   s'il y a eu un jour provisoire (PLAN_horloge_serie.md §16.2).
  */
 data class StatsMeta(
     val provisionalDays: Set<Long> = emptySet(),
     val provisionalLimits: Map<Long, Map<String, Long>> = emptyMap(),
     val correctionDone: String? = null,
     val crossed: List<CrossedRange> = emptyList(),
+    val confirmedFrom: Long? = null,
 ) {
     fun mergedWith(o: StatsMeta) = StatsMeta(
         provisionalDays + o.provisionalDays,
         o.provisionalLimits + provisionalLimits, // ce côté-ci d'abord
         correctionDone ?: o.correctionDone,
         (crossed + o.crossed).distinct(),
+        confirmedFrom ?: o.confirmedFrom,
     )
 
     fun encodeProvisionalDays(): String = provisionalDays.sorted().joinToString(",")
@@ -34,7 +38,7 @@ data class StatsMeta(
 
     companion object {
         /** Textes illisibles ignorés (morceau par morceau). */
-        fun decode(days: String?, limits: String?, correction: String?, crossed: String?) = StatsMeta(
+        fun decode(days: String?, limits: String?, correction: String?, crossed: String?, confirmedFrom: String? = null) = StatsMeta(
             days.orEmpty().split(',').mapNotNull { it.toLongOrNull() }.toSet(),
             limits.orEmpty().split(';').mapNotNull { e ->
                 val i = e.indexOf(':')
@@ -52,6 +56,7 @@ data class StatsMeta(
                 val b = range.substring(dash + 1).toLongOrNull()
                 if (a == null || b == null) null else CrossedRange(a, b, e.substring(c + 1) == "sauté")
             },
+            confirmedFrom?.toLongOrNull(),
         )
     }
 }
@@ -94,13 +99,16 @@ data class StatsBook(val data: StatsData = StatsData(), val meta: StatsMeta = St
      * Sans correction (REBOOT en avant, Q22 révisée) : les lignes restent sur leur jour. Dans tous les cas, [StatsMeta.provisionalDays]
      * est vidé dans le même objet.
      */
-    fun endProvisional(correction: DayChange?, onClosedDay: (Long) -> Unit = {}): StatsBook {
+    fun endProvisional(correction: DayChange?, confirmedDay: Long? = correction?.to, onClosedDay: (Long) -> Unit = {}): StatsBook {
+        // Premier jour confirmé (§16.2, [confirmedDay] = jour du premier moment non provisoire) : posé une seule fois, jamais réécrit.
+        val confirmed = meta.confirmedFrom ?: confirmedDay
         if (correction == null || correction.cause != DayCause.CORRECTION) {
-            return if (meta.provisionalDays.isEmpty()) this else copy(meta = meta.copy(provisionalDays = emptySet()))
+            return if (meta.provisionalDays.isEmpty() && meta.confirmedFrom == confirmed) this
+            else copy(meta = meta.copy(provisionalDays = emptySet(), confirmedFrom = confirmed))
         }
         val key = "${correction.from}>${correction.to}"
         if (meta.correctionDone == key || meta.provisionalDays.isEmpty()) {
-            return copy(meta = meta.copy(provisionalDays = emptySet(), correctionDone = meta.correctionDone ?: key))
+            return copy(meta = meta.copy(provisionalDays = emptySet(), correctionDone = meta.correctionDone ?: key, confirmedFrom = confirmed))
         }
         val delta = correction.to - correction.from
         val copy = data.days // copie prise avant : tout est calculé depuis elle
@@ -116,9 +124,16 @@ data class StatsBook(val data: StatsData = StatsData(), val meta: StatsMeta = St
         }
         return StatsBook(
             kept.mergedWith(shifted),
-            meta.copy(provisionalDays = emptySet(), provisionalLimits = limits, correctionDone = key),
+            meta.copy(provisionalDays = emptySet(), provisionalLimits = limits, correctionDone = key, confirmedFrom = confirmed),
         )
     }
+
+    /**
+     * Moment provisoire : son jour est noté dans [StatsMeta.provisionalDays] même sans écriture (sinon un jour provisoire sans aucune
+     * donnée ne laisserait pas de trace, et [StatsMeta.confirmedFrom] ne serait jamais posé). Une ligne absente n'est jamais décalée.
+     */
+    fun markProvisional(day: Long): StatsBook =
+        if (day in meta.provisionalDays) this else copy(meta = meta.copy(provisionalDays = meta.provisionalDays + day))
 
     /**
      * Clôture des jours < [today] avec les limites de CHAQUE jour ([appLimitsFor]) ; les limites provisoires des jours clos sont

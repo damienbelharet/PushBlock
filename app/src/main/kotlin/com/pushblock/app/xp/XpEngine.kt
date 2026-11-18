@@ -39,8 +39,24 @@ data class XpResult(val entries: List<XpEntry>, val gain: XpGain? = null)
 /** Lecture du journal (liste en mémoire) : tout ce que les règles demandent à savoir de ce qui est déjà crédité. */
 class XpLedgerView(val entries: List<XpEntry>) {
     private val keys: Set<String> = entries.mapTo(HashSet()) { it.key }
+    private val dayGoalDays: Set<Long> = entries.mapNotNullTo(HashSet()) { if (it.source == XpSource.DAY_GOAL) it.day else null }
 
     fun has(key: String): Boolean = key in keys
+
+    /**
+     * Objectif de pompes déjà crédité ce jour ? Lit le champ [XpEntry.day] des entrées `DAY_GOAL`, **jamais** la date contenue dans la
+     * clé : après la correction d'un jour provisoire, une entrée garde sa clé mais change de jour (PLAN_horloge_serie.md §16.2).
+     */
+    fun hasDayGoal(day: Long): Boolean = day in dayGoalDays
+
+    /** Plus grand instant du journal (0 s'il est vide) : une nouvelle entrée prend au moins cet instant + 1 (§16.1). */
+    val lastAtMs: Long = entries.maxOfOrNull { it.atMs } ?: 0L
+
+    /** Instant d'une nouvelle entrée décidée à l'heure de confiance [nowMs] : strictement après tout le journal. */
+    fun nextAtMs(nowMs: Long): Long = maxOf(nowMs, lastAtMs + 1)
+
+    /** Correction d'un jour provisoire déjà appliquée (marqueur `correction:` présent) : une seule par installation. */
+    val hasCorrection: Boolean get() = entries.any { it.source == XpSource.CORRECTION }
 
     /** XP brute du jour : répétitions de tous les exercices et de tous les défis × XP de l'exercice. */
     fun rawXpOfDay(day: Long): Int =
@@ -76,7 +92,12 @@ object XpEngine {
     fun iso(day: Long): String = LocalDate.ofEpochDay(day).toString()
 
     fun pushUpsKey(atMs: Long) = "pushups:$atMs"
-    fun dayGoalKey(day: Long) = "day_goal:${iso(day)}"
+    /**
+     * Clé d'un objectif de pompes crédité à l'instant [atMs] (§16.2) : `day_goal:<jour>@<instant>`. L'instant est strictement plus grand
+     * que tout le journal ([XpLedgerView.nextAtMs]) : la clé n'existe jamais déjà, même après le décalage d'un jour provisoire (les
+     * anciennes clés `day_goal:<jour>` n'ont pas de `@`). Le « une fois par jour » est tenu par [XpLedgerView.hasDayGoal].
+     */
+    fun dayGoalKey(day: Long, atMs: Long) = "day_goal:${iso(day)}@$atMs"
     fun dayValidKey(day: Long) = "day_valid:${iso(day)}"
     fun dayCompleteKey(day: Long) = "day_complete:${iso(day)}"
     fun weekKey(monday: Long) = "week_under_limits:${iso(monday)}"
@@ -122,12 +143,12 @@ object XpEngine {
      * l'objectif actuel, **à condition que ce seuil vaille au moins [XpRules.MIN_GOAL_FOR_BONUS] pompes**.
      */
     fun dayGoal(view: XpLedgerView, ctx: XpContext, atMs: Long): XpEntry? {
-        val key = dayGoalKey(ctx.today)
-        if (view.has(key)) return null
+        if (view.hasDayGoal(ctx.today)) return null
         val threshold = maxOf(ctx.goalAtDayStart ?: ctx.dailyGoal, ctx.dailyGoal)
         if (threshold < XpRules.MIN_GOAL_FOR_BONUS) return null
         if (!HomeLogic.goalReached(view.pushUpsOfDay(ctx.today), threshold)) return null
-        return XpEntry(key, ctx.today, atMs, XpSource.DAY_GOAL, XpRules.DAY_GOAL_XP)
+        val t = view.nextAtMs(atMs)
+        return XpEntry(dayGoalKey(ctx.today, t), ctx.today, t, XpSource.DAY_GOAL, XpRules.DAY_GOAL_XP)
     }
 
     /**
@@ -147,7 +168,7 @@ object XpEngine {
             val f = ctx.stats.days.getValue(day).frozen ?: return@forEach
             if (!f.validated || !f.hasEligibleApp) return@forEach
             if (!v.has(dayValidKey(day))) add(XpEntry(dayValidKey(day), day, atMs, XpSource.DAY_VALID, XpRules.DAY_VALID_XP))
-            if (v.has(dayGoalKey(day)) && !v.has(dayCompleteKey(day))) {
+            if (v.hasDayGoal(day) && !v.has(dayCompleteKey(day))) {
                 add(XpEntry(dayCompleteKey(day), day, atMs, XpSource.DAY_COMPLETE, XpRules.DAY_COMPLETE_XP))
             }
         }

@@ -7,8 +7,9 @@ import com.pushblock.app.stats.StatsData
 /**
  * Reconstruction de l'XP depuis l'historique des statistiques (outil développeur) et rattrapage au chargement des défis présents dans
  * les statistiques mais absents du journal ([missingChallenges], P9 du chantier horloge + série).
- * Produit **les mêmes clés** que le direct (`pushups:<atMs>`, `day_goal:<jour>`, `day_valid:<jour>`, `week_under_limits:<lundi>`),
- * donc l'insérer dans un journal vivant est sans effet sur ce qui s'y trouve déjà.
+ * Produit **les mêmes clés** que le direct (`pushups:<atMs>`, `day_valid:<jour>`, `week_under_limits:<lundi>`), donc l'insérer dans un
+ * journal vivant est sans effet sur ce qui s'y trouve déjà ; l'objectif de pompes (`day_goal:<jour>@<instant>`, clé toujours neuve) est
+ * tenu une fois par jour par [XpLedgerView.hasDayGoal].
  *
  * P20 : le calcul part du **journal réel** ([ledger]) et non d'un journal vide : le dégressif et le plafond d'un défi rattrapé tiennent
  * compte de l'XP déjà créditée ce jour-là (y compris des défis absents des statistiques), et rien de ce qui est déjà au journal n'est reproposé.
@@ -19,9 +20,9 @@ import com.pushblock.app.stats.StatsData
  */
 object XpRebuild {
     fun fromHistory(
-        stats: StatsData, fromDay: Long, ctx: XpContext, ledger: XpLedgerView, nowMs: Long = Long.MAX_VALUE / 2, atMs: (Long) -> Long = { it },
+        stats: StatsData, fromDay: Long, ctx: XpContext, ledger: XpLedgerView, atMs: (Long) -> Long = { it },
     ): List<XpEntry> {
-        val out = missingChallenges(stats, fromDay, ctx.today, ledger, nowMs, atMs).toMutableList()
+        val out = missingChallenges(stats, fromDay, ctx.today, ledger, atMs).toMutableList()
         out += XpEngine.catchUp(ledger + out, ctx.copy(startDay = fromDay), atMs(ctx.today))
         return out
     }
@@ -31,24 +32,25 @@ object XpRebuild {
      * (mêmes clés `pushups:<instant>` : sans double crédit), puis l'objectif de pompes des jours clos qu'ils font atteindre.
      */
     fun missingChallenges(
-        stats: StatsData, fromDay: Long, today: Long, ledger: XpLedgerView, nowMs: Long = Long.MAX_VALUE / 2, atMs: (Long) -> Long = { it },
+        stats: StatsData, fromDay: Long, today: Long, ledger: XpLedgerView, atMs: (Long) -> Long = { it },
     ): List<XpEntry> {
         var view = ledger
         val out = mutableListOf<XpEntry>()
         fun add(es: List<XpEntry>) { out += es; view += es }
-        // Les données datées dans le futur sont ignorées (jour après aujourd'hui, défi daté au-delà de la tolérance d'horloge).
+        // Les jours après aujourd'hui (jour de confiance) sont ignorés. Plus aucun filtre d'instant (phase 4 : XpClock supprimé) :
+        // les instants des défis viennent des stats, en heure de confiance.
         stats.days.keys.filter { it in fromDay..today }.sorted().forEach { day ->
             val d = stats.days.getValue(day)
             val free = classify(d)
             d.challengeLog.sortedBy { it.atMs }.forEachIndexed { i, c ->
-                if (XpClock.isFuture(c.atMs, nowMs)) return@forEachIndexed
                 XpEngine.repetitions(view, free[i], c.reps, c.atMs, day)?.first?.let { add(listOf(it)) }
             }
             val goal = d.frozen?.pushGoal
-            if (goal != null && day < today && goal >= XpRules.MIN_GOAL_FOR_BONUS && !view.has(XpEngine.dayGoalKey(day)) &&
+            if (goal != null && day < today && goal >= XpRules.MIN_GOAL_FOR_BONUS && !view.hasDayGoal(day) &&
                 HomeLogic.goalReached(view.pushUpsOfDay(day), goal)
             ) {
-                add(listOf(XpEntry(XpEngine.dayGoalKey(day), day, atMs(day), XpSource.DAY_GOAL, XpRules.DAY_GOAL_XP)))
+                val t = view.nextAtMs(atMs(day))
+                add(listOf(XpEntry(XpEngine.dayGoalKey(day, t), day, t, XpSource.DAY_GOAL, XpRules.DAY_GOAL_XP)))
             }
         }
         return out

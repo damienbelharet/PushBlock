@@ -43,6 +43,23 @@ class XpRoomLedgerTest {
         db.close()
     }
 
+    /** Phase 4a (§16.2) : décalage du champ `day` + marqueur en une transaction ; rejoué, rien ne bouge deux fois. */
+    @Test fun shiftDaysMovesEveryDayOnceAndAddsTheMarker() = runBlocking {
+        val db = dao()
+        val ledger = RoomXpLedger(db.dao())
+        ledger.credit(listOf(entry("a", 1), entry("b", 2, amount = 7)))
+        val marker = XpEntry("correction:100>97", 97, 3, XpSource.CORRECTION, 0)
+        ledger.shiftDays(-3, marker)
+        ledger.shiftDays(-3, XpEntry("correction:100>97", 97, 4, XpSource.CORRECTION, 0)) // rejoué
+        val all = ledger.load().associateBy { it.key }
+        assertEquals(97L, all.getValue("a").day)
+        assertEquals(97L, all.getValue("b").day)
+        assertEquals("montants intacts", 7, all.getValue("b").amount)
+        assertEquals("marqueur jamais décalé", 97L, all.getValue("correction:100>97").day)
+        assertEquals(3, all.size)
+        assertEquals(17L, db.dao().totalXp())
+    }
+
     @Test fun theSameKeyTwiceInOneBatchEntersOnce() = runBlocking {
         val db = dao()
         val ledger = RoomXpLedger(db.dao())
@@ -175,32 +192,25 @@ class XpRepositoryMigrationTest {
         XpRepository.ensureLoaded(context, today = 600, ledger = ledger)
         assertTrue(XpRepository.pendingBadges.value.isEmpty())
 
-        // Garde d'horloge : un recul franc refuse tout crédit ; un petit recul est toléré ; une donnée datée dans le futur est ignorée
+        // Phase 4a (§16.6, inversé) : plus aucune garde d'horloge. Défi d'instant ancien, défi d'instant « futur », évaluation et
+        // debugAddXp créditent tous, sur inputs.today ; après redémarrage, crédit normal et clé xp_high_water_ms absente.
         val t = 1_800_000_000_000L
-        XpRepository.clock = { t }
         val before = total()
-        assertNotNull(XpRepository.recordChallenge(context, true, 10, t - 1_000, inputs.copy(today = 601)))
-        val afterFirst = total()
-        assertTrue(afterFirst > before)
-        XpRepository.clock = { t - 3_600_000L } // l'horloge a reculé d'une heure
-        assertNull(XpRepository.recordChallenge(context, true, 10, t - 3_600_000L, inputs.copy(today = 601)))
-        XpRepository.evaluate(context, inputs.copy(today = 601))
-        XpRepository.debugAddXp(context, 100, 601)
-        assertEquals(afterFirst, total())
-        XpRepository.clock = { t - 5 * 60_000L } // 5 min en arrière : toléré
-        assertNotNull(XpRepository.recordChallenge(context, true, 10, t - 5 * 60_000L, inputs.copy(today = 601)))
-        assertTrue(total() > afterFirst)
-        val afterSmall = total()
-        // défi daté dans le futur : ignoré
-        XpRepository.clock = { t }
-        assertNull(XpRepository.recordChallenge(context, true, 10, t + 3_600_000L, inputs.copy(today = 601)))
-        assertEquals(afterSmall, total())
-        // le plus récent instant vu survit à un redémarrage : le recul reste refusé
+        assertNotNull(XpRepository.recordChallenge(context, true, 10, t - 3_600_000L, inputs.copy(today = 601)))
+        val afterOld = total()
+        assertTrue(afterOld > before)
+        assertNotNull(XpRepository.recordChallenge(context, true, 10, t + 3_600_000L, inputs.copy(today = 601)))
+        val afterFuture = total()
+        assertTrue(afterFuture > afterOld)
+        XpRepository.debugAddXp(context, 100, 601, t)
+        assertEquals(afterFuture + 100, total())
         XpRepository.flush()
+        assertTrue("entrées sur inputs.today", XpRepository.entriesOfDay(601).count { it.key.startsWith("pushups:") } == 2)
         XpRepository.resetForTest()
         XpRepository.ensureLoaded(context, today = 601, ledger = ledger)
-        XpRepository.clock = { t - 3_600_000L }
-        assertNull(XpRepository.recordChallenge(context, true, 10, t - 3_600_000L + 1, inputs.copy(today = 601)))
-        assertEquals(afterSmall, total())
+        assertNotNull(XpRepository.recordChallenge(context, true, 10, t - 7_200_000L, inputs.copy(today = 601)))
+        assertTrue(total() > afterFuture + 100)
+        XpRepository.flush()
+        assertNull("repère d'horloge effacé", context.journeyDataStore.data.first()[longPreferencesKey("xp_high_water_ms")])
     }
 }

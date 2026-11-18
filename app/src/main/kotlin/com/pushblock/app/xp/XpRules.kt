@@ -58,6 +58,12 @@ object XpSource {
      */
     const val REPAIR = "repair"
 
+    /**
+     * Marqueur sans XP (clé `correction:<from>><to>`) : les jours du journal ont été décalés à la fin d'un jour provisoire
+     * (PLAN_horloge_serie.md §16.2). Écrit dans la même transaction que le décalage ; jamais décalé lui-même ; un seul par installation.
+     */
+    const val CORRECTION = "correction"
+
     /** Entrées qui portent des répétitions (défis de blocage et défis libres). */
     fun isReps(source: String) = source == PUSHUPS_BLOCK || source == PUSHUPS_FREE
 }

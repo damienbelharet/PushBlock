@@ -144,18 +144,18 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         // Écritures d'XP : jour de confiance seulement, boutons inactifs avant le premier avancement de l'horloge.
         val day = trustedDay
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { day?.let { XpRepository.debugAddXp(context, 50, it) } }, enabled = day != null) { Text("+50 XP") }
-            Button(onClick = { day?.let { XpRepository.debugAddXp(context, 500, it) } }, enabled = day != null) { Text("+500 XP") }
+            Button(onClick = { day?.let { XpRepository.debugAddXp(context, 50, it, debugNowMs()) } }, enabled = day != null) { Text("+50 XP") }
+            Button(onClick = { day?.let { XpRepository.debugAddXp(context, 500, it, debugNowMs()) } }, enabled = day != null) { Text("+500 XP") }
         }
         Button(onClick = {
             val p = xp.progress
-            day?.let { XpRepository.debugAddXp(context, (p.remaining - 5).coerceAtLeast(1), it) }
+            day?.let { XpRepository.debugAddXp(context, (p.remaining - 5).coerceAtLeast(1), it, debugNowMs()) }
         }, enabled = day != null) { Text("XP = niveau suivant − 5 (puis un défi libre)") }
         Button(
-            onClick = { day?.let { XpRepository.debugAddXp(context, XpCurve.xpForLevel(XpRules.LAST_PATH_LEVEL) - xp.totalXp, it) } },
+            onClick = { day?.let { XpRepository.debugAddXp(context, XpCurve.xpForLevel(XpRules.LAST_PATH_LEVEL) - xp.totalXp, it, debugNowMs()) } },
             enabled = day != null && xp.level < XpRules.LAST_PATH_LEVEL,
         ) { Text("Aller au niveau 50") }
-        Button(onClick = { day?.let { XpRepository.debugUnlockNextBadge(context, it) } }, enabled = day != null && xp.tiersObtained < BadgeFamilies.totalTiers) {
+        Button(onClick = { day?.let { XpRepository.debugUnlockNextBadge(context, it, debugNowMs()) } }, enabled = day != null && xp.tiersObtained < BadgeFamilies.totalTiers) {
             Text("Débloquer le prochain palier")
         }
         OutlinedButton(onClick = { day?.let { d -> debugScope.launch { XpRepository.debugReset(context, d) } } }, enabled = day != null) {
@@ -198,6 +198,9 @@ private fun mmss(ms: Long): String {
 }
 
 private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.FRANCE)
+
+/** Instant des entrées d'XP du panneau développeur : heure de confiance estimée (phase 4a), jamais l'horloge du téléphone. */
+private fun debugNowMs(): Long = ClockState.estimateNowMs() ?: Long.MIN_VALUE
 
 private fun EventLogEntry.line(): String {
     val cls = className?.substringAfterLast('.') ?: "—"

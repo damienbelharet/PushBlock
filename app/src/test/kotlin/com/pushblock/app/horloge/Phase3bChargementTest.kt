@@ -81,6 +81,8 @@ abstract class Processus {
         UsageStore.clearForTest(ctx)
         ctx.journeyDataStore.edit { it.clear() }
         clearXpLedger()
+        XpRepository.ledgerForTest = null
+        XpRepository.retryBaseMs = 1_000L
         XpRepository.resetForTest()
         ClockState.resetForTest()
     }
@@ -161,31 +163,31 @@ abstract class TueApresMinuitRedemarrageHorsLigne : Processus() {
     /** Jour d, fixe (ne dépend pas de la date réelle). */
     protected abstract val d: Long
 
-    /** Horloge murale de l'XP (XpClock, jusqu'à la phase 4) : simulée, 3 jours après d, pour que les défis soient dans son passé. */
-    private fun xpClock() { XpRepository.clock = { at(d + 3, 12) } }
-
     @Test fun defi_et_xp_retardes_jamais_perdus() = runBlocking {
         val d = d
+        // Journal d'XP qui perd ses écritures le temps du défi d'après minuit (phase 4a : plus d'horloge d'XP pour les refuser).
+        val ledger = JournalPerdu()
+        XpRepository.ledgerForTest = ledger
         install(FakeClockSource(wallMs = at(d, 23, 59, 50), elapsedMs = 50_000_000L, bootCount = 7, zone = ZONE, networkMs = at(d, 23, 59, 50)))
-        xpClock()
         UsageTracker.ensureLoaded(ctx)
         UsageTracker.awaitWritesForTest()
         val before = UsageStore.load(ctx)!!
 
         step(20_000) // 00:00:10, jour d+1
-        XpRepository.clock = { 0L } // l'écriture d'XP n'a pas lieu (processus tué avant)
+        ledger.drop = true // l'écriture d'XP n'a pas lieu (processus tué avant)
         UsageTracker.completeChallenge(IG, 0L, 15)
         UsageTracker.awaitWritesForTest()
+        XpRepository.flush()
         val atMs = stats()[d + 1]!!.challengeLog.single().atMs
         UsageStore.save(ctx, before)
         kill()
+        ledger.drop = false
 
         // Téléphone redémarré hors ligne, horloge du téléphone en 1970 : borne basse = 23:59:50 + 5 s, encore le jour d.
         fake.bootCount = 8
         fake.elapsedMs = 5_000L
         fake.networkMs = null
         fake.wallMs = 0L
-        xpClock() // kill() a remis l'horloge réelle de l'XP
         UsageTracker.ensureLoaded(ctx)
         XpRepository.flush()
         assertEquals("borne basse : encore la veille", d, ClockState.today.value)
@@ -222,17 +224,26 @@ class TueApresMinuitRedemarrageHorsLigneAutreDateTest : TueApresMinuitRedemarrag
     override val d = LocalDate.of(2026, 3, 28).toEpochDay()
 }
 
+/** Journal d'XP en mémoire qui perd les écritures tant que [drop] est vrai (processus tué avant l'insertion) ; gardé entre deux « processus ». */
+class JournalPerdu : com.pushblock.app.xp.XpLedgerStore {
+    var drop = false
+    private val inner = com.pushblock.app.xp.InMemoryXpLedger()
+    override suspend fun load() = inner.load()
+    override suspend fun credit(entries: List<com.pushblock.app.xp.XpEntry>) = if (drop) emptyList() else inner.credit(entries)
+    override suspend fun clear() = inner.clear()
+    override suspend fun shiftDays(delta: Long, marker: com.pushblock.app.xp.XpEntry) { if (!drop) inner.shiftDays(delta, marker) }
+}
+
 /**
- * XP figée entre les phases 3 et 4 (§15.9) : sous un recul d'horloge, le défi est daté en heure de confiance (« futur » pour XpClock) et
- * refusé comme aujourd'hui (P6 B, corrigé en phase 4). Le test fige ce comportement ; la phase 4 l'inverse.
+ * P6 B (inversé en phase 4a, §16.6) : sous un recul d'horloge du téléphone de 3 h (heure réseau juste), le défi est daté en heure de
+ * confiance et CRÉDITÉ sur d (avant la phase 4 : refusé par la garde d'horloge de l'XP, désormais supprimée).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class XpFigeeSousReculTest : Processus() {
-    @Test fun defi_en_heure_de_confiance_refuse_par_xpclock() = runBlocking {
-        val d = daysAgo(1)
+class XpSousReculTest : Processus() {
+    @Test fun defi_en_heure_de_confiance_credite_sous_recul() = runBlocking {
+        val d = LocalDate.of(2025, 6, 15).toEpochDay()
         install(FakeClockSource(wallMs = at(d, 10), elapsedMs = 50_000_000L, bootCount = 7, zone = ZONE, networkMs = at(d, 10)))
-        XpRepository.clock = { fake.wallMs } // horloge murale de l'XP = heure du téléphone
         UsageTracker.ensureLoaded(ctx)
         UsageTracker.completeChallenge(IG, 0L, 10)
         XpRepository.flush()
@@ -246,7 +257,7 @@ class XpFigeeSousReculTest : Processus() {
         val second = stats()[d]!!.challengeLog.last().atMs
         assertEquals("défi compté dans les stats, jour de confiance", 2, stats()[d]?.challenges)
         assertTrue("daté en heure de confiance", second >= at(d, 10, 1))
-        assertFalse("XP refusée par XpClock (phase 4 : à inverser)", XpRepository.entriesOfDay(d).any { it.key == "pushups:$second" })
+        assertTrue("XP créditée sur d (phase 4 : plus de refus)", XpRepository.entriesOfDay(d).any { it.key == "pushups:$second" })
     }
 }
 

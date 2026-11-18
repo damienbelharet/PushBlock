@@ -66,7 +66,7 @@ class XpRebuildTest {
         // jours validés : mêmes clés que le rattrapage direct ; objectif du jour 100 (70 pompes >= 50) reconstruit
         assertTrue(XpEngine.dayValidKey(100) in rebuilt.map { it.key })
         assertTrue(XpEngine.dayValidKey(101) in rebuilt.map { it.key })
-        assertTrue(XpEngine.dayGoalKey(100) in rebuilt.map { it.key })
+        assertTrue(rebuilt.any { it.source == XpSource.DAY_GOAL && it.day == 100L && it.key.startsWith("day_goal:${XpEngine.iso(100)}@") })
     }
 
     @Test fun rebuildInsertedIntoALiveLedgerCreditsNothingTwice() {

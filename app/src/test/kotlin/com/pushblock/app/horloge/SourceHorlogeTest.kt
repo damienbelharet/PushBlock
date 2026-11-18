@@ -20,6 +20,7 @@ class SourceHorlogeTest {
         "todayEpoch", "LocalDate.now(", "LocalDateTime.now(", "Instant.now(", "ZonedDateTime.now(", "OffsetDateTime.now(",
         "Calendar.getInstance(", "System.currentTimeMillis()", "System.nanoTime(", "Clock.system", "SystemClock.elapsedRealtime()",
         "ZoneId.systemDefault()", "TimeZone.getDefault(", "currentNetworkTime", "BOOT_COUNT", "AUTO_TIME", "TrustedClock.advance(",
+        "XpClock", // phase 4a : garde d'horloge de l'XP supprimée (§16.1)
     )
 
     /** `Date(` comme appel isolé : précédé d'un caractère qui n'est ni une lettre ni un chiffre (pas `LocalDate(` ni `update(`). */
@@ -53,10 +54,7 @@ class SourceHorlogeTest {
         Exception("progress/ProgressDebug.kt", "ZoneId.systemDefault()", 1, "Légitime : faux jeu de données du panneau développeur"),
         // Phase 6 : l'état viendra de ClockState.status.
         Exception("ui/screen/UsageDebugPanel.kt", "AUTO_TIME", 1, "Phase 6 : état de l'heure auto dans le panneau développeur"),
-        // Phase 4 : horloge de l'XP et année du Parcours (R7).
-        Exception("xp/XpRepository.kt", "System.currentTimeMillis()", 5, "Phase 4 : horloge de l'XP (R7)"),
-        Exception("xp/XpState.kt", "ZoneId.systemDefault()", 1, "Phase 4 : jour d'un niveau d'après atMs"),
-        Exception("journey/ParcoursSemantics.kt", "LocalDate.now(", 1, "Phase 4 : année du jour de confiance"),
+        // Phase 4a : plus aucune exception dans xp/ ni journey/ (horloge de l'XP supprimée, R7).
     )
 
     /** Commentaires et lignes `import` blanchis (mêmes positions) ; les chaînes sont gardées. */

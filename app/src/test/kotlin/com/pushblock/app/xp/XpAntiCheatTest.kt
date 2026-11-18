@@ -85,55 +85,22 @@ class DayLimitsTest {
     }
 }
 
-class XpClockTest {
-    private val tol = XpClock.TOLERANCE_MS
-
-    @Test fun toleranceIsTenMinutes() {
-        assertEquals(10 * 60_000L, tol)
-    }
-
-    @Test fun aNormalClockIsAllowedAndAdvancesTheHighWater() {
-        assertEquals(XpClock.Check(true, 5_000), XpClock.check(5_000, 1_000))
-        assertEquals(XpClock.Check(true, 1_000), XpClock.check(1_000, 1_000))
-    }
-
-    @Test fun aSmallStepBackIsTolerated() {
-        val hw = 100 * 60_000L
-        assertEquals(XpClock.Check(true, hw), XpClock.check(hw - tol, hw)) // exactement la tolérance
-        assertEquals(XpClock.Check(true, hw), XpClock.check(hw - 60_000L, hw))
-    }
-
-    @Test fun aClearStepBackRefusesEveryCredit() {
-        val hw = 100 * 60_000L
-        assertEquals(XpClock.Check(false, hw), XpClock.check(hw - tol - 1, hw))
-        assertEquals(XpClock.Check(false, hw), XpClock.check(hw - 24 * 3_600_000L, hw))
-    }
-
-    @Test fun creditsResumeOnceTheClockCatchesUp() {
-        val hw = 100 * 60_000L
-        assertFalse(XpClock.check(hw - 3_600_000L, hw).allowed)
-        assertTrue(XpClock.check(hw - tol + 1, hw).allowed)
-    }
-
-    @Test fun futureDataIsRecognised() {
-        assertFalse(XpClock.isFuture(1_000, 1_000))
-        assertFalse(XpClock.isFuture(1_000 + tol, 1_000))
-        assertTrue(XpClock.isFuture(1_000 + tol + 1, 1_000))
-    }
-
-    @Test fun rebuildIgnoresFutureChallengesAndFutureDays() {
+/** Jours après aujourd'hui (jour de confiance) jamais crédités. Phase 4a : `XpClockTest` supprimé avec `XpClock` (§16.6). */
+class XpJoursFutursTest {
+    /** Phase 4a : seul reste le filtre de jour ; un défi d'instant « futur » sur un jour ≤ aujourd'hui est crédité (plus aucune horloge). */
+    @Test fun rebuildIgnoresFutureDays() {
         val now = 1_000_000_000_000L
         val frozen = FrozenDay(0, emptyMap(), 50, true, setOf("ig"))
         val stats = StatsData(
             mapOf(
-                100L to DayStats(challenges = 2, pushUps = 20, frozen = frozen, challengeLog = listOf(ChallengeEntry(now - 1_000, 10), ChallengeEntry(now + 10 * tol, 10))),
+                100L to DayStats(challenges = 2, pushUps = 20, frozen = frozen, challengeLog = listOf(ChallengeEntry(now - 1_000, 10), ChallengeEntry(now + 3_600_000L, 10))),
                 500L to DayStats(challenges = 1, pushUps = 10, challengeLog = listOf(ChallengeEntry(now - 500, 10))), // jour dans le futur
             ),
         )
         val ctx = XpContext(stats, today = 110, thresholdsMs = emptyMap(), blockedNow = false, dailyGoal = 50, goalAtDayStart = 50, startDay = 0)
-        val keys = XpRebuild.fromHistory(stats, 0, ctx, XpLedgerView(emptyList()), nowMs = now).map { it.key }
+        val keys = XpRebuild.fromHistory(stats, 0, ctx, XpLedgerView(emptyList())).map { it.key }
         assertTrue(XpEngine.pushUpsKey(now - 1_000) in keys)
-        assertFalse(XpEngine.pushUpsKey(now + 10 * tol) in keys)
+        assertTrue(XpEngine.pushUpsKey(now + 3_600_000L) in keys)
         assertFalse(XpEngine.pushUpsKey(now - 500) in keys)
     }
 

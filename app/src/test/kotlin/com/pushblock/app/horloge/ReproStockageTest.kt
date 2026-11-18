@@ -67,24 +67,29 @@ private suspend fun clearJourney(ctx: Context) {
     ctx.journeyDataStore.edit { it.clear() }
 }
 
-/** P6 (scénario A) : une avance d'horloge passagère ne doit pas bloquer l'XP des vraies pompes ensuite. */
+/**
+ * P6 (scénario A) : une avance d'horloge passagère ne doit pas bloquer l'XP des vraies pompes ensuite. Phase 4a (§16.6) :
+ * `XpRepository.clock` n'existe plus ; l'avance de 3 jours passe par l'horloge simulée et `UsageTracker` (téléphone à J+3 le temps
+ * d'un avancement, R2), même assertion.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class ReproXpGardeTest {
-    private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
-
-    @Before fun setUp() = runBlocking { clearJourney(ctx); XpRepository.resetForTest() }
-    @After fun clean() = runBlocking { clearJourney(ctx); XpRepository.resetForTest() }
-
-    @Ignore("P6 — corrigé en phase 4")
+class ReproXpGardeTest : Processus() {
     @Test fun p6_vraies_pompes_creditees_apres_une_avance_d_horloge() = runBlocking {
-        XpRepository.ensureLoaded(ctx, today = 600, ledger = InMemoryXpLedger())
-        val inputs = XpInputs(StatsData(), 600, emptyMap(), false, 50)
-        val t = 1_800_000_000_000L
-        XpRepository.clock = { t + 3 * 86_400_000L } // l'horloge passe une fois à J+3 pendant un événement
-        XpRepository.evaluate(ctx, inputs)
-        XpRepository.clock = { t } // retour à la bonne heure
-        assertNotNull("30 vraies pompes rapportent leur XP", XpRepository.recordChallenge(ctx, free = true, reps = 30, atMs = t, inputs = inputs))
+        val zone = java.time.ZoneId.of("Europe/Paris")
+        val d = java.time.LocalDate.of(2025, 6, 15).toEpochDay()
+        val t = java.time.LocalDate.ofEpochDay(d).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        install(FakeClockSource(wallMs = t, elapsedMs = 50_000_000L, bootCount = 7, zone = zone, networkMs = t))
+        com.pushblock.app.usage.UsageTracker.ensureLoaded(ctx)
+        step(60_000)
+        fake.wallMs += 3 * 86_400_000L // le téléphone passe une fois à J+3 pendant un événement
+        com.pushblock.app.usage.UsageTracker.refresh()
+        fake.wallMs -= 3 * 86_400_000L // retour à la bonne heure
+        step(60_000)
+        com.pushblock.app.usage.UsageTracker.completeFreeChallenge(30, 0)
+        XpRepository.flush()
+        val atMs = stats()[d]!!.challengeLog.single().atMs
+        assertNotNull("30 vraies pompes rapportent leur XP", XpRepository.entriesOfDay(d).singleOrNull { it.key == "pushups:$atMs" && it.amount > 0 })
     }
 }
 
@@ -95,6 +100,7 @@ private class LedgerTueAvantEcriture : XpLedgerStore {
     override suspend fun load(): List<XpEntry> = inner.load()
     override suspend fun credit(entries: List<XpEntry>): List<XpEntry> = if (drop) emptyList() else inner.credit(entries)
     override suspend fun clear() = inner.clear()
+    override suspend fun shiftDays(delta: Long, marker: XpEntry) { if (!drop) inner.shiftDays(delta, marker) }
 }
 
 /** P9 : l'XP relue après un redémarrage n'est jamais inférieure à l'XP déjà affichée. */

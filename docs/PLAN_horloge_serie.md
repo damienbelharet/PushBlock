@@ -611,7 +611,7 @@ Décisions : Q22 et Q25 révisées (§12, déjà faites dans le module) ; **Q26 
 - **Q33. Journal « horloge modifiée »** (`onLog`, panneau développeur) : le message vient désormais de `TrustedTime.coherent` (passage à incohérent, puis retour). Recommandation : **oui**, un message à chaque passage, pas à chaque avancement.
 - **Découpage** : 3a puis 3b (§15.8). Recommandation : **oui**.
 
-## 16. Phase 4 : plan détaillé (18/11, corrigé le 18/11 après relecture Damien + Gemini, EN ATTENTE DE VALIDATION)
+## 16. Phase 4 : plan détaillé (18/11, corrigé après relecture Damien + Gemini, VALIDÉ par Damien le 18/11 avec trois ajouts : déconnexion du service, chargements, Accueil)
 
 Lignes relevées sur `2ea6b88`. Chemins relatifs à `app/src/main/kotlin/com/pushblock/app/`. Le §12 prime (décisions Q34 à Q42 du 18/11). Aucun code écrit.
 
@@ -644,7 +644,7 @@ Principe (R7) : l'XP ne lit plus aucune horloge. Le jour vient de `XpInputs.toda
 
 **Constat** : sur une installation neuve, le journal d'XP naît au premier chargement, donc sur le jour provisoire. Jusqu'à la confirmation, **toutes** ses entrées appartiennent aux jours provisoires. Si on ne les déplace pas, le jour corrigé `to` repart avec un plafond de 250 neuf (deux plafonds pour un jour), `day_goal` peut être crédité deux fois, et le vrai jour provisoire, quand il arrive, trouve son plafond déjà entamé.
 
-**Premier jour confirmé (`confirmed_from`)** : clé du DataStore `stats`, écrite par `StatsBook.endProvisional` dans le même `edit` que les lignes, **seulement s'il y a eu un jour provisoire**, une seule fois (jamais réécrite). Valeur = **jour de confiance du premier `Moment` non provisoire** (`m.day`), quelle que soit la façon dont le provisoire finit :
+**Premier jour confirmé (`confirmed_from`)** : clé du DataStore `stats`, écrite par `StatsBook.endProvisional` dans le même `edit` que les lignes, **seulement s'il y a eu un jour provisoire**, une seule fois (jamais réécrite). Valeur = **jour de confiance du premier `Moment` non provisoire** (`m.day`), quelle que soit la façon dont le provisoire finit. Fait en 4a : chaque moment provisoire note son jour dans `provisional_days` même sans écriture (`StatsBook.markProvisional`), sinon un provisoire sans aucune donnée ne poserait jamais `confirmed_from`.
 
 | Fin du provisoire | `DayChange` | Stats | `confirmed_from` | `correction_done` | XP |
 |---|---|---|---|---|---|
@@ -673,7 +673,7 @@ Principe (R7) : l'XP ne lit plus aucune horloge. Le jour vient de `XpInputs.toda
   - **Clé des nouveaux `day_goal`** : `day_goal:<iso du jour>@<atMs>`, avec `atMs = max(heure de confiance, plus grand atMs du journal + 1)` (règle du §16.1, aussi dans `XpRebuild`). Aucune collision possible avec une clé déjà dans Room, décalée ou non : son `atMs` est strictement plus grand que celui de toute entrée existante, et les anciennes clés `day_goal:<iso>` n'ont pas de `@`. La double attribution est empêchée par `hasDayGoal`, pas par la clé. Aucun code ne relit la date d'une clé `day_goal` (vérifié par `grep` au début de la 4a).
 - **Stockage** : nouvelle méthode `XpLedgerStore.shiftDays(delta, marker)`. Dans Room, c'est une `@Transaction` : `UPDATE xp_entries SET day = day + :delta WHERE source != 'correction'`, plus l'insertion du marqueur `correction:<from>><to>` (montant 0). Le schéma ne change pas (version 1). `InMemoryXpLedger` fait la même chose.
 - **Idempotence** : si le journal contient déjà **un** marqueur `correction:`, on ne décale plus jamais (une seule correction par installation).
-- **En mémoire**, à l'avancement de la `CORRECTION` : `UsageTracker.mutate` (sous `UsageTracker.lock`) → `StatsRepository.onMoment` → `XpRepository.onCorrection(key, delta)`, qui prend le verrou de l'XP (`synchronized`, sans suspension) : `view` et `unwritten` décalés, correction notée « à écrire » (`pendingCorrection`), avant toute nouvelle décision. Si l'XP n'est pas encore chargée : la clé est seulement notée, et `load` l'applique (étape 0 ci-dessous).
+- **En mémoire** (fait en 4a) : à chaque avancement non provisoire où `confirmed_from` existe, `UsageTracker.advanceClock` (sous `UsageTracker.lock`), juste APRÈS `StatsRepository.onMoment` (L2 relâché), appelle `XpRepository.onProvisionalEnd(ProvisionalEnd(confirmed_from, correction_done))`. Elle prend le verrou de l'XP (`synchronized`, sans suspension) et, seulement si le départ est encore provisoire : `view` et `unwritten` décalés, fin notée « à écrire » (`pendingEnd`), avant toute nouvelle décision ; la sauvegarde suivante est forcée. XP pas encore chargée : rien (le chargement s'en charge à l'étape 0, et l'avancement suivant la rattrape sinon).
 - **Ordre d'écriture** sur le disque :
   1. stats (lignes décalées, `confirmed_from`, `correction_done`), déjà le cas ;
   2. XP : décalage + marqueur (Room), puis `journey` (`xp_start_day`) ;
@@ -686,12 +686,14 @@ Principe (R7) : l'XP ne lit plus aucune horloge. Le jour vient de `XpInputs.toda
 | Verrou | Type | Pris par | Pendant qu'il est tenu, on prend… |
 |---|---|---|---|
 | L1 `UsageTracker.lock` | `synchronized`, jamais tenu à travers une suspension | `mutate`, `ensureLoaded` (bloc final) | L2, L3 ; **lance** les sauvegardes (`launchSave`) et les écritures d'XP (`io`) sans les attendre |
-| L2 `StatsRepository.lock` | `synchronized` | `onMoment`, écritures, `flush` (copie) | L3 (`onCorrection`, appelé depuis `onMoment`) |
-| L3 `XpRepository.lock` | `synchronized` | `change`, `onCorrection`, `commit` (copies) | rien |
+| L2 `StatsRepository.lock` | `synchronized` | `onMoment`, écritures, `flush` (copie), `meta()` | rien |
+| L3 `XpRepository.lock` | `synchronized` | `change`, `onProvisionalEnd`, `commit` (copies) | rien |
 | S `UsageTracker.saveLock` | `Mutex` | tâche de sauvegarde | W (attend `writeCorrection`) |
 | W `XpRepository.writeLock` | `Mutex` | tâches `io` de l'XP (`commit`, `writeCorrection`) | L3 (brièvement) ; **jamais** S, L1, L2, ni `loadLock` |
 | `XpRepository.loadLock` | `Mutex` | `load` | L3 ; écrit Room et `journey` directement, sans W ni S |
+| Chargements (qui attend qui) | `Mutex` de chargement de chaque dépôt | `UsageTracker.ensureLoaded` attend `StatsRepository.ensureLoaded` (son `loadLock`), puis, **hors de L1**, `XpRepository.ensureLoaded` (`loadLock` de l'XP) | `StatsRepository.ensureLoaded` n'attend que son DataStore ; `XpRepository.ensureLoaded` n'attend que Room, `journey` et la lecture de `StatsRepository.meta` (`synchronized` L2, sans attendre de chargement). Les autres attendent `UsageTracker.awaitLoaded` (`evaluateXp`, défis, jokers), jamais l'inverse |
 
+- Chargements : l'ordre est Usage → Stats → XP, à sens unique. Ni `StatsRepository` ni `XpRepository` n'appellent `UsageTracker.ensureLoaded` ou `awaitLoaded`, et le chargement des stats n'attend pas l'XP. Deux chargements ne peuvent donc pas s'attendre l'un l'autre.
 - Ordre unique : L1 → L2 → L3, et S → W → L3. Aucun code ne prend un verrou plus haut dans la liste en tenant un verrou plus bas, et les `synchronized` ne sont jamais tenus pendant une attente de `Mutex`. Il n'y a donc pas de cycle : aucune des deux opérations ne peut attendre l'autre en boucle.
 - `writeCorrection` ne fait **pas** `flush()` (qui attend toutes les écritures, y compris les suivantes) et ne prend pas `loadLock` : XP non chargée → retour immédiat (`load` s'en charge).
 - `commit` n'attend jamais la correction : il rend la main (entrées gardées dans `unwritten`). Après une correction écrite, `writeCorrection` lance un `commit` pour elles.
@@ -711,7 +713,9 @@ Principe (R7) : l'XP ne lit plus aucune horloge. Le jour vient de `XpInputs.toda
 - si `xp_start_provisional`, `correction_done` présent dans les stats et aucun marqueur `correction:` au journal → `shiftDays` + marqueur (une transaction), puis `entries` décalées en mémoire ;
 - si `xp_start_provisional` et `confirmed_from` présent → `journey` figé (`xp_start_day = confirmed_from`) ;
 - une écriture en échec : décalage tenu en mémoire, correction notée « à écrire » (même reprise que ci-dessus), rattrapage calculé sur le journal décalé.
-- `load` lit `correction_done` et `confirmed_from` au moment où il démarre (`StatsRepository`, sous `loadLock`), pas dans des stats passées avant. Une clé notée par `onCorrection` pendant le chargement est appliquée dans le bloc final de `load`, sous L3.
+- `load` lit `correction_done` et `confirmed_from` au moment où il démarre (`StatsRepository.meta()`, sous `loadLock`), pas dans des stats passées avant. Une fin vue pendant le chargement est appliquée par `onProvisionalEnd` à l'avancement suivant (appelée à chaque avancement tant que le départ est provisoire).
+- Fait en 4a : `UsageTracker.ensureLoaded` attend la première sauvegarde (stats sur le disque) AVANT de charger l'XP, pour que l'étape 0 n'écrive jamais dans Room avant les stats.
+- Pendant une fin non écrite, les défis rattrapés au chargement sont gardés « à écrire » (jamais écrits avant le décalage) ; le plancher est tenu en mémoire.
 - Raison de l'ordre : un défi rattrapé sur `to` doit voir les pompes décalées sur `to` (dégressif et plafond justes). Le plancher se calcule après, sur le total définitif.
 
 - **Publication** : après l'écriture (P9). Le total ne change pas ; `tierDays` et `levelDays` suivent les jours décalés.
@@ -743,6 +747,7 @@ Principe (R7) : l'XP ne lit plus aucune horloge. Le jour vient de `XpInputs.toda
 **Coupure partielle du service (Q41)** :
 - **Stockage** : champ `unmonitoredMs` ajouté **en fin de ligne** des stats (14ᵉ champ, après `frozen`, séparé par `;`). `encode` le met seulement s'il est non nul (`dropLastWhile` garde `frozen` vide comme place). `decode` accepte 5 à 14 champs (aujourd'hui `5..13`, `stats/StatsData.kt:260`) et ne lit le champ que si `p.size >= 14`. Le bloc `frozen` (`split('|', limit = 5)`, `:225`) n'est pas touché : la note du §6 sur `split('|', limit = 6)` concernait un champ « sauté » finalement remplacé par `crossed`. Limite : une version antérieure ignore une ligne à 14 champs (retour en arrière seulement ; la release 1.0.0 est une autre appli).
 - **Repère persisté** : `watch = "<numéro de démarrage>:<elapsedMs>:<connecté 0/1>"`, écrit avec l'ancre (même `edit` que le minuteur), à chaque sauvegarde. En mémoire : `lastWatch` (même contenu), mis à jour à chaque avancement.
+- **Déconnexion du service** (`onUnbind`, `onDestroy`, `onInterrupt` du service d'accessibilité → `UsageTracker.setServiceConnected(false)`) : déclenche un avancement qui note « coupé » dans le repère `watch` (`<boot>:<elapsed>:0`) et le **sauvegarde** aussitôt (`mutate(save = true)`, déjà le cas pour `!connected`). Sans cela, processus resté en vie, la coupure ne serait jamais comptée. Reconnexion (`onServiceConnected`) : avancement qui compte l'intervalle coupé, puis repère `…:1` sauvegardé.
 - **Mesure, à chaque avancement** (dans `mutate`, juste après `advanceClock` et **avant** `freezePastDays`), sur `elapsedRealtime` du même démarrage :
   - intervalle `[lastWatch.elapsed, maintenant]` : compté sans surveillance si le service n'était **pas** connecté au précédent avancement. Service connecté et écran éteint toute la nuit : rien de compté (on ne déduit jamais une coupure d'un simple silence entre deux avancements) ;
   - après un redémarrage du **processus** (même démarrage du téléphone, repère relu) : de `lastWatch.elapsed` à l'instant de mort, selon l'état du repère ; puis de l'instant de mort jusqu'au premier avancement où le service est connecté : toujours sans surveillance. Instant de mort = `ApplicationExitInfo` (minSdk 31, lu par `AndroidClockSource`, seul lecteur Android) converti en `elapsedRealtime` ; à défaut, `lastWatch.elapsed` (prudent : tout l'intervalle compte) ;
@@ -751,6 +756,7 @@ Principe (R7) : l'XP ne lit plus aucune horloge. Le jour vient de `XpInputs.toda
   - le jour en cours reçoit sa part à chaque avancement ; à la clôture (premier avancement du jour suivant), la coupure en cours a déjà été coupée à minuit et écrite **avant** `freezeBefore`. `frozen.validated` est donc écrit en connaissant la coupure, et on n'écrit jamais dans un jour clos (R5, Q10).
 - **Seuil** : `DayVerdict.MAX_UNMONITORED_MS = 15 min`. Au-delà : `RATE` (`NotMonitored`), même ligne présente, même pour aujourd'hui (« déjà raté »). La clôture met `validated = false`.
 - **Reconnexion après une installation** : Android coupe puis relie le service (quelques secondes, cause `REASON_PACKAGE_UPDATED` de l'`ApplicationExitInfo`). Mesurée de l'instant de mort à la reconnexion, elle reste à quelques secondes, très loin de 15 min.
+- **Ce que montre l'Accueil quand la coupure du jour dépasse 15 min** : aujourd'hui devient « déjà raté », comme avec une appli bloquée. Série = 0 : tuile flamme « 0 j », phrase existante « Reste sous tes limites pour lancer ta série. » (`HomeLogic.streakLine(0)`). L'Accueil n'affiche aucune cause d'échec : **aucun nouveau texte sur l'Accueil**, aucune nouvelle capture de l'Accueil. Le seul texte nouveau est celui de l'objectif de la semaine (jour en cours `FAILED`, « PushBlock désactivé »), déjà couvert par les captures Q38 aux quatre échelles à l'ARRÊT de la 4b.
 
 **Série** (`HomeLogic.streak`, `bestStreak`, `StreakSource.streakAt`) : on remonte depuis aujourd'hui. `VALIDE` compte, `SAUTE` est passé sans compter et sans casser (Q1), `RATE` ou `HORS_SERIE` arrête.
 
@@ -819,7 +825,7 @@ Garde générale gardée : le plancher Q9 (`xp_published_max`) reste actif. Tout
 - **Q41, `CoupurePartielleTest`** (Robolectric, `FakeClockSource` avec `ApplicationExitInfo` simulé, jours fixes) :
   - service actif à 00 h 00 min 01 s, puis coupé (`setServiceConnected(false)`) toute la journée, rouvert le lendemain → ligne présente, coupure ≈ 24 h, jour **raté** (`NotMonitored`), pas de `day_valid` ;
   - reconnexion de **10 s** (processus tué par une installation, cause `PACKAGE_UPDATED`, relancé 10 s après) → coupure 10 s, jour **validé** ; témoin sans `ApplicationExitInfo` : coupure comptée depuis le dernier repère (prudent) ;
-  - coupure de **16 min** (déconnexion puis reconnexion, même processus) → **raté** ; témoin 14 min → validé ;
+  - **processus vivant**, service coupé (`onUnbind`) **16 min** puis relié → repère « coupé » sauvegardé à la déconnexion, jour **raté** ; même scénario sur **10 s** → **validé** ; témoin 14 min → validé ;
   - coupure de 23 h 50 à 00 h 20 : 10 min sur J, 20 min sur J+1 → J validé, J+1 raté ;
   - service connecté, écran éteint 8 h sans aucun avancement → 0 compté, validé ;
   - téléphone redémarré (`BOOT_COUNT` changé) pendant la coupure → rien compté sur l'ancien démarrage ;
@@ -877,7 +883,7 @@ Garde générale gardée : le plancher Q9 (`xp_published_max`) reste actif. Tout
 
 ### 16.7 Découpage : 4a puis 4b, un ARRÊT chacune (≈ 25 fichiers en tout)
 
-- **4a — XP sur l'horloge de confiance** (≈ 11 fichiers principaux : `XpClock` supprimé, `XpRepository` (`onCorrection`, `writeCorrection`, étape 0, relance), `XpRebuild`, `XpEngine` (`hasDayGoal`, clé `day_goal:<iso>@<atMs>`), `XpState`, `XpLedgerStore` / `XpDao`, `ParcoursSemantics`, `UsageTracker` (`launchSave` en trois étapes), `UsageDebugPanel`, `StatsBook` / `StatsRepository` (`confirmed_from`)).
+- **4a — XP sur l'horloge de confiance** (≈ 11 fichiers principaux : `XpClock` supprimé, `XpRepository` (`onProvisionalEnd`, `writeCorrection`, étape 0, relance), `XpRebuild`, `XpEngine` (`hasDayGoal`, clé `day_goal:<iso>@<atMs>`), `XpState`, `XpLedgerStore` / `XpDao`, `ParcoursSemantics`, `UsageTracker` (`launchSave` en trois étapes), `UsageDebugPanel`, `StatsBook` / `StatsRepository` (`confirmed_from`)).
   - §16.1, §16.2 (dont verrous et échec de Room).
   - P6 A et B, P19, `XpSousReculTest`, `XpStorageTest` inversé, test du §14, `CorrectionXpTest` (3 jours provisoires, 0 jour, `REBOOT`, tué avant `journey`, `day_goal` J / J+1, dégressif), `CorrectionRepriseChargementTest`, `VerrousCorrectionTest`, `CorrectionEchecRoomTest`, test de source.
   - ARRÊT : tableau scénario / attendu / obtenu, lot `horloge/` + `xp/`, compilation des tests.

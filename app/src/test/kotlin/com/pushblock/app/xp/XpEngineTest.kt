@@ -166,7 +166,7 @@ class XpEngineTest {
         assertEquals(20, s.xp(XpSource.DAY_GOAL))
         s.challenge(false, 40, 3_000, s.ctx(day, goal = 50, goalStart = 50))
         assertEquals(20, s.xp(XpSource.DAY_GOAL))
-        assertTrue(XpEngine.dayGoalKey(day) in s.keys())
+        assertEquals("un seul day_goal, clé day_goal:<jour>@<instant>", 1, s.keys().count { it.startsWith("day_goal:${XpEngine.iso(day)}@") })
     }
 
     @Test fun loweringTheGoalDuringTheDayDoesNotGiveTheBonus() {
@@ -259,7 +259,7 @@ class XpEngineTest {
 
     @Test fun completeDayHasItsOwnIdempotenceKey() {
         assertTrue(XpEngine.dayCompleteKey(day) != XpEngine.dayValidKey(day))
-        assertTrue(XpEngine.dayCompleteKey(day) != XpEngine.dayGoalKey(day))
+        assertTrue(!XpEngine.dayGoalKey(day, 1L).startsWith(XpEngine.dayCompleteKey(day)))
     }
 
     // --- anti-triche : applis éligibles ---
