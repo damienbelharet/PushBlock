@@ -31,7 +31,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - **Phase 1 validée par Damien le 15/11/2026** (commits `374b6ff` + `e879c46`) : P4 (fusion au chargement), P9 (écrire puis publier, écritures en échec reprises, rattrapage des défis de la veille et d'aujourd'hui), plancher d'XP Q9 (`xp_published_max`, entrée `repair:` « Correction », rattrapage et réparation en une écriture), P18 (stats puis minuteur), P20, P23. Détail : `HISTORIQUE.md`.
 - **Phase 3 : plan détaillé au §15 (amendé le 15/11, décisions au §12, dont limites provisoires dans le DataStore `stats` et Q19 reformulée). Découpage 3a puis 3b.**
 - **Phase 3a VALIDÉE par Damien le 17/11/2026 (commit `d3e617d`, validation `0445578`)** : `time/` (`Moment`, `ClockSource`, `AndroidClockSource` seul lecteur Android, `ClockState`, `AnchorMigration`), `ClockDriver` seul appelant de `TrustedClock.advance`, ancre + grâce elapsed dans le même `edit` que le minuteur, minuteur et temps d'écran sur `Moment` (elapsed, coupe, 4 causes), défis / jokers / XP attendent le chargement. P1, P2, P7, P11, P13 réactivés.
-- **Phase 3b faite le 17/11/2026, EN ATTENTE DE VALIDATION par Damien (pas de commit)** :
+- **Phase 3b VALIDÉE par Damien le 18/11/2026. La phase 3 est terminée.** Détail :
   - `stats/StatsBook.kt` (pur) : lignes + `StatsMeta` (`provisional_days`, `provisional_limits`, `correction_done`, `crossed`), écrits dans le MÊME `edit` que `days`. `StatsRepository.onMoment` après chaque avancement : plage enjambée notée, fin du jour provisoire (`CORRECTION` = décalage depuis une copie, fusion `mergedWith`, jour clos jamais déplacé, clé d'idempotence).
   - Écritures sous le `Moment` : jour de confiance, heures dans `Moment.zone`, instants de défi `max(nowMs, dernier + 1)` (dernier relu dans les stats). Pendant le jour provisoire : jours notés, **ni purge ni clôture** ; limites de début de journée notées dans les stats, `day_limits` reprend à la confirmation ; clôture de chaque jour avec SES limites. Plus de purge au chargement (P17).
   - `todayEpoch()` supprimé ; `HomeViewModel.state` = null avant le premier avancement (Accueil, Personnalisation, Objectif : rien d'affiché ni d'écrit) ; Progrès, Objectif, Parcours sur `ClockState.today` en flux ; `MetricInputs.zone` / `PushUpsSource(zone)`. `HomeUiState.recordToSave` retiré (record = `bestStreak`, l'Accueil n'existe pas avant l'avancement).
@@ -40,7 +40,14 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - **Test corrigé le 18/11** : `TueApresMinuitRedemarrageHorsLigneTest` échouait après `OrdreStatsPuisAncreTest` dans la même JVM (défaut du TEST, déjà présent à `eaedda5`) : même clé `pushups:<d+1 00:00:10>` et journal Room `xp.db` jamais vidé (`XpRepository.database`, singleton). `Processus.wipe()` vide maintenant le journal Room ; le test est sur jours fixes (15/06/2025 et 28/03/2026, classe `…AutreDateTest`) avec une horloge d'XP simulée. Lot `horloge/` + `usage/` : 148 tests, 0 échec, 7 ignorés.
   - **Téléphone le 18/11 (service DEV désactivé, police ×1,3)** : après installation, Android relance l'appli seul ; elle s'ouvre sur l'écran « Service d'accessibilité / Pas encore autorisé » (première image complète, ≈ 4 s après le nouveau processus). Après la croix, la PREMIÈRE image de l'Accueil est déjà remplie (cascade au départ), 0 image vide, sur 2 essais ; cascade jouée une fois, pas rejouée au retour d'onglet. Jour affiché = mercredi 18/11, série 1, record 5 j. Service resté désactivé après les 2 installations. Limite : le cas « Accueil en premier écran juste après un démarrage à froid » n'existe pas service coupé (l'horloge avait déjà avancé quand l'Accueil s'est affiché). Références `docs/ref/horloge/telephone_3b/`.
   - Tests : `horloge/Phase3bStatsTest.kt` (purs : `CorrectionStatsTest`, `ProvisionalFreezeTest`, `CrossedRangeTest`, instants), `Phase3bChargementTest.kt` (Robolectric, processus tué/relancé : ordre, tué après minuit hors ligne, XP figée, P5 A/B, P17, +400 jours provisoire), `Phase3bAccueilTest.kt` (flamme et record, vu rouge sur la 3a : série 8 écrite), `SourceHorlogeTest.kt` (§15.6, 23 exceptions à nombre exact).
-- **Prochaine étape : validation de la 3b, puis phase 4** (XP et série sur le jour de confiance, `XpClock` supprimé, entrées d'XP du jour provisoire déplacées, état « sauté » tiré de `crossed`).
+- **Phase 4 : plan détaillé écrit le 18/11 (§16 du plan), EN ATTENTE DE VALIDATION par Damien, aucun code.** Points clés :
+  - `XpClock` supprimé, plus aucun refus global ; instants des bonus = heure de confiance.
+  - Entrées d'XP du jour provisoire décalées en place (champ `day`, marqueur Room, ordre stats → XP → ancre) ; jour de départ effectif = premier jour confirmé.
+  - Verdict unique d'un jour (`DayVerdict`) : sauté tiré de `crossed`, raté `NotMonitored`.
+  - Badges de série sur les jours clos éligibles ; P14, P15, P16.
+  - Découpage proposé 4a (XP) puis 4b (série et semaine).
+  - Questions Q34 à Q40 au §16.9.
+- **Prochaine étape : validation du §16 par Damien, puis 4a.**
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -64,7 +71,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## À surveiller
 - Crash natif occasionnel du processus `:mlkit_acceleration_mini_benchmark` (bug interne ML Kit, `NoSuchFieldError` dans `mlkit_vision_mediapipe`), sans effet sur l'appli. Si fréquent : tester PoseDetector en CPU seul et comparer les FPS.
-- Garder le service d'accessibilité de la DEV DÉSACTIVÉ au quotidien quand la release tourne (deux services compteraient le temps deux fois) ; ne l'activer que le temps d'un test.
+- La release 1.0.0 n'est jamais utilisée (service toujours désactivé). Le service de la DEV est actif au quotidien ; s'il est désactivé pour un test, le dire dans le rapport et rappeler à Damien de le réactiver.
 - Le DataStore « journey » est un singleton de processus : tout test qui le touche le vide à la fin.
 
 ## À faire plus tard

@@ -201,7 +201,7 @@ Dans les trois cas : garde « déjà crédité » (scénario D), crédit en atte
 
 Chaque phase finit par un **ARRÊT** avec un tableau « scénario / attendu / obtenu ». Captures et mesures (±5 %, ×1,0 / 1,3 / 1,5 / 2,0) seulement quand un écran change (phases 5 et 6). Suite complète par `/suite-tests` à chaque arrêt (sauf phase 2 : seulement `TrustedClockTest` et `ReproMinuteurTest`).
 
-**Ordre (décidé le 15/11) : 0 (validée), 2 (validée le 15/11), 1 (validée le 15/11, commits `374b6ff` + `e879c46`), puis 3 à 6. Plan détaillé de la phase 3 : §15.**
+**Ordre (décidé le 15/11) : 0 (validée), 2 (validée le 15/11), 1 (validée le 15/11, commits `374b6ff` + `e879c46`), puis 3 à 6. Plan détaillé de la phase 3 : §15 (phase 3 validée le 18/11). Plan détaillé de la phase 4 : §16 (en attente de validation).**
 
 - **Phase 0 — Reproduire.** Tests rouges sur le code actuel pour P1, P2, P3, P4, P6, P7, P8, P9, P10 (selon Q4 modifié), P11, P13. Chaque test est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec. Vérifications : `BOOT_COUNT` lisible sans permission, fuseau par défaut d'un processus vivant, `SystemClock.currentNetworkTimeClock()` (Q2). **ARRÊT** : liste des tests rouges, problèmes confirmés ou retirés.
 - **Phase 1 — Pertes de données, sans horloge.** P4 (fusion au chargement), P9 (écrire puis publier, rattrapage au chargement, erreurs), P20, P18, P23. **ARRÊT.** **Validée par Damien le 15/11/2026** (commits `374b6ff` + `e879c46`).
@@ -605,3 +605,214 @@ Décisions : Q22 et Q25 révisées (§12, déjà faites dans le module) ; **Q26 
 - **Q32. Joker à travers un redémarrage** : reste diminué du temps depuis le démarrage (recommandé, champ `TrustedTime.rebooted` ajouté au module), ou joker terminé à tout redémarrage (plus simple, plus dur pour l'utilisateur) ? Recommandation : **reste diminué**.
 - **Q33. Journal « horloge modifiée »** (`onLog`, panneau développeur) : le message vient désormais de `TrustedTime.coherent` (passage à incohérent, puis retour). Recommandation : **oui**, un message à chaque passage, pas à chaque avancement.
 - **Découpage** : 3a puis 3b (§15.8). Recommandation : **oui**.
+
+## 16. Phase 4 : plan détaillé (18/11, EN ATTENTE DE VALIDATION par Damien)
+
+Lignes relevées sur `2ea6b88`. Chemins relatifs à `app/src/main/kotlin/com/pushblock/app/`. Le §12 prime. Questions Q34 à Q40 au §16.9 ; aucun code écrit.
+
+### 16.1 `XpClock` remplacé : chaque lecteur d'heure de l'XP
+
+Principe (R7) : l'XP ne lit plus aucune horloge. Le jour vient de `XpInputs.today` (jour de confiance, déjà vrai depuis la 3a). L'instant d'une entrée vient soit des stats (défis : `pushups:<atMs>`, instant de confiance strictement croissant, §15.9), soit de l'heure de confiance passée par l'appelant. **Plus aucun refus global** (P6). `xp/XpClock.kt` est supprimé.
+
+| Lecteur (fichier:ligne) | Aujourd'hui | Devient |
+|---|---|---|
+| `xp/XpRepository.kt:104` `clock` | `System.currentTimeMillis()`, remplaçable par les tests | **supprimé** (et `resetForTest` `:254`) |
+| `:105` `highWater`, `:78` `HIGH_WATER`, `:187`, `:218`, `:252` | repère du plus récent instant vu | **supprimés** ; la clé `xp_high_water_ms` est effacée au premier chargement (comme Q27) |
+| `:189` `now` du chargement ; `:192` réparation `repair:$now` | heure murale | instant de réparation = dernier `atMs` du journal + 1 (0 si vide) : clé unique et croissante, aucune horloge |
+| `:196` `XpClock.check(now, hw)` avant le rattrapage | rattrapage refusé sous recul | **supprimé** : rattrapage toujours fait (veille + aujourd'hui, jours ≤ `today`) |
+| `:197` `missingChallenges(…, now)` | filtre `isFuture` | paramètre `nowMs` supprimé ; seul reste le filtre de jour `fromDay..today` |
+| `:273` `recordChallenge` : `XpClock.isFuture(atMs, clock())` | défi « futur » refusé | **supprimé** : `atMs` vient des stats (heure de confiance) ; le jour est `inputs.today` |
+| `:292` `catchUpChallenges(…, clock())` | idem | paramètre supprimé |
+| `:298` `evaluate(…, System.currentTimeMillis())` | instant des bonus | `XpInputs.nowMs` (heure de confiance du dernier avancement, `UsageTracker.trustedNowMs()`), puis `max(nowMs, dernier atMs + 1)` |
+| `:311` `rebuildFromHistory(…, clock())` | idem | `XpInputs.nowMs` |
+| `:345`, `:354` `debugAddXp` / `debugUnlockNextBadge` | `System.currentTimeMillis()` | paramètre `nowMs` = `ClockState.estimateNowMs()` (panneau développeur, `ui/screen/UsageDebugPanel.kt:147-161`), même règle `max(…, dernier + 1)` |
+| `:366` `change()` : `XpClock.check` + écriture de `HIGH_WATER` | refus global | **supprimé** |
+| `xp/XpRebuild.kt:44` | `XpClock.isFuture` | supprimé (filtre de jour seul) |
+| `xp/XpState.kt:56`, `:75` | jour d'un niveau = `atMs` dans `ZoneId.systemDefault()` | jour d'un niveau = **`day` de l'entrée** qui le fait atteindre (paramètre `zone` supprimé) |
+| `journey/ParcoursSemantics.kt:24` | `LocalDate.now().year` | `thisYear` obligatoire, donné par l'appelant depuis `ClockState.today` |
+
+- `XpInputs` gagne `nowMs: Long` (défaut `Long.MIN_VALUE` pour les tests : l'instant devient alors « dernier + 1 »).
+- Test de source (§15.6) : les exceptions `xp/` et `journey/` disparaissent ; `XpClock` ajouté aux motifs interdits.
+- Effet sur l'XP : seuls des refus disparaissent ; montants, clés, dégressif et plafond inchangés.
+
+### 16.2 Jour provisoire d'une installation neuve : entrées d'XP déplacées (`CORRECTION`) et jour de départ
+
+**Constat** : sur une installation neuve, le journal d'XP naît au premier chargement, donc sur le jour provisoire. Jusqu'à la confirmation, **toutes** ses entrées appartiennent aux jours provisoires. Si on ne les déplace pas, le jour corrigé `to` repart avec un plafond de 250 neuf (deux plafonds pour un jour), `day_goal` peut être crédité deux fois, et le vrai jour provisoire, quand il arrive, trouve son plafond déjà entamé.
+
+**Jour de départ (`xp_start_day`)** :
+- Au premier chargement, s'il est posé pendant le jour provisoire, on le note : clé `xp_start_provisional = true` (même `edit` que `xp_start_day`).
+- **Jour de départ effectif** = `confirmed_from` des stats (§16.3) si `xp_start_provisional`, sinon `xp_start_day`. C'est un calcul pur, donc l'ordre des écritures ne compte pas.
+- À la fin du jour provisoire (`CORRECTION` ou `REBOOT` en avant, Q22), une écriture `journey` le fige : `xp_start_day = confirmed_from` et `xp_start_provisional` retiré. La refaire donne le même résultat.
+- Conséquence voulue, identique à la série (§14) : les jours provisoires ne rapportent **aucun bonus de jour** (`day_valid`, `day_complete`, semaine). Leurs pompes gardent leur XP.
+- Sans jour provisoire (heure réseau dès l'installation, le Pixel) : rien ne change, le départ est le jour de confiance de l'installation. Migration (Q26) : jamais provisoire, rien ne change.
+
+**Déplacement des entrées** :
+- **Source de vérité du décalage** : la clé `correction_done = "<from>><to>"` des stats, pas le `DayChange`. Si le processus est tué puis relancé le lendemain, la `CORRECTION` peut revenir avec un autre `to`. Les stats gardent leur première clé (`StatsBook.endProvisional`), et l'XP la suit.
+- **Ce qui bouge** : le champ `day` de toutes les entrées du journal, de `to − from`, seulement si `xp_start_provisional` est vrai.
+  - Clés, `atMs` et montants restent intacts : `pushups:<atMs>` correspond donc toujours au `challengeLog` des stats (non décalé, §15.4), sans double crédit au rattrapage.
+  - Une clé qui contient une date (`day_goal:<iso>`, seul bonus de jour possible pendant le provisoire) n'est **pas** renommée. Le moteur demande « objectif déjà crédité ce jour ? » par `XpLedgerView.hasDayGoal(day)` (clé du jour **ou** entrée `DAY_GOAL` de ce `day`), dans `XpEngine.dayGoal`, `XpEngine.catchUp` (`day_complete`) et `XpRebuild.missingChallenges`.
+- **Stockage** : nouvelle méthode `XpLedgerStore.shiftDays(delta, marker)`. Dans Room, c'est une `@Transaction` : `UPDATE xp_entries SET day = day + :delta WHERE source != 'correction'`, plus l'insertion du marqueur `correction:<from>><to>` (montant 0). Le schéma ne change pas (version 1). `InMemoryXpLedger` fait la même chose.
+- **Idempotence** : si le journal contient déjà **un** marqueur `correction:`, on ne décale plus jamais (une seule correction par installation).
+- **Ordre d'écriture**. En mémoire, à l'avancement, sous le verrou de l'XP et avant toute nouvelle décision : `view` et `unwritten` décalés, correction notée « à écrire ». Sur le disque :
+  1. stats (lignes décalées, `confirmed_from`, `correction_done`), déjà le cas ;
+  2. XP : décalage + marqueur (Room), puis `journey` (`xp_start_day`) ;
+  3. minuteur + ancre.
+  - `UsageTracker.launchSave` passe de deux à trois étapes : stats → `XpRepository.writeCorrection()` (attendu) → minuteur + ancre.
+  - Tant que la correction n'est pas écrite, `commit` n'écrit aucune autre entrée et ne publie rien. Les entrées décidées après la correction ne peuvent donc pas atteindre Room avant le décalage, et ne seront jamais décalées.
+- **Reprise** :
+  - tué avant (2) : l'ancre relue est encore provisoire, la `CORRECTION` revient ; stats sans effet (clé), XP décalée à ce moment-là ;
+  - tué entre (2) et (3) : marqueur présent, XP sans effet ;
+  - `XpRepository.ensureLoaded` compare aussi la clé des stats au marqueur, pour le cas où la `CORRECTION` ne revient pas.
+- **Publication** : après l'écriture (P9). Le total ne change pas ; `tierDays` et `levelDays` suivent les jours décalés.
+
+### 16.3 État « sauté », série et semaine
+
+**Un seul verdict par jour**, fonction pure `home/DayVerdict.kt` : `VALIDE`, `RATE` (avec ses causes), `SAUTE`, `HORS_SERIE` (avant le départ), `AUJOURDHUI` (en cours ou déjà raté). Elle remplace `HomeLogic.underLimits` (`home/HomeLogic.kt:133`) et les règles recopiées dans `progress/WeekObjective.kt:173-197` et `progress/ProgressSources.kt:121-125`.
+
+**Ce que le verdict lit** : `DayCalendar` (nouveau, pur), qui comprend :
+- les plages `crossed` des stats (écrites depuis la 3b) ;
+- `confirmed_from`, premier jour confirmé : nouvelle clé du DataStore `stats`, écrite dans le même `edit` par `StatsBook.endProvisional`, seulement quand il y a eu un jour provisoire ;
+- `gaps_known_from`, premier jour où « pas de ligne » veut dire « pas surveillé » : nouvelle clé, posée une fois au premier avancement non provisoire du code de la phase 4.
+
+`StatsRepository` publie `StatsData` avec son calendrier attaché (champ non encodé, rempli à chaque publication depuis `StatsMeta`). Aucune signature des écrans ne change : `HomeViewModel`, `ProgressMetrics`, `StreakSource`, `WeekObjectives.build` et `XpContext` reçoivent déjà `StatsData`.
+
+**Règle, dans l'ordre** :
+1. `day > today` : à venir. `day == today` : **jamais de verdict figé**, règle du jour en cours (P3 A : un `frozen` sur aujourd'hui est ignoré).
+2. `day < départ de série` → `HORS_SERIE`. Départ = max(premier jour de stats, `confirmed_from`). Les jours provisoires ne sont ni ratés ni sautés (§14).
+3. Ligne présente → verdict figé (`frozen.validated`), ou règle actuelle si pas encore clos. Une ligne l'emporte sur une plage (un jour « à venir » écrit avant d'être tué, §15.9, a été vécu).
+4. Pas de ligne, jour dans une plage `crossed` sautée (`REBOOT` / `REANCHOR`, téléphone éteint ou heure corrigée) → `SAUTE`.
+5. Pas de ligne, jour dans une plage non sautée (`MIDNIGHT` : téléphone allumé, rien mesuré) → `RATE`, cause nouvelle `DayFailure.NotMonitored` (Q4 : service coupé = raté).
+6. Pas de ligne, hors de toute plage :
+   - `day ≥ gaps_known_from` → `RATE` (`NotMonitored`) (Q34) ;
+   - avant (historique d'avant la phase 4, sans plage notée) → `SAUTE` (Q35).
+
+**Pour que « pas de ligne » veuille vraiment dire « pas surveillé »** (Q34), `StatsRepository.touch(day)` crée une ligne vide au premier avancement de chaque jour où le service est connecté (et hors jour provisoire). Sinon, un jour entier écran éteint, service actif, serait raté.
+
+**Série** (`HomeLogic.streak`, `bestStreak`, `StreakSource.streakAt`) : on remonte depuis aujourd'hui. `VALIDE` compte, `SAUTE` est passé sans compter et sans casser (Q1), `RATE` ou `HORS_SERIE` arrête.
+
+**Semaine** (`WeekObjectives.build`) :
+- `SAUTE` et `HORS_SERIE` → `NO_DATA` ;
+- `RATE` sans ligne → `FAILED` avec la cause `NotMonitored`. Texte : Q38.
+- `XpEngine.catchUp` (semaines, `isWeekWithoutJoker`) lit le même verdict.
+
+**Progrès** : un jour `SAUTE` s'affiche « Pas de données » (`StreakSource.value` / `hasData`), un jour `NotMonitored` « Pas validé ».
+
+**Badges de série (Q7 et P15)** : `XpEngine.streakOf` ne compte plus aujourd'hui.
+- Série des badges : jours **clos** consécutifs `VALIDE` dont la ligne figée a une appli éligible (`frozen.hasEligibleApp`). `SAUTE` est passé, tout autre jour arrête (Q36).
+- La flamme de l'Accueil et `XpState.streak` gardent `HomeLogic.streak` (aujourd'hui compris).
+
+**P16 (appli éligible ajoutée à 23 h 58)** :
+- Applis éligibles d'un jour clos (`usage/UsageTracker.kt:278`) = éligibles parmi les applis des **limites de début de journée** de ce jour (`DayLimitsRepository.startFor(d)`, ou `provisionalLimitsFor(d)`) ; s'il n'y en a pas (historique), on garde la règle actuelle.
+- `eligibleNow` suit la même règle pour aujourd'hui.
+
+### 16.4 P14 : minuit pendant un défi de blocage
+
+- `block/BlockActivity.kt:92` passe le **jour de début du défi** (`ClockState.today` au lancement) à `UsageTracker.completeChallenge(pkg, grace, reps, startDay)`.
+- Si le jour de confiance a changé **et** que `pkg` n'est plus bloquée : ce n'est **pas** un défi de blocage.
+  - Les pompes et leur XP sont comptées comme un défi libre **sans gain de temps** (`addFreeChallenge(m, reps, 0)`, XP `free = true`) (Q37).
+  - Le jour qui commence n'est donc pas raté, et la difficulté ne monte pas de +5.
+- Sinon : inchangé.
+- Aucun écran ne change (limite : l'écran de fin dit toujours « débloquée »).
+
+### 16.5 L'XP ne baisse jamais : chaque changement
+
+| Changement | Pourquoi l'XP ne peut pas baisser | Preuve |
+|---|---|---|
+| `XpClock` supprimé (§16.1) | on enlève seulement des refus ; journal en ajout seul, montants ≥ 0, total = somme | `XpStorageTest` inversé, P6 A et B, `XpSousReculTest` |
+| Instant de réparation = dernier + 1 | même plancher (Q9), clé toujours neuve | tests Q9 / P9 existants inchangés (`ReproXpPublieeTest`, plancher) |
+| Jour des niveaux = jour de l'entrée | affichage seulement ; niveau = f(total) | `XpStateTest` : même total, même niveau, jours attendus |
+| Entrées décalées (§16.2) | `UPDATE` du seul champ `day`, aucune ligne supprimée, montants intacts ; publication après l'écriture | `CorrectionXpTest` : total et `xp_published_max` identiques avant / après, à chaque point d'arrêt |
+| Jour de départ effectif | ne change que les **bonus futurs** ; rien n'est retiré | `CorrectionXpTest` : total inchangé après la fin du provisoire |
+| Sauté / raté, série des badges, P15, P16 | ne changent que les crédits **futurs** ; un badge déjà crédité reste (clé au journal) | `SerieBadgeAcquisTest` : série recalculée plus basse, badge et total gardés |
+| P14 | ajoute un crédit (pompes après minuit) | `P14MinuitPendantDefiTest` |
+| `XpState.streak` plus bas après la mise à jour (trous d'historique sautés, Q35) | série ≠ XP ; le record sauvegardé ne fait que monter | `SerieBadgeAcquisTest` |
+
+Garde générale gardée : le plancher Q9 (`xp_published_max`) reste actif. Toute baisse résiduelle est réparée au chargement.
+
+### 16.6 Tests
+
+**Réactivés** (scénario et assertion inchangés, seule l'entrée change si l'API disparaît) :
+- P3 A, P3 B (`ReproSerieTest`) : verts par les règles 1 et 6 du §16.3.
+- P10 pur (`ReproSerieTest`) : trou d'historique → sauté, série 2 ≤ 2.
+- P6 A (`ReproStockageTest`) : `XpRepository.clock` n'existe plus. L'avance de 3 jours passe par `FakeClockSource` + `UsageTracker` (téléphone à J+3 le temps d'un avancement, R2), même assertion : « 30 vraies pompes rapportent leur XP ».
+
+**Ajoutés** (Robolectric, processus tué / relancé avec `Processus`, jours fixes) :
+- **P3 de bout en bout** :
+  - avancer d'un jour, `refresh`, revenir : J n'est ni clos ni `day_valid`, et un défi de blocage sur J casse la série ;
+  - répété 30 fois : 0 XP de jour, 0 badge ;
+  - J+30 d'un coup, puis 24 h stables (R4, `REANCHOR`) : 30 jours sautés, série et badges inchangés.
+- **P10, deux tests (Q4)** :
+  - service coupé (même démarrage, processus mort, plage `MIDNIGHT`) : J−2 validé, J−1 sans ligne, J sous les limites → **série 1** ;
+  - téléphone éteint (`BOOT_COUNT` changé, heure réseau, plage `REBOOT`) → **série 2**.
+- P10 (Q34) : service connecté, aucun usage de la journée → ligne vide notée, jour validé.
+- **P14** : bloqué à 23 h 58, dernière pompe à 00 h 01 → pompes et XP sur J+1, `challenges` de J+1 = 0, J+1 non raté, défi libre sans gain compté. Témoin : même défi sans minuit = défi de blocage.
+- **P15** : 29 jours clos validés sans appli éligible, Instagram ajouté le 30ᵉ → aucun badge de série. Témoin : 30 jours éligibles → badge.
+- **P16** : appli éligible ajoutée à 23 h 58 → le jour clos n'est pas éligible, pas de `day_valid`.
+- **P19** : après le minuit de confiance, téléphone reculé à la veille 23 h (puis fuseau vers l'ouest) → défis sur aujourd'hui ; `day_goal` et `day_complete` de la veille jamais crédités.
+- **Décision 2** : temps d'écran total au-delà de sa limite, applis surveillées sous leurs limites → jour validé (série, `day_valid`, semaine `VALID`).
+- **§14, « horloge reculée sous la veille »** (`ReculSousLaVeilleXpTest`) :
+  - veille sans pompes, aujourd'hui (d) à 100 pompes ; téléphone réglé sur la veille 22 h, défi de 20 pompes ;
+  - attendu : entrée sur d, **au dégressif de d** (pas à plein tarif sur la veille), créditée tout de suite (plus de refus) ;
+  - tué, relancé : rattrapage sans double crédit, même montant, jamais une entrée sur la veille.
+- **`CorrectionXpTest`** (§16.2) :
+  - décalage en avant et en arrière ;
+  - plafond du jour `to` qui voit les entrées décalées ;
+  - `day_goal` jamais deux fois ;
+  - rejoué (marqueur) ; tué avant / entre / après les trois écritures ;
+  - `CORRECTION` revenue avec un autre `to` → décalage des stats suivi ;
+  - total et plancher identiques ; jour de départ effectif ; `REBOOT` en avant sur un jour provisoire (rien décalé, bonus des jours provisoires refusés).
+- **`DayVerdictTest`** (pur) : les 6 règles ; ligne contre plage ; série à travers des jours sautés ; `bestStreak` ; semaine `NO_DATA` / `FAILED` `NotMonitored` ; `HORS_SERIE` avant `confirmed_from`.
+- **`SerieBadgeAcquisTest`** : série des badges sur les jours clos seulement ; badge acquis gardé quand la série recalculée baisse.
+- `XpStateTest` : jour des niveaux = jour de l'entrée.
+- `SourceHorlogeTest` : exceptions `xp/` et `journey/` retirées, motif `XpClock` ajouté.
+
+**Inversés** (attendu avant → après) :
+- `XpFigeeSousReculTest` (`horloge/Phase3bChargementTest.kt:231`), renommé `XpSousReculTest` :
+  - avant : défi daté en heure de confiance sous un recul de 3 h, `assertFalse` (XP refusée par `XpClock`) ;
+  - après : `assertTrue`, entrée `pushups:<second>` créditée sur d, total en hausse. Le reste du test est inchangé.
+- `XpRepositoryMigrationTest` (`xp/XpStorageTest.kt:178-205`, bloc « garde d'horloge »). Avant :
+  - recul d'1 h : défi, évaluation et `debugAddXp` refusés ;
+  - recul de 5 min toléré ;
+  - défi daté +1 h refusé ;
+  - repère relu après redémarrage, recul toujours refusé.
+  - Après : il n'y a plus d'horloge. Les mêmes appels créditent tous, sur `inputs.today` : défi d'instant ancien, défi d'instant « futur », évaluation, `debugAddXp`. Après redémarrage, crédit normal et clé `xp_high_water_ms` absente. Le reste du test (migration, badges en attente) est inchangé.
+
+**Supprimés** :
+- `XpClockTest` (`xp/XpAntiCheatTest.kt:88-122`), avec `XpClock`.
+- `rebuildIgnoresFutureChallengesAndFutureDays` (`:124`) garde la seule partie « jour futur ignoré », renommé `rebuildIgnoresFutureDays`.
+
+**Tests existants qui changent de sens** (à confirmer par `grep` au début de la 4b, puis listés au rapport) : ceux qui supposent « jour sans ligne = validé » (`HomeLogicTest`, `StreakDayTest`, `ProgressSources*`, `WeekObjectiveTest`), et ceux qui comptent aujourd'hui dans les badges de série (`XpEngineTest`, Q7).
+
+**Captures** : aucun écran ne change d'apparence, sauf les données (jours sautés « Pas de données », cause `NotMonitored`). Les captures existantes doivent rester identiques au pixel. Si l'une change, ARRÊT avec la capture et la raison.
+
+### 16.7 Découpage : 4a puis 4b, un ARRÊT chacune (≈ 25 fichiers en tout)
+
+- **4a — XP sur l'horloge de confiance** (≈ 10 fichiers principaux : `XpClock` supprimé, `XpRepository`, `XpRebuild`, `XpEngine` (`hasDayGoal`), `XpState`, `XpLedgerStore`, `ParcoursSemantics`, `UsageTracker`, `UsageDebugPanel`, `StatsBook` / `StatsRepository` (`confirmed_from`)).
+  - §16.1, §16.2.
+  - P6 A et B, P19, `XpSousReculTest`, `XpStorageTest` inversé, test du §14, `CorrectionXpTest`, test de source.
+  - ARRÊT : tableau scénario / attendu / obtenu, lot `horloge/` + `xp/`, compilation des tests.
+- **4b — Série et semaine** (≈ 12 fichiers : `DayVerdict` et `DayCalendar` nouveaux, `HomeLogic`, `WeekObjective`, `ProgressSources`, `XpEngine` (série des badges, semaine), `StatsData` / `StatsBook` / `StatsRepository` (`gaps_known_from`, `touch`), `UsageTracker` (P16, P14, `touch`), `BlockActivity`, `DESIGN.md`).
+  - §16.3, §16.4.
+  - P3, P10, P14, P15, P16, décision 2, tests qui changent de sens.
+  - `DESIGN.md` : « un seul jour, celui de l'horloge de confiance » et « jour sauté ».
+  - ARRÊT avec **suite complète** (`/suite-tests`) et comparaison des captures au pixel.
+
+### 16.8 Risques
+
+- **Déplacement de l'XP** : c'est la seule écriture du chantier qui modifie des lignes existantes du journal. Trois stockages sont concernés (stats, Room, `journey`). Ils sont tenus par l'ordre stats → XP → ancre et par une source unique du décalage (`correction_done`). Le cas réel est rare : installation hors ligne avec une date fausse.
+- **Trois écritures dans `launchSave`** au lieu de deux : la sauvegarde attend l'XP seulement quand une correction est en attente.
+- **Série affichée qui baisse à la mise à jour** : les trous de l'historique deviennent « sautés » (Q35). Un jour sauté ne casse pas la série : elle baisse seulement du nombre de trous qu'elle comptait. Le record et l'XP ne baissent pas.
+- **Lignes vides de `touch`** : elles comptent dans les moyennes par jour de Progrès, comme un vrai jour à 0. C'est juste, mais certains chiffres changent. À vérifier sur les captures.
+- **`gaps_known_from`** posé le jour de la mise à jour : un service coupé la veille de la mise à jour, sans plage notée, est jugé sauté (règle 6), pas raté.
+- **Série des badges sans aujourd'hui** (Q7) : un badge de série tombe un jour plus tard qu'aujourd'hui (à la clôture). C'est voulu (P25).
+- **Point 5 de Gemini** (soirée éteinte puis hors ligne = jour vécu) : toujours non traité (§13).
+
+### 16.9 Questions pour Damien (avec ma recommandation)
+
+- **Q34. Jour sans ligne, hors plage enjambée, après la mise à jour** : raté (`NotMonitored`) avec une ligne vide notée chaque jour où le service est connecté (**recommandé** : Q4 sans trou ; seul le service coupé casse), ou validé comme aujourd'hui (P10 reste ouvert : couper le service et ouvrir PushBlock chaque jour = joker de série gratuit) ?
+- **Q35. Trous de l'historique d'avant la phase 4** (aucune plage notée) : sautés (**recommandé** : ni comptés ni cassants ; la série affichée peut baisser, jamais le record ni l'XP), ou validés comme aujourd'hui ?
+- **Q36. Série des badges, jour clos validé sans appli éligible** : il arrête la série (**recommandé**, anti-triche P15), ou il est passé comme un jour sauté ?
+- **Q37. P14, pompes après minuit sur une appli déjà débloquée** : défi libre sans gain de temps (**recommandé** : compté dans les pompes, l'XP et le badge « défis libres »), ou pompes seules, hors de tout compteur de défi ?
+- **Q38. Texte de la cause « service coupé »** dans l'objectif de la semaine : « Surveillance coupée » (liste) et « la surveillance était coupée » (phrase) (**recommandé**) ? Pas de nouvelle capture prévue (même mise en page que « 1 joker »).
+- **Q39. Entrées d'XP du jour provisoire** : champ `day` mis à jour en place, montants et clés intacts, seule exception documentée au « journal en ajout seul » (**recommandé**), ou entrées laissées sur leur jour, avec deux plafonds et un `day_goal` possible en double ?
+- **Q40. Découpage 4a puis 4b** (**recommandé**), ou une seule phase ?
