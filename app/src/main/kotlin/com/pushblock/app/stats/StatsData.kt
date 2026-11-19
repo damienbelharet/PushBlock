@@ -51,6 +51,11 @@ data class DayStats(
      * Au-delà de [com.pushblock.app.home.DayVerdict.MAX_UNMONITORED_MS], le jour est raté.
      */
     val unmonitoredMs: Long = 0L,
+    /**
+     * Supplément de limite du jour gagné au défi libre et ATTRIBUÉ à chaque appli (ms, option A, PLAN_horloge_serie.md §17.3) : limite
+     * du jour = limite + supplément. Source unique du supplément (le minuteur en garde une copie relue d'ici). 15ᵉ champ.
+     */
+    val freeBonus: Map<String, Long> = emptyMap(),
 ) {
     /** Répétitions de [e] ce jour-là ([pushUps] pour la pompe). */
     fun reps(e: Exercise): Int = if (e == Exercise.POMPE) pushUps else otherReps[e] ?: 0
@@ -65,7 +70,7 @@ data class DayStats(
         (otherReps.keys + o.otherReps.keys).associateWith { (otherReps[it] ?: 0) + (o.otherReps[it] ?: 0) },
         mergeHours(screenHours, o.screenHours),
         (appHours.keys + o.appHours.keys).associateWith { mergeHours(appHours[it].orEmpty(), o.appHours[it].orEmpty()) },
-        challengeLog + o.challengeLog, null, unmonitoredMs + o.unmonitoredMs,
+        challengeLog + o.challengeLog, null, unmonitoredMs + o.unmonitoredMs, merge(freeBonus, o.freeBonus),
     )
 
     private fun mergeHours(a: Map<Int, Long>, b: Map<Int, Long>) = (a.keys + b.keys).associateWith { (a[it] ?: 0L) + (b[it] ?: 0L) }
@@ -121,6 +126,14 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap(), val calendar: D
             pushUps = it.pushUps + pushUps,
             challengeLog = if (atMs == Long.MIN_VALUE) it.challengeLog else it.challengeLog + ChallengeEntry(atMs, pushUps),
         )
+    }
+
+    /**
+     * Crédit du défi libre ATTRIBUÉ à [pkg] le jour [day] (option A, §17.2) : supplément de limite du jour et minutes gagnées
+     * (`freeMinutes` = gain réel, écrit à l'attribution) ; le défi lui-même (pompes, journal) est déjà noté par [addFreeChallenge].
+     */
+    fun addFreeBonus(day: Long, pkg: String, ms: Long) = if (ms <= 0L) this else update(day) {
+        it.copy(freeBonus = it.freeBonus + (pkg to (it.freeBonus[pkg] ?: 0L) + ms), freeMinutes = it.freeMinutes + (ms / 60_000L).toInt())
     }
 
     fun addEmergency(day: Long) = update(day) { it.copy(emergencies = it.emergencies + 1) }
@@ -215,6 +228,8 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap(), val calendar: D
             }.orEmpty(),
             // 14ᵉ champ (Q41) : seulement s'il est non nul ; `frozen` vide garde alors sa place.
             if (s.unmonitoredMs != 0L) "${s.unmonitoredMs}" else "",
+            // 15ᵉ champ (phase 5a, §17.3) : supplément du défi libre par appli, seulement s'il n'est pas vide.
+            encodeApps(s.freeBonus),
         ).dropLastWhile { it.isEmpty() }
         (listOf("$d", "${s.usageMs}", "${s.challenges}", "${s.pushUps}", "${s.emergencies}") + fields).joinToString(";")
     }
@@ -279,7 +294,7 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap(), val calendar: D
         fun decode(text: String): StatsData = StatsData(
             text.lineSequence().mapNotNull { line ->
                 val p = line.trim().split(';')
-                if (p.size !in 5..14) return@mapNotNull null
+                if (p.size !in 5..15) return@mapNotNull null
                 val n = p.take(5).map { it.toLongOrNull() ?: return@mapNotNull null }
                 val perApp = if (p.size >= 6) decodeApps(p[5]) else emptyMap()
                 val screen = if (p.size >= 7) decodeApps(p[6]) else emptyMap()
@@ -293,10 +308,11 @@ data class StatsData(val days: Map<Long, DayStats> = emptyMap(), val calendar: D
                 } else emptyList()
                 val frozen = if (p.size >= 13) decodeFrozen(p[12]) else null
                 val unmonitored = if (p.size >= 14) p[13].toLongOrNull() ?: 0L else 0L
+                val freeBonus = if (p.size >= 15) decodeApps(p[14]).filterValues { it > 0L } else emptyMap()
                 n[0] to DayStats(
                     n[1], n[2].toInt(), n[3].toInt(), n[4].toInt(), perApp, screen,
                     free.getOrElse(0) { 0 }, free.getOrElse(1) { 0 }, free.getOrElse(2) { 0 }, others,
-                    sHours, aHours, log, frozen, unmonitored,
+                    sHours, aHours, log, frozen, unmonitored, freeBonus,
                 )
             }.toMap(),
         )

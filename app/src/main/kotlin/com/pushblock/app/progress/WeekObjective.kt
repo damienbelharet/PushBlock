@@ -194,7 +194,10 @@ object WeekObjectives {
         val failures = HomeLogic.failures(d, thresholdsMs).ifEmpty { if (blockedNow) listOf(DayFailure.AppBlockedNow) else emptyList() }
         if (failures.isNotEmpty()) return ObjectiveDay(day, ObjectiveDayState.FAILED, failures)
         // Même seuil que la Série J : une appli au-delà de 80 % de sa limite sans l'atteindre.
-        val warn = d.perApp.any { (pkg, ms) -> thresholdsMs[pkg]?.let { it > 0 && ms > it * 8 / 10 } == true }
+        // Limite du jour = limite + supplément du défi libre (§17.3), comme la Série.
+        val warn = d.perApp.any { (pkg, ms) ->
+            thresholdsMs[pkg]?.let { val l = it + (d.freeBonus[pkg] ?: 0L); l > 0 && ms > l * 8 / 10 } == true
+        }
         return ObjectiveDay(day, ObjectiveDayState.TODAY, warn = warn)
     }
 

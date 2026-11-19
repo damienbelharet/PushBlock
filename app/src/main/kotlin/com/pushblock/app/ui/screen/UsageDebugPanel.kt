@@ -108,6 +108,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
             val graceLeft = state.graceEndElapsed(pkg) - nowMs
             Text(
                 "${AppLabels.of(pkg)} : cumul ${mmss(u.usedMs)} / seuil ${mmss(u.thresholdMs)}" +
+                    (if (u.bonusMs > 0) " + défi libre ${mmss(u.bonusMs)} = ${mmss(u.dayLimitMs)}" else "") +
                     " · catégorie ${AppEligibility.categoryOf(pkg)} (${if (AppEligibility.isEligible(pkg)) "éligible" else "non éligible"})" +
                     (if (state.isBlocked(pkg)) " · BLOQUÉE" else "") +
                     (if (graceLeft > 0) " · grâce ${mmss(graceLeft)}" else ""),
@@ -140,7 +141,8 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         Button(onClick = { choosingBlock = true }, enabled = state.usage.isNotEmpty()) { Text("Forcer le blocage…") }
         Text("Parcours et défi libre (debug)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
         Text("XP : ${xp.totalXp} · niveau ${xp.level} (${xp.progress.xpInto} / ${xp.progress.xpSpan}) · pompes ${xp.pushUps} · paliers ${xp.tiersObtained}/${BadgeFamilies.totalTiers}")
-        Text("Défi libre : ${state.freeCreditMs / 60_000L} / ${FreeChallenge.DAILY_CAP_MS / 60_000L} min gagnées aujourd'hui")
+        Text("Défi libre : ${state.freeCreditMs / 60_000L} / ${FreeChallenge.DAILY_CAP_MS / 60_000L} min gagnées aujourd'hui" +
+            (if (state.freePendingMs > 0) " · ${mmss(state.freePendingMs)} en attente d'une appli" else ""))
         // Écritures d'XP : jour de confiance seulement, boutons inactifs avant le premier avancement de l'horloge.
         val day = trustedDay
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

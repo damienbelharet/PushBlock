@@ -27,8 +27,10 @@ class TimerHarness(
     val clock: FakeClockSource = FakeClockSource(zone = zone),
     private val jokerMaxMs: Long = 5 * 60_000L,
     private val publish: Boolean = false,
+    /** Supplément et crédit en attente d'un jour, comme les stats les rendent au minuteur (§17.3). */
+    freeStateOf: (Long) -> FreeState? = { null },
 ) {
-    val timer = UsageTimer(isIgnoredPackage, isForegroundCandidate, activeWindowPackage, onBlockRequired, onUsage, onRealMidnight)
+    val timer = UsageTimer(isIgnoredPackage, isForegroundCandidate, activeWindowPackage, onBlockRequired, onUsage, onRealMidnight, freeStateOf)
     internal val driver = ClockDriver(onLog)
 
     /** Dernier avancement. */

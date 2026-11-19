@@ -34,6 +34,7 @@ object StatsRepository {
     private val CROSSED = stringPreferencesKey("crossed")
     private val CONFIRMED_FROM = stringPreferencesKey("confirmed_from")
     private val GAPS_KNOWN_FROM = stringPreferencesKey("gaps_known_from")
+    private val FREE_PENDING = stringPreferencesKey("free_pending")
 
     private val lock = Any()
     private var book = StatsBook()
@@ -87,7 +88,9 @@ object StatsRepository {
             val p = context.applicationContext.statsDataStore.data.first()
             val disk = StatsBook(
                 StatsData.decode(p[KEY].orEmpty()),
-                StatsMeta.decode(p[PROVISIONAL_DAYS], p[PROVISIONAL_LIMITS], p[CORRECTION_DONE], p[CROSSED], p[CONFIRMED_FROM], p[GAPS_KNOWN_FROM]),
+                StatsMeta.decode(
+                    p[PROVISIONAL_DAYS], p[PROVISIONAL_LIMITS], p[CORRECTION_DONE], p[CROSSED], p[CONFIRMED_FROM], p[GAPS_KNOWN_FROM], p[FREE_PENDING],
+                ),
             )
             synchronized(lock) { commitLoaded(disk.mergedWith(book)) }
             loaded = true
@@ -117,7 +120,24 @@ object StatsRepository {
         }
         // Q42 : lendemain du premier avancement non provisoire, disque déjà lu (une valeur relue n'est jamais remplacée).
         if (!m.provisional && loaded) b = b.noteGapsKnownFrom(m.day + 1)
+        // Q45 : crédit du défi libre en attente d'un jour passé expiré (après le décalage d'une correction).
+        b = b.expireFreePending(m.day)
         commit(b)
+    }
+
+    /** Crédit du défi libre gagné sous [m], ajouté au crédit en attente du jour (même `edit` que la ligne du défi, §17.3). */
+    fun addFreePending(m: Moment, ms: Long) = synchronized(lock) { commit(book.addFreePending(m.day, ms)) }
+
+    /** Attribution de [ms] à [pkg] sous [m] : supplément, `freeMinutes` et crédit en attente, en un seul objet (§17.3). */
+    fun attributeFree(m: Moment, pkg: String, ms: Long) = synchronized(lock) {
+        commit(book.attributeFree(m.day, pkg, ms, m.provisional))
+    }
+
+    /** Supplément et crédit en attente du jour [day], relus par le minuteur (chargement, nouveau jour, §17.3). */
+    fun freeStateOf(day: Long): com.pushblock.app.usage.FreeState? = synchronized(lock) {
+        val bonus = book.data.days[day]?.freeBonus.orEmpty()
+        val pending = book.meta.freePending?.takeIf { it.day == day }?.ms ?: 0L
+        if (bonus.isEmpty() && pending == 0L) null else com.pushblock.app.usage.FreeState(bonus, pending)
     }
 
     private fun write(day: Long, f: (StatsData) -> StatsData) = synchronized(lock) {
@@ -205,6 +225,7 @@ object StatsRepository {
             put(it, CROSSED, b.meta.encodeCrossed())
             put(it, CONFIRMED_FROM, b.meta.confirmedFrom?.toString().orEmpty())
             put(it, GAPS_KNOWN_FROM, b.meta.gapsKnownFrom?.toString().orEmpty())
+            put(it, FREE_PENDING, b.meta.freePending?.encode().orEmpty())
         }
     }
 

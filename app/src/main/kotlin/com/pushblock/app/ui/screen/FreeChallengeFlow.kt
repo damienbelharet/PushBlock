@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -91,22 +92,46 @@ fun FreeChallengeSheet(earnedTodayMs: Long, onPick: (FreeOption) -> Unit, onDism
     }
 }
 
-/** Feuille « Où mettre ton temps ? » : les applis surveillées et le temps restant de chacune (choix obligatoire). */
+/**
+ * Feuille « Où mettre ton temps ? » : les applis surveillées et le temps restant de chacune (choix obligatoire). Une appli de [blocked]
+ * ne peut pas recevoir le temps (Q43 (a)) : grisée, sans action, « Bloquée » à la place du temps restant (dessin définitif en 5b).
+ */
 @Composable
-internal fun AppPickerSheet(apps: List<Pair<String, Long>>, onPick: (String) -> Unit) {
+internal fun AppPickerSheet(apps: List<Pair<String, Long>>, onPick: (String) -> Unit, blocked: Set<String> = emptySet()) {
     PbSheet(onDismiss = {}, dismissible = false) {
         Text("Où mettre ton temps ?", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
         apps.forEach { (pkg, remainingMs) ->
+            val off = pkg in blocked
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(PbColors.SurfaceHigh)
-                    .clickable(role = Role.Button) { onPick(pkg) }.padding(horizontal = 20.dp, vertical = 18.dp),
+                Modifier.fillMaxWidth().alpha(if (off) 0.38f else 1f).clip(RoundedCornerShape(20.dp)).background(PbColors.SurfaceHigh)
+                    .clickable(enabled = !off, role = Role.Button) { onPick(pkg) }.padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(AppLabels.of(pkg), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
-                Text("${com.pushblock.app.home.HomeLogic.durationLabel((remainingMs + 59_999L) / 60_000L * 60_000L)} restantes", style = PbText.Label, color = PbColors.TextSecondary)
+                Text(
+                    if (off) "Bloquée" else "${com.pushblock.app.home.HomeLogic.durationLabel((remainingMs + 59_999L) / 60_000L * 60_000L)} restantes",
+                    style = PbText.Label, color = PbColors.TextSecondary,
+                )
             }
         }
     }
+}
+
+/**
+ * Q44 (§17.2) : crédit du défi libre en attente au retour dans PushBlock (processus tué, appli quittée sur le choix) → « Où mettre ton
+ * temps ? » réaffichée dès qu'une appli peut le recevoir ; toutes bloquées : rien (il expire à minuit, Q45).
+ */
+@Composable
+fun PendingFreeCreditSheet() {
+    val usage by UsageTracker.state.collectAsStateWithLifecycle()
+    if (!usage.freePickerDue) return
+    val scope = rememberCoroutineScope()
+    var sent by remember(usage.freePendingMs) { mutableStateOf(false) }
+    if (sent) return
+    AppPickerSheet(usage.usage.map { (pkg, u) -> pkg to u.remainingMs }, blocked = usage.blocked, onPick = { pkg ->
+        sent = true // un seul envoi par affichage ; la garde du minuteur tient de toute façon (P8 D)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { withContext(NonCancellable) { UsageTracker.applyFreeCredit(pkg) } }
+    })
 }
 
 private const val STAGE_RUN = 0
@@ -137,19 +162,28 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
     // (un défi réussi n'est jamais perdu), et exécutés tout de suite une fois chargé (UNDISPATCHED).
     val creditScope = rememberCoroutineScope()
 
+    // Garde « déjà crédité » côté écran (P8 D) : un seul appui pris en compte, tant que l'étape est le choix.
+    var picking by remember { mutableStateOf(false) }
+
+    /** Tout le crédit en attente à [pkg] ; l'écran de fin affiche ce qui a réellement été attribué. */
     fun credit(pkg: String) {
-        val ms = gainedMs
-        creditScope.launch(start = CoroutineStart.UNDISPATCHED) { withContext(NonCancellable) { UsageTracker.applyFreeCredit(pkg, ms) } }
-        appliedPkg = pkg
-        stage = STAGE_DONE
+        if (stage != STAGE_PICK || picking) return
+        picking = true
+        FreeChallengeTiming.mark("choix")
+        creditScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val given = withContext(NonCancellable) { UsageTracker.applyFreeCredit(pkg) }
+            gainedMs = given
+            appliedPkg = pkg.takeIf { given > 0L }
+            stage = STAGE_DONE
+        }
     }
 
-    // Sortie de l'appli (hors rotation) : défi abandonné ; choix d'appli en attente : l'appli la plus utilisée reçoit le temps.
+    // Sortie de l'appli (hors rotation) : défi abandonné. Sur le choix d'appli : rien n'est attribué (Q44) ; le crédit reste en attente
+    // sur le disque et « Où mettre ton temps ? » est réaffichée au retour.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if ((context as? Activity)?.isChangingConfigurations == true) return@LifecycleEventEffect
         when (stage) {
             STAGE_RUN, STAGE_REST -> onClose()
-            STAGE_PICK -> usage.usage.entries.maxByOrNull { it.value.usedMs }?.key?.let { credit(it) }
         }
     }
 
@@ -173,18 +207,19 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
                 } else if (vm.setIndex < vm.sets - 1) {
                     stage = STAGE_REST // série suivante après le repos ; rien n'est compté avant la dernière
                 } else {
+                    FreeChallengeTiming.mark("succès")
                     // XP d'AVANT le défi : départ de la barre et des « +N XP » de l'écran de fin (lue juste avant le crédit).
                     XpPos.of(XpRepository.state.value).let { xpBeforeLevel = it.level; xpBeforeInto = it.into }
                     val pushUps = vm.required * vm.sets
                     val reward = vm.rewardMinutes
                     creditScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        gainedMs = withContext(NonCancellable) { UsageTracker.completeFreeChallenge(pushUps, reward) }
-                        val apps = UsageTracker.state.value.usage.keys.toList()
-                        when {
-                            gainedMs <= 0L || apps.isEmpty() -> stage = STAGE_DONE
-                            apps.size == 1 -> credit(apps[0])
-                            else -> stage = STAGE_PICK
-                        }
+                        val out = withContext(NonCancellable) { UsageTracker.completeFreeChallengeDetailed(pushUps, reward) }
+                        FreeChallengeTiming.mark("crédité")
+                        // Une seule appli pouvait le recevoir : déjà attribué (même mutation). Sinon choix, s'il y a une appli pour le
+                        // recevoir ; toutes bloquées : le crédit attend (feuille au déblocage, ou expiré à minuit).
+                        gainedMs = if (out.appliedPkg != null) out.appliedMs else out.gainedMs
+                        appliedPkg = out.appliedPkg
+                        stage = if (out.pendingMs > 0L && UsageTracker.state.value.freeTargets.isNotEmpty()) STAGE_PICK else STAGE_DONE
                     }
                 }
             })
@@ -195,14 +230,20 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
         }
         STAGE_PICK -> {
             BackHandler { } // le choix est obligatoire : le temps gagné ne se perd pas
+            LaunchedEffect(Unit) { FreeChallengeTiming.mark("choix affiché") }
             Box(Modifier.fillMaxSize().background(PbColors.Background))
-            AppPickerSheet(usage.usage.map { (pkg, u) -> pkg to u.remainingMs }, onPick = { credit(it) })
+            AppPickerSheet(usage.usage.map { (pkg, u) -> pkg to u.remainingMs }, onPick = { credit(it) }, blocked = usage.blocked)
         }
         else -> {
             BackHandler { onClose() }
             // L'XP est publiée APRÈS son écriture (P9) : l'écran de fin attend qu'elle le soit, sinon il figerait l'XP d'avant le défi.
             var xpWritten by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { XpRepository.flush(); xpWritten = true }
+            LaunchedEffect(Unit) {
+                FreeChallengeTiming.mark("attente XP")
+                XpRepository.flush()
+                FreeChallengeTiming.mark("XP écrite")
+                xpWritten = true
+            }
             if (xpWritten) {
                 FreeChallengeResult(gainedMs, appliedPkg, vm.required * vm.sets, if (xpBeforeLevel >= 1) XpPos(xpBeforeLevel, xpBeforeInto) else null, onClose)
             } else {
@@ -247,5 +288,9 @@ private fun FreeChallengeResult(gainedMs: Long, pkg: String?, pushUps: Int, xpBe
     val view = ResultView(
         ResultParams(from, to, minutes, pushUps, gain?.reduced != null), pkg?.let { AppLabels.of(it) }, headline, gain?.reduced,
     )
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        FreeChallengeTiming.mark("écran de fin", end = true)
+    }
     FreeChallengeResultScreen(view, onDone)
 }

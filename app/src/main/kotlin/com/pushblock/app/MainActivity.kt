@@ -168,6 +168,8 @@ class MainActivity : ComponentActivity() {
                                         screen = Screen.CHALLENGE
                                     },
                                 )
+                                // Q44 : crédit du défi libre resté en attente (processus tué, appli quittée sur le choix) → choix réaffiché.
+                                com.pushblock.app.ui.screen.PendingFreeCreditSheet()
                             }
                             Screen.CHALLENGE -> {
                                 // Après une mort du processus, le défi n'existe plus : retour à l'Accueil.

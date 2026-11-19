@@ -86,6 +86,13 @@ internal class ClockDriver(private val onLog: (String) -> Unit = {}) {
 }
 
 /**
+ * Fin d'un défi libre (§17.2) : [gainedMs] = gain plafonné de CE défi ; [appliedPkg] / [appliedMs] = attribution directe (une seule
+ * appli pouvait le recevoir), tout le crédit en attente compris ; [pendingMs] = crédit resté en attente (choix à faire, ou toutes
+ * les applis bloquées).
+ */
+data class FreeOutcome(val gainedMs: Long, val appliedPkg: String?, val appliedMs: Long, val pendingMs: Long)
+
+/**
  * Singleton qui relie le service d'accessibilité, l'UI et la persistance au [UsageTimer] pur.
  * Les accès au minuteur sont sérialisés par [lock] ; l'écriture disque se fait sur un thread unique.
  * Horloge : un seul avancement par opération ([advanceClock]), dont le [Moment] va au minuteur, au temps d'écran et aux stats.
@@ -106,6 +113,9 @@ object UsageTracker {
         onUsage = { day, pkg, ms -> StatsRepository.addUsage(day, pkg, ms) },
         // Nouveau jour (anti-horloge déjà appliqué par l'horloge de confiance) : les assouplissements en attente deviennent actifs.
         onRealMidnight = { SettingsRepository.applyMidnight(appContext) },
+        // Phase 5a (§17.3) : supplément et crédit en attente d'un jour relus des stats (source unique), au chargement et à chaque
+        // nouveau jour ; les stats sont déjà sous le moment (StatsRepository.onMoment, dans advanceClock, passe avant le minuteur).
+        freeStateOf = { day -> StatsRepository.freeStateOf(day) },
     )
 
     /** Temps d'écran total, séparé du minuteur : il suit le premier plan que le minuteur a retenu (voir [mutate]). */
@@ -474,29 +484,45 @@ object UsageTracker {
     }
 
     /**
-     * Défi libre réussi : les pompes comptent (stats, XP, badges) et le gain de temps, plafonné à 30 min par jour, est
-     * réservé tout de suite. Renvoie le gain réel en ms (0 si le plafond est atteint ou s'il n'y a aucune appli surveillée) ;
-     * le temps est ensuite attribué à une appli par [applyFreeCredit]. Attend la fin du chargement.
+     * Défi libre réussi : les pompes comptent (stats, XP, badges) et le gain de temps, plafonné à 30 min par jour, s'ajoute au crédit
+     * en attente (option A, §17.2). Une seule appli peut le recevoir (surveillée, non bloquée) : attribué dans la MÊME mutation.
+     * Ligne du défi, crédit en attente et supplément : un seul objet de stats, donc une seule écriture (§17.3). Renvoie le gain réel
+     * en ms (0 si le plafond est atteint ou s'il n'y a aucune appli surveillée). Attend la fin du chargement.
      */
-    suspend fun completeFreeChallenge(pushUps: Int, rewardMin: Int): Long {
+    suspend fun completeFreeChallenge(pushUps: Int, rewardMin: Int): Long = completeFreeChallengeDetailed(pushUps, rewardMin).gainedMs
+
+    /** Comme [completeFreeChallenge], avec l'attribution directe éventuelle (écran de fin) et le crédit resté en attente. */
+    suspend fun completeFreeChallengeDetailed(pushUps: Int, rewardMin: Int): FreeOutcome {
         awaitLoaded()
-        var gained = 0L
+        var out = FreeOutcome(0L, null, 0L, 0L)
         var atMs = 0L
         mutateLoaded(save = true) {
             val requested = if (timer.state().packages.isEmpty()) 0L else rewardMin * 60_000L
-            gained = timer.earnFreeCredit(requested, it)
-            atMs = StatsRepository.addFreeChallenge(it, pushUps, (gained / 60_000L).toInt())
+            val gained = timer.earnFreeCredit(requested, it)
+            atMs = StatsRepository.addFreeChallenge(it, pushUps, 0) // freeMinutes : à l'attribution (gain réel)
+            StatsRepository.addFreePending(it, gained)
+            val pkg = timer.state().freeTargets.singleOrNull()
+            val given = if (pkg != null && timer.state().freePendingMs > 0L) {
+                timer.applyFreeCredit(pkg, timer.state().freePendingMs, it).also { g -> StatsRepository.attributeFree(it, pkg, g) }
+            } else 0L
+            out = FreeOutcome(gained, pkg.takeIf { given > 0L }, given, timer.state().freePendingMs)
         }
         recordXp(pushUps, free = true, atMs = atMs)
-        return gained
+        return out
     }
 
-    /** Attribue [ms] de défi libre à [pkg] : son cumul du jour baisse (jamais sous 0). Renvoie le temps retiré. */
-    suspend fun applyFreeCredit(pkg: String, ms: Long): Long {
+    /**
+     * Attribue au plus [ms] du crédit en attente à [pkg] : sa limite du jour monte d'autant, le cumul brut n'est jamais touché.
+     * Renvoie le temps attribué ; 0 sans crédit en attente (second appui) ou pour une appli bloquée (Q43 (a)).
+     */
+    suspend fun applyFreeCredit(pkg: String, ms: Long = Long.MAX_VALUE): Long {
         awaitLoaded()
-        var removed = 0L
-        mutateLoaded(save = true) { removed = timer.applyFreeCredit(pkg, ms, it) }
-        return removed
+        var given = 0L
+        mutateLoaded(save = true) {
+            given = timer.applyFreeCredit(pkg, ms, it)
+            StatsRepository.attributeFree(it, pkg, given)
+        }
+        return given
     }
 
     /** Debug : remet à zéro le temps gagné aujourd'hui par les défis libres. */

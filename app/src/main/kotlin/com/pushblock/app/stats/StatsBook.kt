@@ -4,6 +4,21 @@ import com.pushblock.app.time.DayCause
 import com.pushblock.app.time.DayChange
 import com.pushblock.app.usage.DayLimits
 
+/** Crédit du défi libre gagné le jour [day] et pas encore attribué à une appli ([ms], gains additionnés, §17.2). */
+data class FreePending(val day: Long, val ms: Long) {
+    fun encode() = "$day|$ms"
+
+    companion object {
+        fun decode(text: String?): FreePending? {
+            val f = text?.split('|') ?: return null
+            if (f.size != 2) return null
+            val d = f[0].toLongOrNull() ?: return null
+            val ms = f[1].toLongOrNull()?.takeIf { it > 0L } ?: return null
+            return FreePending(d, ms)
+        }
+    }
+}
+
 /** Plage de jours enjambés (inclusive), notée telle quelle (§14) : la phase 4 en tire l'état « sauté ». */
 data class CrossedRange(val first: Long, val last: Long, val skipped: Boolean)
 
@@ -25,6 +40,8 @@ data class StatsMeta(
     val crossed: List<CrossedRange> = emptyList(),
     val confirmedFrom: Long? = null,
     val gapsKnownFrom: Long? = null,
+    /** Crédit du défi libre en attente d'attribution (clé `free_pending`), décalé par une `CORRECTION`, expiré au changement de jour. */
+    val freePending: FreePending? = null,
 ) {
     fun mergedWith(o: StatsMeta) = StatsMeta(
         provisionalDays + o.provisionalDays,
@@ -33,6 +50,7 @@ data class StatsMeta(
         (crossed + o.crossed).distinct(),
         confirmedFrom ?: o.confirmedFrom,
         gapsKnownFrom ?: o.gapsKnownFrom,
+        freePending ?: o.freePending,
     )
 
     /** Calendrier du verdict d'un jour (§16.3), attaché aux stats publiées. */
@@ -47,6 +65,7 @@ data class StatsMeta(
         /** Textes illisibles ignorés (morceau par morceau). */
         fun decode(
             days: String?, limits: String?, correction: String?, crossed: String?, confirmedFrom: String? = null, gapsKnownFrom: String? = null,
+            freePending: String? = null,
         ) = StatsMeta(
             days.orEmpty().split(',').mapNotNull { it.toLongOrNull() }.toSet(),
             limits.orEmpty().split(';').mapNotNull { e ->
@@ -67,6 +86,7 @@ data class StatsMeta(
             },
             confirmedFrom?.toLongOrNull(),
             gapsKnownFrom?.toLongOrNull(),
+            FreePending.decode(freePending),
         )
     }
 }
@@ -87,6 +107,31 @@ data class StatsBook(val data: StatsData = StatsData(), val meta: StatsMeta = St
         // La purge de StatsData ne retire que des jours ; on les remet (le jour écrit vient de [next]).
         return StatsBook(StatsData(data.days + next.days), meta.copy(provisionalDays = meta.provisionalDays + day))
     }
+
+    /** Crédit du défi libre gagné le jour [day] : ajouté au crédit en attente de ce jour (gains additionnés, §17.2). */
+    fun addFreePending(day: Long, ms: Long): StatsBook {
+        if (ms <= 0L) return this
+        val before = meta.freePending?.takeIf { it.day == day }?.ms ?: 0L
+        return copy(meta = meta.copy(freePending = FreePending(day, before + ms)))
+    }
+
+    /**
+     * Attribution de [ms] du crédit en attente à [pkg] le jour [day] : supplément et `freeMinutes` dans la ligne, crédit en attente
+     * diminué, dans le MÊME objet (une seule écriture, §17.3).
+     */
+    fun attributeFree(day: Long, pkg: String, ms: Long, provisional: Boolean): StatsBook {
+        if (ms <= 0L) return this
+        val written = write(day, provisional) { it.addFreeBonus(day, pkg, ms) }
+        val left = (meta.freePending?.takeIf { it.day == day }?.ms ?: 0L) - ms
+        return written.copy(meta = written.meta.copy(freePending = if (left > 0L) FreePending(day, left) else null))
+    }
+
+    /**
+     * Q45 : un crédit en attente d'un jour PASSÉ (avant [today]) est expiré ; appelé après une éventuelle correction, qui l'a décalé.
+     * Un crédit d'un jour encore « à venir » (ligne écrite juste après minuit, ancre relue d'avant minuit) est gardé pour ce jour.
+     */
+    fun expireFreePending(today: Long): StatsBook =
+        if (meta.freePending == null || meta.freePending.day >= today) this else copy(meta = meta.copy(freePending = null))
 
     /** Q42 : [day] devient `gaps_known_from` s'il n'est pas déjà posé (jamais reposé ni avancé). */
     fun noteGapsKnownFrom(day: Long): StatsBook =
@@ -136,9 +181,13 @@ data class StatsBook(val data: StatsData = StatsData(), val meta: StatsMeta = St
             val t = d + delta
             acc + (t to (acc[t]?.let { DayLimits.effective(it, l) } ?: l))
         }
+        // Crédit du défi libre en attente sur un jour provisoire : décalé avec sa ligne, dans le même objet (§17.3).
+        val pending = meta.freePending?.let { if (it.day in meta.provisionalDays) it.copy(day = it.day + delta) else it }
         return StatsBook(
             kept.mergedWith(shifted),
-            meta.copy(provisionalDays = emptySet(), provisionalLimits = limits, correctionDone = key, confirmedFrom = confirmed),
+            meta.copy(
+                provisionalDays = emptySet(), provisionalLimits = limits, correctionDone = key, confirmedFrom = confirmed, freePending = pending,
+            ),
         )
     }
 

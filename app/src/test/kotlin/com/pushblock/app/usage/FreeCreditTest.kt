@@ -74,42 +74,51 @@ class FreeCreditTest {
         assertEquals(12 * min, t2.state().freeCreditMs)
     }
 
-    @Test fun credit_reduces_the_apps_total_but_never_below_zero() {
+    /** Option A (§17.2, changé de sens en phase 5a) : le gain monte la limite du jour, le cumul brut n'est jamais modifié. */
+    @Test fun credit_raises_the_day_limit_and_never_touches_the_usage() {
         val t = timer()
         use(t, ig, 8 * min)
         assertEquals(8 * min, t.state().usedMs(ig))
-        assertEquals(5 * min, t.applyFreeCredit(ig, 5 * min, at(29, 10, 30)))
-        assertEquals(3 * min, t.state().usedMs(ig))
-        // 12 min de crédit pour 3 min de cumul : le cumul s'arrête à 0, seuls 3 min sont retirés.
-        assertEquals(3 * min, t.applyFreeCredit(ig, 12 * min, at(29, 10, 30)))
-        assertEquals(0L, t.state().usedMs(ig))
-        assertEquals(0L, t.applyFreeCredit(ig, 12 * min, at(29, 10, 30)))
-        assertEquals(0L, t.state().usedMs(ig))
+        assertEquals(12 * min, t.earnFreeCredit(12 * min, at(29, 10, 30)))
+        assertEquals(12 * min, t.applyFreeCredit(ig, 12 * min, at(29, 10, 30)))
+        assertEquals("usage brut intact", 8 * min, t.state().usedMs(ig))
+        assertEquals("limite du jour 15 + 12", 27 * min, t.state().usage.getValue(ig).dayLimitMs)
+        assertEquals(19 * min, t.state().remainingMs(ig))
+        assertEquals("rien à attribuer une seconde fois", 0L, t.applyFreeCredit(ig, 12 * min, at(29, 10, 30)))
+        assertEquals(27 * min, t.state().usage.getValue(ig).dayLimitMs)
     }
 
     @Test fun credit_only_touches_the_chosen_app() {
         val t = timer()
         use(t, ig, 8 * min)
         use(t, tt, 10 * min)
+        t.earnFreeCredit(4 * min, at(29, 10, 30))
         t.applyFreeCredit(tt, 4 * min, at(29, 10, 30))
-        assertEquals(8 * min, t.state().usedMs(ig))
-        assertEquals(6 * min, t.state().usedMs(tt))
+        assertEquals(15 * min, t.state().usage.getValue(ig).dayLimitMs)
+        assertEquals(34 * min, t.state().usage.getValue(tt).dayLimitMs)
+        assertEquals(10 * min, t.state().usedMs(tt))
         assertEquals(0L, t.applyFreeCredit("com.inconnue", 4 * min, at(29, 10, 30)))
     }
 
+    /** Q43 (a) : une appli bloquée ne reçoit rien, le crédit reste en attente ; le défi de blocage ne le consomme pas. */
     @Test fun credit_does_not_unblock_and_a_blocking_challenge_does_not_use_it() {
         val t = timer()
         t.forceBlock(ig, at(29, 10, 0))
         assertTrue(t.state().isBlocked(ig))
-        // Pendant un blocage : pas de crédit de temps sur l'appli bloquée.
+        assertEquals(5 * min, t.earnFreeCredit(5 * min, at(29, 10, 1)))
         assertEquals(0L, t.applyFreeCredit(ig, 5 * min, at(29, 10, 1)))
         assertTrue(t.state().isBlocked(ig))
-        assertEquals(15 * min, t.state().usedMs(ig))
+        assertEquals("crédit gardé en attente", 5 * min, t.state().freePendingMs)
+        assertEquals(15 * min, t.state().usage.getValue(ig).dayLimitMs)
         // Le défi normal l'efface comme à l'écran de blocage, sans toucher au crédit du jour.
         t.completeChallenge(ig, at(29, 10, 2))
-        assertEquals(0L, t.state().freeCreditMs)
+        assertEquals(5 * min, t.state().freeCreditMs)
+        assertEquals(5 * min, t.state().freePendingMs)
         assertEquals(0L, t.state().usedMs(ig))
         assertEquals(1, t.state().challengesToday)
+        // Débloquée : elle peut maintenant le recevoir.
+        assertEquals(5 * min, t.applyFreeCredit(ig, 5 * min, at(29, 10, 3)))
+        assertEquals(0L, t.state().freePendingMs)
     }
 
     @Test fun home_button_is_a_normal_challenge_of_the_blocked_app() {

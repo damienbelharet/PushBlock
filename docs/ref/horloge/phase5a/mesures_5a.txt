@@ -1,0 +1,29 @@
+Phase 5a (PLAN_horloge_serie.md §17) — mesures du 19/11/2026
+
+1) Délai avant l'écran de fin du défi libre (§17.7, seuil Q46 : médiane ≤ 300 ms, maximum ≤ 1 s sur 5 essais)
+Pixel 8 Pro, Android 17, police lue à 1,3 (jamais modifiée), PushBlock DEV 5a, service d'accessibilité actif.
+Repères `PushBlockDelai` (version DEV seulement, `ui/screen/FreeChallengeTiming.kt`), temps depuis la dernière pompe (uptimeMillis).
+Défis faits par Damien. Une seule appli pouvait recevoir le temps : attribution directe, pas de « Où mettre ton temps ? ».
+
+| Essai | crédité (stats + minuteur) | attente de l'XP | XP écrite | écran de fin (1ʳᵉ image) |
+|---|---|---|---|---|
+| 1 | 9 ms  | 93 ms  | 93 ms  | 145 ms |
+| 2 | 9 ms  | 86 ms  | 86 ms  | 121 ms |
+| 3 | 10 ms | 95 ms  | 95 ms  | 129 ms |
+| 4 | 13 ms | 100 ms | 100 ms | 131 ms |
+
+Médiane 130 ms (seuil 300 ms) ; maximum 145 ms (seuil 1 s). 4 essais enregistrés sur les 5 demandés.
+`XpRepository.flush` ne retient rien (même milliseconde avant et après) : l'XP est déjà écrite quand l'écran de fin l'attend.
+Le délai vient du passage d'étape (≈ 80 ms entre « crédité » et l'étape de fin) puis de la première image (≈ 35 à 50 ms).
+Journal brut : delai_logcat.txt.
+
+2) Captures de la suite complète comparées au pixel (docs/ref/tools/compare_captures.py, aucune tolérance)
+Référence : suite complète de b7714b3 (plan §17 validé) dans un worktree temporaire (supprimé ensuite), --rerun :
+  1 280 tests, 0 échec, 4 ignorés (P8 ×3, Phase5bComparaisonTest), 5 min 37 s, mémoire disponible minimale 1 448 Mo, pic 2 045 Mo.
+Comparée : suite complète de la 5a, --rerun : 1 302 tests, 0 échec, 0 ignoré, 5 min 43 s, mémoire disponible minimale 2 151 Mo,
+  pic du processus de test 1 523 Mo.
+Résultat : 801 identiques sur 804 comparées.
+  Différentes : typographie/apres/reglages_info_x1_3 (51 px), _x1_5 (1 061 px), typographie/planches/reglages_info (120 px),
+  écart max 1/255 : capture connue non déterministe (STATE.md, 17/11).
+  Sans copie : 90, toutes docs-ref/mouvement/phase5b/apres (la référence, build neuf sans phase5b_phase.txt, ne les produit pas).
+Aucune capture ne contient de défi libre attribué : attendu « aucune différence », obtenu aucune différence hors reglages_info.

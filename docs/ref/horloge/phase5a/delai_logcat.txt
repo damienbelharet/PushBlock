@@ -1,0 +1,21 @@
+--------- beginning of main
+         1795128514.633 14582 14582 I PushBlockDelai: succès +0 ms
+         1795128514.642 14582 14582 I PushBlockDelai: crédité +9 ms
+         1795128514.726 14582 14582 I PushBlockDelai: attente XP +93 ms
+         1795128514.726 14582 14582 I PushBlockDelai: XP écrite +93 ms
+         1795128514.778 14582 14582 I PushBlockDelai: écran de fin +145 ms
+         1795128539.660 14582 14582 I PushBlockDelai: succès +0 ms
+         1795128539.670 14582 14582 I PushBlockDelai: crédité +9 ms
+         1795128539.747 14582 14582 I PushBlockDelai: attente XP +86 ms
+         1795128539.747 14582 14582 I PushBlockDelai: XP écrite +86 ms
+         1795128539.782 14582 14582 I PushBlockDelai: écran de fin +121 ms
+         1795128565.501 14582 14582 I PushBlockDelai: succès +0 ms
+         1795128565.511 14582 14582 I PushBlockDelai: crédité +10 ms
+         1795128565.596 14582 14582 I PushBlockDelai: attente XP +95 ms
+         1795128565.596 14582 14582 I PushBlockDelai: XP écrite +95 ms
+         1795128565.630 14582 14582 I PushBlockDelai: écran de fin +129 ms
+         1795128598.319 14582 14582 I PushBlockDelai: succès +0 ms
+         1795128598.331 14582 14582 I PushBlockDelai: crédité +13 ms
+         1795128598.419 14582 14582 I PushBlockDelai: attente XP +100 ms
+         1795128598.419 14582 14582 I PushBlockDelai: XP écrite +100 ms
+         1795128598.450 14582 14582 I PushBlockDelai: écran de fin +131 ms

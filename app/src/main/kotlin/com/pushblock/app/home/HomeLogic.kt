@@ -158,7 +158,13 @@ object HomeLogic {
             if (min != null && d.usageMs >= min) out += DayFailure.TotalOverLimit(d.usageMs, min)
         } else {
             val apps = mutableListOf<DayFailure.AppOverLimit>()
-            d.perApp.forEach { (pkg, ms) -> thresholdsMs[pkg]?.let { if (ms >= it) apps += DayFailure.AppOverLimit(pkg, ms, it) } }
+            // P12 (option A, §17.2) : limite du jour = limite retenue + supplément du défi libre de CE jour (ligne de stats).
+            d.perApp.forEach { (pkg, ms) ->
+                thresholdsMs[pkg]?.let { base ->
+                    val limit = base + (d.freeBonus[pkg] ?: 0L)
+                    if (ms >= limit) apps += DayFailure.AppOverLimit(pkg, ms, limit)
+                }
+            }
             out += apps.sortedByDescending { it.usedMs - it.limitMs }
         }
         if (d.emergencies > 0) out += DayFailure.Emergencies(d.emergencies)

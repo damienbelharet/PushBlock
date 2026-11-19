@@ -8,10 +8,17 @@ import com.pushblock.app.time.Moment
 import com.pushblock.app.time.splitAtDayStart
 import com.pushblock.app.util.Constants
 
-/** Cumul du jour et seuil d'une appli surveillée. */
-data class AppUsage(val usedMs: Long, val thresholdMs: Long) {
-    val remainingMs: Long get() = (thresholdMs - usedMs).coerceAtLeast(0L)
+/**
+ * Cumul du jour et seuil d'une appli surveillée. [thresholdMs] = limite réglée (celle que jugent `DayLimits` / `effectiveThresholds`) ;
+ * [bonusMs] = supplément du jour gagné au défi libre (option A, §17.2) ; [dayLimitMs] = limite du jour, celle que l'usage compare.
+ */
+data class AppUsage(val usedMs: Long, val thresholdMs: Long, val bonusMs: Long = 0L) {
+    val dayLimitMs: Long get() = thresholdMs + bonusMs
+    val remainingMs: Long get() = (dayLimitMs - usedMs).coerceAtLeast(0L)
 }
+
+/** Supplément attribué ([bonus], par appli) et crédit en attente ([pendingMs]) d'un jour, relus des stats (§17.3). */
+data class FreeState(val bonus: Map<String, Long> = emptyMap(), val pendingMs: Long = 0L)
 
 /** Photo de l'état du minuteur (immuable, exposée par UsageTracker). */
 data class UsageState(
@@ -39,8 +46,19 @@ data class UsageState(
     val weekStart: Long = Long.MIN_VALUE,
     /** Temps déjà gagné aujourd'hui par les défis libres (ms, plafonné à FreeChallenge.DAILY_CAP_MS) ; remis à 0 au vrai minuit. */
     val freeCreditMs: Long = 0L,
+    /** Crédit du défi libre gagné aujourd'hui et pas encore attribué à une appli (ms, §17.2). */
+    val freePendingMs: Long = 0L,
 ) {
     val packages: Set<String> get() = usage.keys
+
+    /**
+     * Applis qui peuvent recevoir le crédit en attente (§17.2) : surveillées et non bloquées (état durable : une appli sous joker reste
+     * bloquée, Q43 (a)). Ce n'est pas l'éligibilité d'XP (`AppEligibility`).
+     */
+    val freeTargets: List<String> get() = usage.keys.filter { it !in blocked }
+
+    /** Q44 : « Où mettre ton temps ? » est à afficher (crédit en attente et au moins une appli qui peut le recevoir). */
+    val freePickerDue: Boolean get() = freePendingMs > 0L && freeTargets.isNotEmpty()
 
     fun usedMs(pkg: String) = usage[pkg]?.usedMs ?: 0L
     fun thresholdMs(pkg: String) = usage[pkg]?.thresholdMs ?: UsageTimer.DEFAULT_THRESHOLD_MS
@@ -157,6 +175,7 @@ class UsageTimer(
     private val onBlockRequired: (String) -> Unit = {},
     private val onUsage: (Long, String, Long) -> Unit = { _, _, _ -> },
     private val onRealMidnight: () -> TimerSettings? = { null },
+    private val freeStateOf: (Long) -> FreeState? = { null },
 ) {
     private var foreground: String? = null
     private var lastMonitored: String? = null
@@ -172,6 +191,23 @@ class UsageTimer(
     private var challengesToday = 0
     private var weekStart = Long.MIN_VALUE
     private var freeCreditMs = 0L
+    /**
+     * Supplément du jour par appli (option A, §17.2) : copie en mémoire de `freeBonus` de la ligne de stats du jour, relue au chargement
+     * et à chaque nouveau jour ([loadFree]). Jamais filtré par les applis surveillées : une appli retirée puis remise le retrouve.
+     */
+    private val bonus = HashMap<String, Long>()
+    /** Crédit gagné aujourd'hui, pas encore attribué (copie de `free_pending`). */
+    private var pendingMs = 0L
+
+    private fun limitOf(pkg: String) = (thresholds[pkg] ?: 0L) + (bonus[pkg] ?: 0L)
+
+    /** Supplément et crédit en attente relus des stats ; plafond jamais sous ce qui est accordé (`max`, §17.3). */
+    private fun loadFree(s: FreeState?) {
+        bonus.clear()
+        s?.bonus?.forEach { (pkg, ms) -> if (ms > 0L) bonus[pkg] = ms }
+        pendingMs = (s?.pendingMs ?: 0L).coerceAtLeast(0L)
+        freeCreditMs = maxOf(freeCreditMs, bonus.values.sum() + pendingMs).coerceAtMost(FreeChallenge.DAILY_CAP_MS)
+    }
 
     /** elapsedRealtime depuis lequel le temps n'est pas encore compté, et pour quelle appli ; null si on ne comptait pas. */
     private var countedSinceElapsed: Long? = null
@@ -200,10 +236,10 @@ class UsageTimer(
         if (lastMonitored !in newThresholds) lastMonitored = null
     }
 
-    /** Chaque appli dont le cumul a atteint le seuil est bloquée, avec un événement unique. */
+    /** Chaque appli dont le cumul a atteint sa limite du jour (limite + supplément) est bloquée, avec un événement unique. */
     private fun checkBlocks() {
-        for ((pkg, limit) in thresholds) {
-            if (pkg !in blocked && (used[pkg] ?: 0L) >= limit) {
+        for (pkg in thresholds.keys) {
+            if (pkg !in blocked && (used[pkg] ?: 0L) >= limitOf(pkg)) {
                 blocked.add(pkg)
                 onBlockRequired(pkg)
             }
@@ -219,6 +255,8 @@ class UsageTimer(
         emergencyLeft = emergencyPerDay
         challengesToday = 0
         freeCreditMs = 0L // le plafond du défi libre repart à un nouveau jour seulement (jamais sur une correction)
+        // Supplément vidé, crédit en attente de la veille expiré (Q45) ; la ligne du nouveau jour, si elle existe déjà, est relue (§17.3).
+        loadFree(freeStateOf(day))
         weekStart = WeeklyGoals.nextWeekStart(weekStart, day) // n'avance jamais en arrière
     }
 
@@ -336,27 +374,30 @@ class UsageTimer(
 
     /**
      * Défi libre réussi : gagne jusqu'à [requestedMs] de temps, réduit pour ne pas dépasser le plafond du jour
-     * (FreeChallenge.DAILY_CAP_MS). Renvoie le gain réel (0 une fois le plafond atteint). Le temps n'est attribué à une
-     * appli qu'ensuite, par [applyFreeCredit].
+     * (FreeChallenge.DAILY_CAP_MS). Renvoie le gain réel (0 une fois le plafond atteint). Le gain s'AJOUTE au crédit en attente (défis
+     * successifs, §17.2) ; il n'est attribué à une appli qu'ensuite, par [applyFreeCredit].
      */
     fun earnFreeCredit(requestedMs: Long, m: Moment): Long {
         advance(m)
         val gained = minOf(requestedMs.coerceAtLeast(0L), FreeChallenge.remainingMs(freeCreditMs))
         freeCreditMs += gained
+        pendingMs += gained
         return gained
     }
 
     /**
-     * Retire [ms] du cumul du jour de [pkg] (jamais sous 0). Renvoie le temps réellement retiré. Sans effet sur une appli
-     * bloquée (le défi libre n'existe pas pendant un blocage) ou non surveillée.
+     * Option A (§17.2) : attribue au plus [ms] du crédit en attente à [pkg], dont la limite du jour monte d'autant ; le cumul brut
+     * n'est jamais touché. Renvoie le temps attribué. Garde « déjà crédité » : sans crédit en attente, 0 (un second appui ne crédite
+     * rien). Q43 (a) : 0 pour une appli bloquée (état durable, joker compris) ou non surveillée ; le crédit reste alors en attente.
      */
     fun applyFreeCredit(pkg: String, ms: Long, m: Moment): Long {
         advance(m)
-        if (pkg !in used || pkg in blocked) return 0L
-        val before = used[pkg] ?: 0L
-        val after = (before - ms.coerceAtLeast(0L)).coerceAtLeast(0L)
-        used[pkg] = after
-        return before - after
+        if (pkg !in thresholds || pkg in blocked) return 0L
+        val given = minOf(ms.coerceAtLeast(0L), pendingMs)
+        if (given <= 0L) return 0L
+        pendingMs -= given
+        bonus[pkg] = (bonus[pkg] ?: 0L) + given
+        return given
     }
 
     /** Debug : remet le plafond du défi libre à zéro gagné. */
@@ -393,8 +434,8 @@ class UsageTimer(
     /** Debug : cumul de [pkg] = son seuil, donc elle passe à bloquée (le blocage reste inactif pendant sa grâce). */
     fun forceBlock(pkg: String, m: Moment) {
         advance(m)
-        val limit = thresholds[pkg] ?: return
-        used[pkg] = limit
+        if (pkg !in thresholds) return
+        used[pkg] = limitOf(pkg) // limite du jour, supplément compris
         checkBlocks()
     }
 
@@ -446,9 +487,15 @@ class UsageTimer(
         challengesToday = snapshot.challengesToday.coerceAtLeast(0)
         weekStart = if (snapshot.weekStart == Long.MIN_VALUE) WeeklyGoals.mondayOf(snapshot.dayEpoch) else snapshot.weekStart
         freeCreditMs = snapshot.freeCreditMs.coerceIn(0L, FreeChallenge.DAILY_CAP_MS)
-        // Déjà au-dessus du seuil avant le redémarrage : l'état est restitué sans ré-émettre l'événement.
+        // §17.3 : supplément et crédit en attente relus des stats (déjà chargées et décalées par une éventuelle CORRECTION), sur le jour
+        // où le minuteur se trouvera après [advance] quand celui-ci ne remet rien à zéro ; sinon c'est resetForNewDay qui relit.
+        val reset = m.day > dayEpoch && m.dayChange?.cause != DayCause.CORRECTION
+        bonus.clear()
+        pendingMs = 0L
+        if (!reset) loadFree(freeStateOf(m.day))
+        // Déjà au-dessus de la limite du jour avant le redémarrage : l'état est restitué sans ré-émettre l'événement.
         blocked.clear()
-        for ((pkg, limit) in thresholds) if ((used[pkg] ?: 0L) >= limit) blocked.add(pkg)
+        for (pkg in thresholds.keys) if ((used[pkg] ?: 0L) >= limitOf(pkg)) blocked.add(pkg)
         restartCounting(m)
         advance(m) // si le jour de confiance a avancé pendant l'arrêt, remet cumuls et blocages à zéro
     }
@@ -463,7 +510,7 @@ class UsageTimer(
     fun state(serviceConnected: Boolean = false) = UsageState(
         foregroundPackage = foreground,
         lastMonitoredPackage = lastMonitored,
-        usage = thresholds.mapValues { (pkg, limit) -> AppUsage(used[pkg] ?: 0L, limit) },
+        usage = thresholds.mapValues { (pkg, limit) -> AppUsage(used[pkg] ?: 0L, limit, bonus[pkg] ?: 0L) },
         blocked = blocked.toSet(),
         graceUntilElapsed = graceUntilElapsed.toMap(),
         screenOn = screenOn,
@@ -475,6 +522,7 @@ class UsageTimer(
         challengesToday = challengesToday,
         weekStart = weekStart,
         freeCreditMs = freeCreditMs,
+        freePendingMs = pendingMs,
     )
 
     companion object {

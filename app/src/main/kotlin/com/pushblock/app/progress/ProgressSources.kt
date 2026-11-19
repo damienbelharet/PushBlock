@@ -24,9 +24,11 @@ class AppSource(
     override val kind = MetricKind.DURATION
     override val firstDay: Long? = stats.days.filter { it.value.perApp.isNotEmpty() }.keys.minOrNull()
     override fun value(day: Long) = stats.days[day]?.perApp?.get(pkg) ?: 0L
+    /** Limite du jour : figée (jour clos) ou actuelle, plus le supplément du défi libre de ce jour (§17.3, même chiffre que la Série). */
     override fun goal(day: Long): Long {
         val frozen = stats.days[day]?.frozen?.appLimits?.get(pkg)
-        return if (day < today && frozen != null) frozen else currentLimitMs
+        val base = if (day < today && frozen != null) frozen else currentLimitMs
+        return base + (stats.days[day]?.freeBonus?.get(pkg) ?: 0L)
     }
     /** Détail horaire de l'appli ; une appli non utilisée un jour où les compteurs horaires existent vaut 24 zéros. */
     override fun hours(day: Long): LongArray? {
@@ -202,7 +204,8 @@ class StreakSource(
         } else emptyList()
         val d = stats.days[day] ?: DayStats()
         val limits = if (day < today && d.frozen != null) d.frozen.appLimits else thresholdsMs
-        val apps = limits.map { (pkg, limit) ->
+        val apps = limits.map { (pkg, base) ->
+            val limit = base + (d.freeBonus[pkg] ?: 0L) // limite du jour (supplément du défi libre, §17.3)
             val used = d.perApp[pkg] ?: 0L
             val state = when {
                 limit > 0 && used >= limit -> ConditionState.FAIL
