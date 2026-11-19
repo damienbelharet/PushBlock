@@ -1,0 +1,30 @@
+Comparaison au pixel des captures de la suite complète (19/11/2026) — corrections de la 4b
+Méthode : identique à ../comparaison_captures_4b.txt (docs/ref/tools/compare_captures.py, aucune tolérance).
+Référence : suite complète de 2626a0d (phase 4b codée) lancée le même jour dans un worktree temporaire (--rerun, sinon Gradle reprend
+les résultats en cache sans produire de capture). Comparée : suite complète de 42ad6f9 (corrections de la 4b), --rerun.
+
+Suites
+  2626a0d : 1 273 tests, 0 échec, 4 ignorés (P8 ×3 ; Phase5bComparaisonTest, build neuf sans phase5b_phase.txt), 4 min 52 s,
+            mémoire disponible minimale 1 574 Mo, pic du processus de test 2 238 Mo.
+  42ad6f9 : 1 280 tests, 0 échec, 3 ignorés (P8 ×3), 5 min 33 s, mémoire disponible minimale 2 199 Mo, pic du processus de test 2 150 Mo.
+            (+7 tests : Phase4bCorrectionsTest ×6, Phase4bSerieDesactiveCaptureTest ×1)
+
+1) Contre la copie de référence : 752 identiques sur 804 comparées ; 90 sans copie (phase5b/apres, comme au 18/11)
+   a) reglages_info (connu, non déterministe, écart max 1/255) : typographie/apres/reglages_info_x1_3 (68 px), _x1_5 (862 px),
+      _x2_0 (127 px), typographie/planches/reglages_info (118 px).
+   b) 48 captures des trois tests passés à date fixe (Phase4aCaptureTest : hub_{debut,milieu,fin} ×4 échelles ;
+      Phase4bCaptureTest : detail_{day,week,month,quarter,year}_* ; Phase4bPixelIdentityTest : tmp/phase4b_identite/{pose,fin}_*).
+      Cause : 2626a0d les calcule sur LocalDate.now() (19/11/2026), 42ad6f9 sur le 18/11/2026 fixe (données factices et libellés
+      décalés d'un jour). Preuve : dans le worktree de 2626a0d, SEULS ces trois fichiers de test remplacés par ceux de 42ad6f9
+      (code de l'appli inchangé), relancés : 800 identiques sur 804, les 4 restantes = reglages_info (a). Aucun de ces 48 écarts
+      ne vient du code de l'appli.
+
+2) Contre docs/ref : 371 identiques sur 504 comparées ; 390 sans référence. Lignes identiques à celles du 18/11
+   (../comparaison_captures_4b.txt : fin_defi/gain_simple et autres écarts déjà présents, mêmes nombres de pixels), sauf reglages_info
+   (nombres de pixels différents, écart max 1/255 ; reglages_info_x2_0 en plus).
+
+Retours à la ligne dus à l'espace insécable : AUCUN dans les captures de la suite existante (aucune autre capture ne diffère).
+Les écrans touchés (objectif « 7 jours » avec un joker, Série avec « Record : N jours ») n'ont de capture que dans les nouveaux tests
+(app/build/horloge/phase4b, app/build/horloge/phase4b_serie : hors du périmètre du script, copiés dans ce dossier).
+
+Autres différences : aucune.
