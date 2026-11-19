@@ -304,6 +304,13 @@ Prises par Damien à la validation du plan ; elles priment sur le reste du texte
   - **Q38** : texte « PushBlock désactivé » (liste) et « PushBlock était désactivé » (phrase). Nouvel état d'écran : captures de l'objectif de la semaine aux quatre échelles (×1,0 / 1,3 / 1,5 / 2,0) à l'ARRÊT de la 4b, avec vérification que rien n'est coupé ni chevauchant.
   - **Q41 (remplace « coupure partielle : traitée plus tard » de Q4)** : chaque ligne de jour note sa durée sans surveillance, mesurée sur `elapsedRealtime` dans un même démarrage (téléphone éteint = sauté, `REBOOT`). Au-delà de **15 min**, le jour est RATÉ (`NotMonitored`), même si la ligne existe. Une reconnexion d'Android après une installation (quelques secondes) ne dépasse jamais ce seuil. Détail : §16.3.
   - **Q42** : `gaps_known_from` = **lendemain** du premier avancement du code de la phase 4, posé une seule fois.
+- **Phase 5 (19/11, §17 validé par Damien, corrigé après relecture Gemini)** ; ces décisions priment sur le §17 :
+  - **Q43 (a)** : une appli bloquée (état durable du minuteur, joker actif compris) ne reçoit pas de supplément ; le défi de blocage reste la seule sortie d'un blocage.
+  - **Q44** : crédit en attente au retour → « Où mettre ton temps ? » réaffichée à la prochaine ouverture ; `ON_STOP` n'attribue plus rien.
+  - **Q45** : crédit en attente au minuit de confiance → expire ; pompes et XP gardées, `freeMinutes` à 0.
+  - **Q46** : délai avant l'écran de fin : médiane ≤ 300 ms et maximum ≤ 1 s sur 5 essais.
+  - **Q47** : 5a (mécanique) puis 5b (affichage selon la maquette, validée le 19/11 : §17.6).
+  - **Relecture Gemini** (reportée au §17) : gains de défis successifs additionnés dans `free_pending` (un seul choix) ; relecture du supplément APRÈS l'avancement et `StatsRepository.onMoment`, au chargement et à chaque changement de jour en direct ; toutes bloquées → pas de choix affiché ; « appli éligible » du §17 = surveillée et non bloquée ; Progrès ajoute `freeBonus` aux limites figées.
 
 ## 13. Phase 2 : questions Q12 à Q25 tranchées (15/11)
 
@@ -914,7 +921,7 @@ Garde générale gardée : le plancher Q9 (`xp_published_max`) reste actif. Tout
 - **Q39. Entrées d'XP du jour provisoire** : champ `day` mis à jour en place, montants et clés intacts, seule exception documentée au « journal en ajout seul » (**recommandé**), ou entrées laissées sur leur jour, avec deux plafonds et un `day_goal` possible en double ?
 - **Q40. Découpage 4a puis 4b** (**recommandé**), ou une seule phase ?
 
-## 17. Phase 5 : plan détaillé (19/11, EN ATTENTE DE VALIDATION)
+## 17. Phase 5 : plan détaillé (19/11, VALIDÉ par Damien le 19/11 : Q43 (a), Q44 à Q47 recommandés ; corrigé après relecture Gemini, §12)
 
 Défi libre, option A (§7, Q8, P12 au §12) ; P8 (scénarios A à D) et P12 ; mesure du délai avant l'écran de fin (§14). Le dessin des écrans attend la maquette de Damien : ce plan ne dit que ce qui doit afficher la limite du jour (§17.6).
 
@@ -929,24 +936,26 @@ Défi libre, option A (§7, Q8, P12 au §12) ; P8 (scénarios A à D) et P12 ; m
 - **Supplément du jour** `bonus[pkg]` (ms). Limite du jour d'une appli = limite + `bonus[pkg]`. Blocage : `used ≥ limite + bonus`. Restant : `limite + bonus − used`. Validation : `perApp ≥ limite retenue (DayLimits) + bonus` (même comparateur, §12 P12). L'usage brut n'est JAMAIS modifié (`used` et `perApp`).
 - **Remise à zéro** : `bonus` vidé dans `resetForNewDay` (minuit de confiance, `REBOOT` confirmé sur un nouveau jour, réancrage), comme le plafond. Gardé sur `CORRECTION` (ce n'est pas un minuit) et sur un redémarrage sous borne basse sans changement de jour.
 - **Plafond** : 30 min = somme de ce qui est accordé (`bonus` du jour + crédit en attente). Avec A, tout le gain plafonné est accordé : plus d'écart entre « annoncé » et « accordé », sauf crédit en attente expiré (Q45).
-- **Crédit en attente (scénario C)** : à la fin du défi, le gain plafonné devient `pending = (jour, atMs, ms)` ; `atMs` = instant du défi, déjà clé d'XP `pushups:<atMs>`. L'attribution (choix de l'appli) fait passer `pending` dans `bonus[pkg]`. Une seule appli éligible : réservation et attribution dans la MÊME mutation (plus de fenêtre). Au retour (processus tué, appli quittée) : selon Q44.
+- **Appli éligible (dans tout le §17)** = surveillée ET non bloquée (état durable `blocked` du minuteur, joker actif compris). Ce n'est PAS l'éligibilité d'XP de P15 / P16 (`AppEligibility`).
+- **Crédit en attente (scénario C)** : à la fin du défi, le gain plafonné s'ajoute à `pending = (jour, ms)` (gain du jour non encore attribué). L'attribution (choix de l'appli) fait passer `pending` dans `bonus[pkg]`. Une seule appli éligible : réservation et attribution dans la MÊME mutation (plus de fenêtre). Au retour (processus tué, appli quittée) : « Où mettre ton temps ? » réaffichée à la prochaine ouverture (Q44) ; `ON_STOP` n'attribue plus rien.
+- **Défis successifs** : un second défi libre fini alors que `pending` n'est pas vide ADDITIONNE son gain à `pending.ms` (même plafond de 30 min, compté sur `Σ bonus + pending`) ; un seul choix ensuite, pour le total.
+- **Toutes les applis bloquées** (ou aucune éligible) avec `pending` non vide : la feuille n'est PAS affichée ; elle l'est dès qu'une appli redevient éligible (défi de blocage, réglage) ; sinon `pending` expire au minuit de confiance (Q45).
 - **Garde « déjà crédité » (scénario D)** : `applyFreeCredit(pkg, ms)` attribue `min(ms, pending.ms)` puis vide `pending` ; un second appui trouve `pending` vide → 0. Côté écran, `credit()` ignoré dès que l'étape n'est plus `STAGE_PICK`.
 - **`freeMinutes` des stats = gain réel** : écrit à l'ATTRIBUTION (plus à la réservation). La ligne du défi (défis libres +1, pompes, `challengeLog`) reste écrite à la fin du défi : pompes et XP ne dépendent jamais du choix. Crédit expiré : `freeMinutes` reste à 0 pour ce défi.
-- **Appli bloquée** (proposé, à trancher : Q43). Aujourd'hui le défi libre n'est proposé que sans blocage ; avec A, un supplément sur une appli bloquée la débloquerait (`used < limite + bonus`) sans casser la série, pour 10 pompes au lieu du défi de blocage. Deux voies :
-  - (a) une appli bloquée ne peut pas recevoir de supplément : grisée dans « Où mettre ton temps ? », `applyFreeCredit` renvoie 0 et garde `pending` ; toutes bloquées → le crédit attend (Q44, Q45). Le défi de blocage reste la seule façon de débloquer ;
-  - (b) le supplément débloque, le jour reste validé tant que `perApp < limite + bonus` : le défi libre devient un « défi de blocage qui ne casse pas la série », dans la limite de 30 min par jour.
-  - Cas commun aux deux : une appli qui reçoit un supplément AVANT d'être bloquée est bloquée plus tard, normalement.
+- **Appli bloquée (Q43 (a), décidé le 19/11)** : elle ne reçoit pas de supplément. Garde dans `UsageTimer.applyFreeCredit` sur l'état durable `pkg in blocked` (vrai aussi pendant un joker ou une grâce : le joker ne rend pas l'appli éligible) : renvoie 0 et garde `pending`. Grisée dans « Où mettre ton temps ? ». Le défi de blocage reste la seule façon de débloquer. Une appli qui reçoit un supplément AVANT d'être bloquée est bloquée plus tard, normalement.
 - **Appli retirée puis remise en cours de journée** : son `bonus` reste dans la ligne de stats, le minuteur le relit (§17.3) ; rien de perdu, rien de doublé.
 
 ### 17.3 Stockage et ordre des écritures
 
-- **Source unique : la ligne de stats du jour.** Nouveau 15ᵉ champ de `DayStats` : `freeBonus: Map<String, Long>` (`pkg=ms,…`), écrit seulement s'il est non vide (`frozen` et `unmonitoredMs` vides gardent leur place) ; ancienne ligne à 13 ou 14 champs → vide. Sommé par `plus` / `mergedWith` (correction sur un jour existant). Le crédit en attente : clé `free_pending` (`jour|atMs|ms`) du DataStore `stats`, dans `StatsMeta`.
-- **Minuteur = copie en mémoire** : `UsageTimer` porte `bonus` et `pending` (logique pure, testée) ; ils ne sont PAS dans `UsageSnapshot`. Au chargement, après `restore`, ils sont relus des stats (ligne du jour de confiance, `free_pending` du même jour). Le plafond `freeCreditMs` reste dans la sauvegarde du minuteur ; au chargement = `max(sauvegardé, Σ bonus + pending)` si le jour est le même (jamais plus bas que ce qui est accordé).
+- **Source unique : la ligne de stats du jour.** Nouveau 15ᵉ champ de `DayStats` : `freeBonus: Map<String, Long>` (`pkg=ms,…`), écrit seulement s'il est non vide (`frozen` et `unmonitoredMs` vides gardent leur place) ; ancienne ligne à 13 ou 14 champs → vide. Sommé par `plus` / `mergedWith` (correction sur un jour existant). Le crédit en attente : clé `free_pending` (`jour|ms`, gains additionnés) du DataStore `stats`, dans `StatsMeta`.
+- **Minuteur = copie en mémoire** : `UsageTimer` porte `bonus` et `pending` (logique pure, testée) ; ils ne sont PAS dans `UsageSnapshot`. Le plafond `freeCreditMs` reste dans la sauvegarde du minuteur.
+- **Relecture au chargement** : APRÈS `advanceClock` et `StatsRepository.onMoment` (stats chargées et déjà décalées par une éventuelle `CORRECTION`), puis `restore` : `bonus` = `freeBonus` de la ligne du jour de confiance, `pending` = `free_pending` s'il porte ce jour ; plafond = `max(sauvegardé si même jour, Σ bonus + pending)` (jamais plus bas que ce qui est accordé). Cas verrouillé : processus tué après l'écriture des stats décalées par `CORRECTION`, avant l'ancre ; à la relance la sauvegarde du minuteur porte encore le jour provisoire, la relecture se fait sur le vrai jour.
+- **Relecture à chaque changement de jour en direct** (`MIDNIGHT`, `REBOOT`, réancrage) : `resetForNewDay` reçoit, par un rappel comme `onRealMidnight` (`freeStateOf(jour)`), le `freeBonus` et le `free_pending` de la ligne CIBLE si elle existe (ligne « à venir » écrite avant un retour d'horloge, tué juste après minuit…) ; sinon tout à 0. Plafond = même `max`.
 - **Même `edit`** : réservation = ligne du défi (défis libres, pompes, `challengeLog`) + `free_pending` ; attribution = `freeBonus[pkg]`, `freeMinutes` et suppression de `free_pending`. Chacune en une écriture du DataStore `stats` (`StatsRepository.flush` écrit déjà lignes et méta ensemble).
 - **Ordre** : inchangé, stats → XP (`writeCorrection`) → minuteur + ancre (`launchSave`) ; `recordXp` après la mutation, comme aujourd'hui. Tué entre les stats et le minuteur : les stats font foi (relecture ci-dessus), le plafond par le `max`.
 - **Jour provisoire** : défi libre permis ; ligne, `freeBonus` et `free_pending` écrits sous le jour provisoire (pas de clôture). À la `CORRECTION` : la ligne est décalée avec son `freeBonus` (déjà par `StatsBook`) ; `free_pending` décalé du même nombre de jours, dans le même `edit`, sous la même clé `correction_done`. En mémoire : `bonus` et `pending` gardés (pas de remise à zéro), `pending.jour` suit le jour.
-- **REBOOT** : borne basse sur le même jour → tout gardé (relu des stats). Nouveau jour confirmé → `bonus` vidé, la ligne de la veille garde son `freeBonus` (verdict de la veille juste) ; `pending` d'un jour passé → Q45.
-- **Clôture** : `freezeBefore` calcule `validated` avec `failures(d, limites)`, qui lit `d.freeBonus` : rien à ajouter au `FrozenDay` (`appLimits` reste la limite sans supplément).
+- **REBOOT** : borne basse sur le même jour → tout gardé (relu des stats). Nouveau jour confirmé → `bonus` relu de la ligne cible (0 en général), la ligne de la veille garde son `freeBonus` (verdict de la veille juste) ; `pending` d'un jour passé expire (Q45) : `free_pending` effacé à la sauvegarde suivante.
+- **Clôture** : `freezeBefore` calcule `validated` avec `failures(d, limites)`, qui lit `d.freeBonus` : rien à ajouter au `FrozenDay` (`appLimits` reste la limite sans supplément). **Progrès** (vue d'une appli, jour clos) : limite affichée = `frozen.appLimits[pkg] + d.freeBonus[pkg]`, comme la Série (même jour, même chiffre).
 - **Migration** (jour de la mise à jour) : les crédits déjà pris sous l'ancienne règle ont diminué `used` sans `freeBonus` ; le plafond sauvegardé est gardé (`max`). Ce jour-là seulement, P12 peut encore rater le jour (accepté, noté aux risques).
 
 ### 17.4 L'XP ne baisse jamais
@@ -970,10 +979,25 @@ Défi libre, option A (§7, Q8, P12 au §12) ; P8 (scénarios A à D) et P12 ; m
   - `DefiLibreRepriseTest` (Robolectric, processus tué / relancé) : tué sur « Où mettre ton temps ? » → crédit relu, attribué une fois ; tué entre stats et minuteur → `bonus` et plafond relus ; minuit avec crédit en attente (Q45) ; appli bloquée (Q43).
   - `DefiLibreHorlogeTest` : minuit remet `bonus` à 0 ; `REBOOT` sous borne basse garde ; `REBOOT` nouveau jour remet ; jour provisoire puis `CORRECTION` : ligne, `freeBonus` et `free_pending` sur le vrai jour, tué après l'écriture des stats.
   - `DefiLibreXpTest`, `DefiLibreMigrationTest` (§17.4).
+  - Ajoutés après la relecture Gemini (19/11) :
+    - défi libre à cheval sur minuit : gain au NOUVEAU jour, sur le plafond du nouveau jour, rien écrit dans le jour clos (ni ligne, ni `freeBonus`, ni `frozen` changé) ;
+    - Q43 (a) sous joker : appli bloquée en grâce → 0, `pending` gardé, grisée ;
+    - second défi avec `free_pending` non vide : gains additionnés, plafond respecté (20 + 20 → 30), un seul choix, un seul crédit ;
+    - toutes bloquées : pas de feuille ; déblocage par défi de blocage → feuille affichée, attribution ; sans déblocage → expiré à minuit ;
+    - Progrès (vue appli) et Série sur un jour clos avec `freeBonus` : même limite affichée, même verdict ;
+    - côté minuteur, relecture après `onMoment` : tué après les stats décalées par `CORRECTION`, avant l'ancre → `bonus`, `pending` et plafond sur le vrai jour ;
+    - relecture à chaque changement de jour en direct (`MIDNIGHT`, `REBOOT`, réancrage) avec une ligne cible déjà porteuse de `freeBonus` / `free_pending` : repris, plafond = `max`.
   - Écran (après la maquette) : double appui sur deux lignes = un crédit ; texte de fin = gain réel ; captures ×1,0 / 1,3 / 1,5 / 2,0 ; TalkBack ; « Supprimer les animations ».
 - Contrôle : chaque test nouveau échoue en cassant volontairement la correction (garde retirée, relecture des stats retirée).
 
-### 17.6 Affichage : ce qui doit montrer la limite du jour (sans dessin, maquette à venir)
+### 17.6 Affichage : ce qui doit montrer la limite du jour
+
+**Maquette validée par Damien le 19/11** (elle prime sur la liste qui suit) :
+- **Accueil, carte « Temps restant »** : « 35 min / 40 min » (restant / limite du jour) et, après le nom de l'appli, une pastille teal `#43DCD0` « +20 min » (supplément du jour). **Tuile de l'appli dans le carrousel** : valeur + pastille « +20 ».
+- **Barre, au retour sur l'Accueil après le défi libre** : elle s'allonge, la partie gagnée s'allume en teal, puis fondu vers le gris. Joue UNE seule fois (même règle qu'une valeur changée qui glisse seule), retenue sous « LEVEL UP ! », durées et courbes dans `PbMotion`, fonction pure du temps ; « Supprimer les animations » → directement l'état final gris. Ensuite barre uniforme : seule la pastille reste.
+- **Couleurs** : jamais de bleu (réservé aux réglages en attente) ni de rouge pour le supplément.
+
+Liste de ce qui lit la limite du jour (le dessin hors Accueil suit la maquette quand elle le précise) :
 
 `AppUsage` gagne `bonusMs` et `dayLimitMs` ; `thresholdMs` reste la limite réglée (utilisée par `effectiveThresholds`). Tout ce qui compare l'usage à une limite passe à `dayLimitMs`.
 
@@ -982,27 +1006,27 @@ Défi libre, option A (§7, Q8, P12 au §12) ; P8 (scénarios A à D) et P12 ; m
 - **Feuille « Défi libre »** : le gain dit où il va (« ajouté à ta limite d'aujourd'hui ») ; « Encore N min à gagner aujourd'hui » inchangé. `GoalDetailScreen` (gain rapide / séries) : même calcul.
 - **« Où mettre ton temps ? »** : « N min restantes » = restant avec le supplément ; aperçu de la limite du jour après le gain (selon la maquette) ; applis bloquées selon Q43.
 - **Écran de fin** : « +20 min sur Instagram » devient toujours vrai ; ajout éventuel de la limite du jour (maquette).
-- **Hors maquette, même calcul** : Série / Progrès (phrase `AppOverLimit` : « 32 min sur 35 »), panneau développeur (supplément et crédit en attente par appli).
+- **Hors maquette, même calcul** : Série / Progrès (phrase `AppOverLimit` : « 32 min sur 35 » ; vue d'une appli sur un jour clos = `frozen.appLimits + freeBonus`, §17.3), panneau développeur (supplément et crédit en attente par appli).
 
 ### 17.7 Mesure du délai avant l'écran de fin (§14)
 
 - Instant de la dernière pompe (succès, `elapsedRealtime`) → première image de `FreeChallengeResult` (après `XpRepository.flush`). Deux repères `Log.i` dans la version DEV seulement, lus par `adb logcat` ; écran vide entre les deux (fond seul).
 - Sur le Pixel à ×1,3, 5 défis libres faits par Damien (10 pompes), dont 1 avec montée de niveau si possible. Tableau : essai / délai / écritures en cours.
-- Seuil proposé : Q46. Faite en 5a, avant tout changement d'écran (référence), refaite en 5b.
+- Seuil (Q46) : médiane ≤ 300 ms et maximum ≤ 1 s sur 5 essais ; au-delà, chercher l'écriture qui retient `flush` avant de toucher à l'écran. Faite en 5a, avant tout changement d'écran (référence), refaite en 5b.
 
 ### 17.8 Découpage : 5a puis 5b, un ARRÊT chacune
 
-- **5a — Mécanique, sans nouvel écran** (≈ 9 fichiers : `UsageTimer`, `UsageTracker`, `StatsData`, `StatsBook` / `StatsRepository` (`free_pending`, correction), `HomeLogic.failures`, `FreeChallengeFlow` (garde, une mutation pour une appli, `ON_STOP` selon Q44), `UsageDebugPanel`, `AppUsage`). Les écrans existants lisent `dayLimitMs` sans changer de mise en page (« / 35 min »). P8 ×3, P12, §17.5 sauf écran, mesure §17.7. **ARRÊT** : tableau scénario / attendu / obtenu, suite complète (`/suite-tests`), captures comparées au pixel (différences attendues : aucune sans défi libre dans le décor).
-- **5b — Affichage selon la maquette de Damien** (Accueil, notification, feuille, choix, écran de fin) ; tests d'écran de §17.5 ; mesures ±5 % contre la maquette aux quatre échelles ; `/valider-telephone` à ×1,3 ; mesure du délai refaite. `DESIGN.md` : « limite du jour = limite + supplément du défi libre ». **ARRÊT.**
+- **5a — Mécanique, sans nouvel écran** (≈ 9 fichiers : `UsageTimer`, `UsageTracker`, `StatsData`, `StatsBook` / `StatsRepository` (`free_pending`, correction), `HomeLogic.failures`, `FreeChallengeFlow` (garde, une mutation pour une appli, `ON_STOP` n'attribue plus, feuille existante réaffichée au retour si une appli est éligible, Q44), `UsageDebugPanel`, `AppUsage`, Progrès (limite d'un jour clos + `freeBonus`)). Les écrans existants lisent `dayLimitMs` sans changer de mise en page (« / 35 min »). P8 ×3, P12, §17.5 sauf écran, mesure §17.7. **ARRÊT** : tableau scénario / attendu / obtenu, suite complète (`/suite-tests`), captures comparées au pixel (différences attendues : aucune sans défi libre dans le décor).
+- **5b — Affichage selon la maquette de Damien** (Accueil : pastille, « restant / limite du jour », barre animée une fois ; tuile du carrousel ; feuille, choix, écran de fin) ; tests d'écran de §17.5, dont l'animation de la barre à horloge figée (début, teal, fin grise, retenue sous LEVEL UP, rejouée nulle part) ; mesures ±5 % contre la maquette aux quatre échelles ; `/valider-telephone` à ×1,3 ; mesure du délai refaite. `DESIGN.md` : « limite du jour = limite + supplément du défi libre ». **ARRÊT.**
 
 ### 17.9 Risques
 
 - Deux copies (`bonus` / `pending` en mémoire, stats sur disque) : tenues par une seule écriture (stats) et la relecture au chargement ; le test « tué entre stats et minuteur » le verrouille.
 - Jour de la mise à jour : P12 encore possible ce jour-là (§17.3, migration).
-- Option (b) de Q43 : chemin de déblocage sans casser la série, à surveiller dans l'équilibre du jeu.
+- Crédit en attente laissé longtemps (toutes bloquées) : il expire à minuit (Q45) ; aucune XP ni pompe perdue.
 - 15ᵉ champ : lecture par index (`p.size >= 15`), comme le 14ᵉ ; une ligne plus courte reste lisible.
 
-### 17.10 Questions (Q43 à Q47)
+### 17.10 Questions (tranchées par Damien le 19/11, §12 : Q43 (a), recommandations retenues pour Q44 à Q47)
 
 - **Q43. Défi libre et appli bloquée** : (a) une appli bloquée ne reçoit pas de supplément, grisée dans le choix, le crédit attend (**recommandé** : le défi de blocage reste la seule sortie d'un blocage ; pas de déblocage sans casser la série), ou (b) le supplément débloque si `limite + bonus > used`, jour validé ?
 - **Q44. Crédit en attente au retour** (processus tué ou appli quittée sur le choix) : « Où mettre ton temps ? » réaffiché à la prochaine ouverture de PushBlock, `ON_STOP` n'attribue plus rien (**recommandé** : le choix de l'utilisateur est respecté, le crédit est sur le disque), ou attribution automatique à l'appli la plus utilisée (comme `ON_STOP` aujourd'hui, étendu au processus tué) ?
