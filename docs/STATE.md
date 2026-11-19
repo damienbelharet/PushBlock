@@ -1,4 +1,4 @@
-# PushBlock — état d'aujourd'hui (18/11/2026)
+# PushBlock — état d'aujourd'hui (19/11/2026)
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
@@ -52,6 +52,8 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - Q41 : `DayStats.unmonitoredMs` (14ᵉ champ) ; repère `watch` (`usage/ServiceWatch.kt`, avec l'ancre) ; mesure à chaque avancement AVANT la clôture, coupée aux minuits, rien après un redémarrage ; mort du processus par `ClockSource.lastDeathElapsedMs` (`ApplicationExitInfo`, `AndroidClockSource`). > 15 min = `DayFailure.NotMonitored` (« PushBlock désactivé » / « PushBlock était désactivé »).
   - Badges de série sur jours clos seulement (Q7, P15, Q36) ; P16 : éligibilité d'un jour = applis des limites de début de journée (`UsageTracker.eligibleOf`) ; P14 : `completeChallenge(…, startDay)`, minuit pendant le défi = défi libre sans gain (`ChallengeViewModel.startDay`).
   - Scénario de debug `ObjectiveScenario.NOT_MONITORED` (captures Q38 `docs/ref/horloge/phase4b/`).
+  - **Corrections du 19/11 (avant validation)** : Progrès, Série, jour `NotMonitored` : phrase « Jour non validé : PushBlock était désactivé. » / « PushBlock a été désactivé aujourd'hui : ta série est interrompue. » (autres causes à la suite par `joinAnd`, `StreakSource.dayPhraseAt`, nouveau `DaySource.dayPhraseAt` par défaut = `dayPhrase`) ; condition « PushBlock activé » rouge en tête ce jour-là seulement (tap → Série). Espace insécable nombre + mot : `WeekObjective.short` / `sentence`, conditions (« 1 joker utilisé »), « Record : 6 jours » des phrases du jour de la Série (coupé à ×2,0 sinon). `Phase4aCaptureTest` / `Phase4bCaptureTest` / `Phase4bPixelIdentityTest` sur date fixe (18/11/2026) : sorties identiques au bit près à deux dates simulées (20/11 en `Pacific/Kiritimati`, 19/11 en `Pacific/Pago_Pago`). Plan §16.3 : `onInterrupt` n'est pas une coupure. Tests : `horloge/Phase4bCorrectionsTest`, `Phase4bSerieDesactiveCaptureTest`, `MesureTextes` (extrait de `Phase4bPushBlockDesactiveCaptureTest`). Captures `docs/ref/horloge/phase4b/corrections/`.
+  - **Téléphone 19/11 (service DEV actif, police ×1,3)** : la 4b n'était pas installée (dernière installation 18/11 16:28, pas de repère `watch`). 1ʳᵉ installation : `gaps_known_from` = 20/11, `watch` écrit, `unmonitoredMs` = 0 (pas de repère avant : rien à mesurer). 2ᵉ installation : `unmonitoredMs` du 19/11 = 3 527 ms, cause `PACKAGE UPDATED` ; série 0 → 0 (Instagram bloquée aujourd'hui), record 5 → 5, hier validé inchangé.
 - **Prochaine étape : validation de la 4b par Damien (puis phase 5).**
 
 ## Notes de travail
@@ -67,8 +69,8 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 
 ## Points ouverts et décisions ouvertes
-- **Ouverts par la 4b (18/11)** : (1) carte « 7 jours » du détail à ×2,0 : lettres « M M » de mardi / mercredi qui se chevauchent et rognées en bas (préexistant, même chose sur le témoin, chantier « grandes polices ») ; (2) ×1,3 : « 1 joker » coupé entre « 1 » et « joker » en fin de rangée longue (espace insécable proposé) ; (3) Progrès, vue J d'un jour « PushBlock désactivé » : phrase « une limite a été atteinte » et conditions toutes vertes (aucun nouveau texte prévu hors objectif) ; (4) `onInterrupt` NON branché sur `setServiceConnected(false)` (le service n'est pas coupé et ne serait jamais reconnecté).
-- **Captures non déterministes (trouvé le 17/11, préexistant, à étudier)** : (1) `typographie/apres/*_x2_0` : les libellés de la barre du bas sont plus larges quand `TypographieCaptureTest` tourne dans la suite complète que seul (même code : dépendance d'ordre entre classes d'une même JVM) ; (2) `reglages_info` : zone en haut à droite (≈ 120 × 120 px) différente d'une exécution à l'autre sur le même code. `Phase4aCaptureTest` / `Phase4bCaptureTest` / `Phase4bPixelIdentityTest` dépendent de `LocalDate.now()` (changent chaque jour).
+- **Ouvert par la 4b (18/11)** : carte « 7 jours » du détail à ×2,0 : lettres « M M » de mardi / mercredi qui se chevauchent et rognées en bas (préexistant, chantier « grandes polices »). Les points (2) à (4) du 18/11 sont corrigés le 19/11.
+- **Captures non déterministes (trouvé le 17/11, préexistant, à étudier)** : (1) `typographie/apres/*_x2_0` : les libellés de la barre du bas sont plus larges quand `TypographieCaptureTest` tourne dans la suite complète que seul (même code : dépendance d'ordre entre classes d'une même JVM) ; (2) `reglages_info` : zone en haut à droite (≈ 120 × 120 px) différente d'une exécution à l'autre sur le même code.
 - **Crédit du défi libre (RIEN corrigé)** : perdu quand le cumul du jour de l'appli est inférieur au gain, mais compté dans le plafond de 30 min. Option A retenue (Q8), corrigé en phase 5 du chantier horloge + série.
 - **Accessibilité après installation** : Android déconnecte puis reconnecte le service quelques secondes après `installDebug` (`accessibility_enabled` vaut 0 un moment). Procédure : attendre 10 s, puis `dumpsys accessibility` → PushBlock DEV dans « Bound services ». Cause exacte non étudiée ; à regarder avant la release 1.1 (réinstallation par-dessus, `ProtectionMonitor`).
 - **Typographie** : cas ×1,5 / ×2,0 notés pour un futur chantier « grandes polices » (PLAN_typographie.md §9). Surcouche du plan B : vue sur téléphone via le bouton « Afficher la surcouche » du panneau développeur.
@@ -86,7 +88,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Blocage optionnel de la page de réglages d'accessibilité (empêcher de désactiver le service).
 - Exercices SQUAT et GAINAGE (prévus dans `journey/Exercise.kt`, non implémentés).
 - Chantier « grandes polices » (×1,5 / ×2,0).
-- Chantier « tests indépendants de l'ordre » (noté le 18/11) : journal d'XP Room partagé entre classes de test, captures de typographie qui dépendent de l'ordre des classes, tests calés sur `LocalDate.now()` (`Phase4aCaptureTest`, `Phase4bCaptureTest`, `Phase4bPixelIdentityTest`).
+- Chantier « tests indépendants de l'ordre » (noté le 18/11) : journal d'XP Room partagé entre classes de test, captures de typographie qui dépendent de l'ordre des classes (`HubFixtures.today` reste sur `LocalDate.now()` pour les autres tests du hub).
 - `XpRepository.resetForTest` (ou équivalent public de test) à la place de la réflexion dans `Phase3bChargementTest` (noté le 18/11).
 
 ## Procédure de release (résumé)

@@ -41,11 +41,11 @@ class StreakDayTest {
         assertEquals(listOf("2", " jours"), m.bigParts.map { it.text })
         assertEquals(listOf(true, false), m.bigParts.map { it.big })
         assertEquals(" de série", m.unitText)
-        assertTrue(m.coaching.endsWith("Record : 46 jours."))
-        assertEquals("Tu es sous tes limites aujourd'hui : ta série continue. Record : 46 jours.", m.coaching)
+        assertTrue(m.coaching.endsWith("Record : 46 jours."))
+        assertEquals("Tu es sous tes limites aujourd'hui : ta série continue. Record : 46 jours.", m.coaching)
         val failed = ProgressModel.build(source(today - 1 to DayStats(frozen = frozen(false)), today to DayStats()), Span.DAY, 1, today)
         assertEquals(listOf("0", " jour"), failed.bigParts.map { it.text })
-        assertEquals("Jour non validé : une limite a été atteinte. Record : 46 jours.", failed.coaching)
+        assertEquals("Jour non validé : une limite a été atteinte. Record : 46 jours.", failed.coaching)
     }
 
     @Test fun conditions_are_the_ones_of_day_valid_with_the_frozen_limits_and_no_screen_total() {
@@ -57,7 +57,7 @@ class StreakDayTest {
         assertEquals("1 h 40 min sur 2 h", c[0].status)
         assertEquals(ConditionState.FAIL, c[1].state) // pile à la limite : bloquée
         assertEquals(ConditionState.FAIL, c[2].state)
-        assertEquals("1 défi de blocage", c[2].status)
+        assertEquals("1 défi de blocage", c[2].status)
         assertEquals(listOf(ProgressMetricKey.app(ig), ProgressMetricKey.app(lite), ProgressMetricKey.PUSHUPS), c.map { it.metricKey })
         // 80 % pile : OK ; sans défi ni joker : « Aucun »
         val ok = source(today - 1 to DayStats(perApp = mapOf(ig to 96 * min), frozen = frozen(true))).conditions(today - 1)
@@ -82,7 +82,7 @@ class StreakDayTest {
         val src = source(today - 1 to d, today to DayStats())
         assertEquals("Ce qui a compté", ProgressModel.build(src, Span.DAY, 1, today).conditionsTitle)
         assertEquals("Ce qui compte aujourd'hui", ProgressModel.build(src, Span.DAY, 0, today).conditionsTitle)
-        assertEquals("2 jokers utilisés", src.conditions(today - 1).last().status)
+        assertEquals("2 jokers utilisés", src.conditions(today - 1).last().status)
         assertTrue(ProgressModel.build(src, Span.WEEK, 0, today).conditions.isEmpty())
     }
 }

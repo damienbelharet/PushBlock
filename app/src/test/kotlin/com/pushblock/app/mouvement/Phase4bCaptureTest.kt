@@ -30,7 +30,6 @@ import com.pushblock.app.ui.theme.PbColors
 import com.pushblock.app.ui.theme.PbMotion
 import com.pushblock.app.ui.theme.PushBlockTheme
 import java.io.File
-import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.roundToLong
 import org.junit.AfterClass
@@ -63,7 +62,8 @@ class Phase4bCaptureTest {
      * le jeu de mesures s'appelle alors « DAYP » (étiquette de la mesure, le modèle est bien celui de la vue J).
      */
     private fun run(span: Span, offset: Int, scale: Float, partial: Boolean = false) {
-        val today = LocalDate.now().toEpochDay()
+        Phase4aCaptureTest.dateExecution("Phase4bCaptureTest")
+        val today = Phase4aCaptureTest.FIXED_DAY // date fixe : mêmes captures quel que soit le jour d'exécution
         val limit = 3 * 3_600_000L
         val data = if (!partial) ProgressDebug.fake(today, FakeLimits(limit, emptyMap(), 150), ZoneOffset.UTC, nowMs = 0L) else {
             val hours = (8..19).associateWith { 9 * 60_000L } // 12 h x 9 min = 108 min

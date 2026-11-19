@@ -80,7 +80,7 @@ class WeekObjectiveTest {
     @Test fun missedReasonsForJokerAndBlockChallenge() {
         assertEquals("Objectif manqué : mardi, un joker a été utilisé. Nouvel essai lundi.", build(stats(mon to ok(), tue to used(5 * min, emergencies = 1)), wed).headline)
         assertEquals("Objectif manqué : mardi, un défi de blocage a été lancé. Nouvel essai lundi.", build(stats(mon to ok(), tue to used(5 * min, challenges = 1)), wed).headline)
-        assertEquals("1 joker", build(stats(mon to ok(), tue to used(5 * min, emergencies = 1)), wed).days[1].reason)
+        assertEquals("1 joker", build(stats(mon to ok(), tue to used(5 * min, emergencies = 1)), wed).days[1].reason)
     }
 
     @Test fun missedFirstFailedDayIsTheEarliestOne() {
@@ -106,9 +106,9 @@ class WeekObjectiveTest {
 
     @Test fun multipleReasonsAreAllListed() {
         val o = build(stats(mon to ok(), tue to used(27 * min, challenges = 1, emergencies = 2)), wed)
-        assertEquals("Instagram +12 min · 2 jokers · 1 défi de blocage", o.days[1].reason)
+        assertEquals("Instagram +12 min · 2 jokers · 1 défi de blocage", o.days[1].reason)
         assertEquals(
-            "Objectif manqué : mardi, Instagram a dépassé sa limite, 2 jokers ont été utilisés et un défi de blocage a été lancé. Nouvel essai lundi.",
+            "Objectif manqué : mardi, Instagram a dépassé sa limite, 2 jokers ont été utilisés et un défi de blocage a été lancé. Nouvel essai lundi.",
             o.headline,
         )
         assertEquals(
@@ -205,8 +205,8 @@ class WeekObjectiveTest {
         assertEquals(listOf(ObjectiveDayState.NO_DATA, ObjectiveDayState.NO_DATA, ObjectiveDayState.NO_DATA, ObjectiveDayState.NO_DATA, ObjectiveDayState.FAILED, ObjectiveDayState.FUTURE, ObjectiveDayState.FUTURE), states(o))
         assertEquals(ObjectiveStatus.MISSED, o.status)
         assertEquals("Manqué cette semaine", o.subtitle)
-        assertEquals("Objectif manqué : aujourd'hui, 3 défis de blocage ont été lancés. Nouvel essai lundi.", o.headline)
-        assertEquals("3 défis de blocage", o.days[4].reason)
+        assertEquals("Objectif manqué : aujourd'hui, 3 défis de blocage ont été lancés. Nouvel essai lundi.", o.headline)
+        assertEquals("3 défis de blocage", o.days[4].reason)
     }
 
     @Test fun thatSameWeekWithAnOkTodayWouldNotBeMissed() {

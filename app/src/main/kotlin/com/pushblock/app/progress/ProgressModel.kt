@@ -50,6 +50,9 @@ interface DaySource {
     fun metLabel(days: Int): String
     /** Phrase de coaching du jour affiché ([value] sur [goal]) ; [isToday] : le jour est en cours. */
     fun dayPhrase(value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String
+    /** Phrase de la vue J du jour [day] ; par défaut [dayPhrase] (la série la remplace pour donner la vraie cause d'un jour raté). */
+    fun dayPhraseAt(day: Long, value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String =
+        dayPhrase(value, goal, isToday, hasData, hourly)
     /**
      * Phrase d'une période : [metDays] jours atteints sur [doneDays] jours comptés, [total] cumulé (même unité que [value]),
      * [days] jours avec données.
@@ -271,7 +274,7 @@ object ProgressModel {
             val dh = if (hasData) src.dayHeadline(d) else null
             big = dh?.first ?: if (hasData) src.parts(v) else emptyList()
             unit = dh?.second ?: if (hasData && g > 0) " sur " + src.goalPlain(g) else ""
-            coaching = src.dayPhrase(v, g, d == today, hasData, !hourlyMissing)
+            coaching = src.dayPhraseAt(d, v, g, d == today, hasData, !hourlyMissing)
             gauge = if (yesNo) null else if (hasData && g > 0) v.toFloat() / g else if (hasData) 0f else null
         } else {
             val head = src.periodHeadline(used.map(src::value))

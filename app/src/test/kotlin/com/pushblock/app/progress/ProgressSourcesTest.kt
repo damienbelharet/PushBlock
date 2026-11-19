@@ -92,7 +92,7 @@ class ProgressSourcesTest {
     @Test fun streak_today_is_not_validated_while_an_app_is_blocked() {
         val src = StreakSource(StatsData(mapOf(today to DayStats())), today, emptyMap(), blockedNow = true, current = 0, record = 3)
         assertEquals(0L, src.value(today))
-        assertEquals("Une limite est atteinte aujourd'hui : ta série est interrompue. Record : 3 jours.", src.dayPhrase(0, 1, true, true, false))
+        assertEquals("Une limite est atteinte aujourd'hui : ta série est interrompue. Record : 3 jours.", src.dayPhrase(0, 1, true, true, false))
     }
 
     @Test fun streak_quarter_counts_validated_days_per_week() {

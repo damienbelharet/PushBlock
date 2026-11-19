@@ -1,5 +1,6 @@
 package com.pushblock.app.progress
 
+import com.pushblock.app.home.DayFailure
 import com.pushblock.app.home.DayVerdict
 import com.pushblock.app.home.HomeLogic
 import com.pushblock.app.home.VerdictKind
@@ -164,8 +165,10 @@ class StreakSource(
     override fun periodBig(vals: List<Long>) = vals.sum()
     override fun periodBigParts(n: Long) = listOf(TextPart("$n", true))
 
+    /** « Record : 6 jours. », nombre et mot insécables (jamais « 6 » en fin de ligne et « jours » sur la suivante). */
+    private val rec get() = "Record : $record${HomeLogic.NBSP}${if (record > 1) "jours" else "jour"}."
+
     override fun dayPhrase(value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String {
-        val rec = "Record : ${if (record > 1) "$record jours" else "$record jour"}."
         return when {
             !hasData -> "Pas de données pour ce jour."
             isToday && value >= 1 -> "Tu es sous tes limites aujourd'hui : ta série continue. $rec"
@@ -176,11 +179,27 @@ class StreakSource(
     }
 
     /**
+     * Jour raté parce que PushBlock était désactivé ([DayFailure.NotMonitored]) : la phrase donne la vraie cause, et les autres causes du
+     * verdict à la suite (« a », « a et b », « a, b et c », comme l'objectif de la semaine). Autres jours : [dayPhrase].
+     */
+    override fun dayPhraseAt(day: Long, value: Long, goal: Long, isToday: Boolean, hasData: Boolean, hourly: Boolean): String {
+        val f = if (hasData) verdict(day).failures else emptyList()
+        if (DayFailure.NotMonitored !in f) return dayPhrase(value, goal, isToday, hasData, hourly)
+        val others = f.filter { it != DayFailure.NotMonitored }.map { WeekObjective.sentence(it) }
+        return if (isToday) "${WeekObjective.joinAnd(listOf("PushBlock a été désactivé aujourd'hui") + others)} : ta série est interrompue. $rec"
+        else "Jour non validé : ${WeekObjective.joinAnd(listOf(WeekObjective.sentence(DayFailure.NotMonitored)) + others)}. $rec"
+    }
+
+    /**
      * Conditions réellement utilisées par [HomeLogic.dayValid] : chaque appli surveillée sous sa limite (limite figée du jour clos, actuelle
      * pour aujourd'hui) et aucun défi de blocage ni joker. L'écran total n'en fait pas partie (limite indicative, jamais bloquante).
      * Appli : OK sous 80 % de la limite, WARN au-delà sans dépasser, FAIL à la limite (bloquée).
+     * « PushBlock activé » : en tête, rouge, seulement un jour raté par [DayFailure.NotMonitored] (absente les autres jours).
      */
     override fun conditions(day: Long): List<ConditionModel> {
+        val off = if (DayFailure.NotMonitored in verdict(day).failures) {
+            listOf(ConditionModel("PushBlock activé", "Désactivé", ConditionState.FAIL, ProgressMetricKey.STREAK))
+        } else emptyList()
         val d = stats.days[day] ?: DayStats()
         val limits = if (day < today && d.frozen != null) d.frozen.appLimits else thresholdsMs
         val apps = limits.map { (pkg, limit) ->
@@ -193,14 +212,15 @@ class StreakSource(
             ConditionModel(AppLabels.of(pkg), "${DurationText.plain(used)} sur ${DurationText.plain(limit)}", state, ProgressMetricKey.app(pkg))
         }
         val parts = buildList {
-            if (d.challenges > 0) add("${d.challenges} défi${if (d.challenges > 1) "s" else ""} de blocage")
-            if (d.emergencies > 0) add("${d.emergencies} joker${if (d.emergencies > 1) "s" else ""} utilisé${if (d.emergencies > 1) "s" else ""}")
+            // Espace insécable entre le nombre et le mot (« 1 joker » jamais coupé en fin de ligne).
+            if (d.challenges > 0) add("${d.challenges}${HomeLogic.NBSP}défi${if (d.challenges > 1) "s" else ""} de blocage")
+            if (d.emergencies > 0) add("${d.emergencies}${HomeLogic.NBSP}joker${if (d.emergencies > 1) "s" else ""} utilisé${if (d.emergencies > 1) "s" else ""}")
         }
         val challenge = ConditionModel(
             "Défis de blocage", if (parts.isEmpty()) "Aucun" else parts.joinToString(" · "),
             if (parts.isEmpty()) ConditionState.OK else ConditionState.FAIL, ProgressMetricKey.PUSHUPS,
         )
-        return apps + challenge
+        return off + apps + challenge
     }
 
     override fun periodPhrase(span: Span, metDays: Int, doneDays: Int, total: Long, perDay: Long, days: Int): String =

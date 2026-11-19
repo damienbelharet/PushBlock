@@ -114,6 +114,9 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
     }
 
     companion object {
+        /** Espace insécable entre un nombre et son mot (la même que les durées, [HomeLogic.NBSP]). */
+        private const val NB = HomeLogic.NBSP
+
         val WEEKDAYS = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 
         private val MONTHS = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
@@ -135,8 +138,9 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
         fun short(f: DayFailure): String = when (f) {
             is DayFailure.AppOverLimit -> "${AppLabels.of(f.pkg)} ${DurationText.overLimitShort(f.usedMs - f.limitMs)}"
             is DayFailure.TotalOverLimit -> "Limite atteinte"
-            is DayFailure.Emergencies -> if (f.count > 1) "${f.count} jokers" else "1 joker"
-            is DayFailure.BlockChallenges -> if (f.count > 1) "${f.count} défis de blocage" else "1 défi de blocage"
+            // Espace insécable entre le nombre et le mot : « 1 joker » jamais coupé en fin de rangée.
+            is DayFailure.Emergencies -> if (f.count > 1) "${f.count}${NB}jokers" else "1${NB}joker"
+            is DayFailure.BlockChallenges -> if (f.count > 1) "${f.count}${NB}défis de blocage" else "1${NB}défi de blocage"
             DayFailure.AppBlockedNow -> "Appli bloquée"
             DayFailure.NotMonitored -> "PushBlock désactivé"
         }
@@ -145,8 +149,8 @@ data class WeekObjective(val weekStart: Long, val today: Long, val days: List<Ob
         fun sentence(f: DayFailure): String = when (f) {
             is DayFailure.AppOverLimit -> "${AppLabels.of(f.pkg)} a ${if (DurationText.isOver(f.usedMs - f.limitMs)) "dépassé" else "atteint"} sa limite"
             is DayFailure.TotalOverLimit -> "une limite a été atteinte"
-            is DayFailure.Emergencies -> if (f.count > 1) "${f.count} jokers ont été utilisés" else "un joker a été utilisé"
-            is DayFailure.BlockChallenges -> if (f.count > 1) "${f.count} défis de blocage ont été lancés" else "un défi de blocage a été lancé"
+            is DayFailure.Emergencies -> if (f.count > 1) "${f.count}${NB}jokers ont été utilisés" else "un joker a été utilisé"
+            is DayFailure.BlockChallenges -> if (f.count > 1) "${f.count}${NB}défis de blocage ont été lancés" else "un défi de blocage a été lancé"
             DayFailure.AppBlockedNow -> "une appli est bloquée"
             DayFailure.NotMonitored -> "PushBlock était désactivé"
         }

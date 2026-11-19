@@ -51,7 +51,12 @@ class Phase4aCaptureTest {
     private fun rect(n: SemanticsNode) = n.boundsInRoot.let { "[${it.left.toInt()},${it.top.toInt()},${it.right.toInt()},${it.bottom.toInt()}]" }
 
     private fun run(scale: Float) {
-        val inputs = HubFixtures.inputs()
+        dateExecution("Phase4aCaptureTest")
+        // Jours de [HubFixtures] décalés sur une date FIXE (indépendante de la date d'exécution), fuseau fixe.
+        val base = HubFixtures.inputs()
+        val inputs = base.copy(
+            stats = base.stats.copy(days = base.stats.days.mapKeys { it.key - base.today + FIXED_DAY }), today = FIXED_DAY, zone = java.time.ZoneOffset.UTC,
+        )
         val keys = ProgressMetrics.screenKeys(inputs) + ProgressMetrics.activityKeys
         val metrics = keys.map { ProgressMetrics.resolve(it, inputs) }
         val values = metrics.map { m ->
@@ -94,6 +99,18 @@ class Phase4aCaptureTest {
     @Test fun x2_0() = run(2.0f)
 
     companion object {
+        /** Mercredi 18 novembre 2026 : mêmes captures quel que soit le jour où le test tourne. */
+        val FIXED_DAY: Long = java.time.LocalDate.of(2026, 11, 18).toEpochDay()
+
+        /**
+         * Note la date système vue par la JVM de test (`app/build/tmp/phase4_dates_execution.txt`) : sert seulement à prouver que deux
+         * exécutions à des dates différentes donnent les mêmes captures. Ne change rien aux captures.
+         */
+        fun dateExecution(test: String) {
+            File("build/tmp").mkdirs()
+            File("build/tmp/phase4_dates_execution.txt").appendText("$test\t${java.time.LocalDate.now()}\t${java.time.ZoneId.systemDefault()}\n")
+        }
+
         private val records = mutableListOf<String>()
         @Synchronized fun record(json: String) { records += json }
 

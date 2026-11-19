@@ -24,7 +24,6 @@ import com.pushblock.app.ui.components.MetricColors
 import com.pushblock.app.ui.screen.ProgressDetailContent
 import com.pushblock.app.ui.theme.PushBlockTheme
 import java.io.File
-import java.time.LocalDate
 import java.time.ZoneOffset
 import javax.imageio.ImageIO
 import org.junit.Assert.assertEquals
@@ -46,7 +45,8 @@ class Phase4bPixelIdentityTest {
     @get:Rule val rule = createComposeRule()
 
     private fun check(span: Span, offset: Int, scale: Float) {
-        val today = LocalDate.now().toEpochDay()
+        Phase4aCaptureTest.dateExecution("Phase4bPixelIdentityTest")
+        val today = Phase4aCaptureTest.FIXED_DAY // date fixe : mêmes captures quel que soit le jour d'exécution
         val limit = 3 * 3_600_000L
         val data = ProgressDebug.fake(today, FakeLimits(limit, emptyMap(), 150), ZoneOffset.UTC, nowMs = 0L)
         val model = ProgressModel.build(ScreenTotalSource(data, today, limit), span, offset, today)

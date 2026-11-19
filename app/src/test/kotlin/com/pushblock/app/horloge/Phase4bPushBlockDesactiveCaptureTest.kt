@@ -51,36 +51,7 @@ class Phase4bPushBlockDesactiveCaptureTest {
         ObjectiveDebug.scenario.value = null
     }
 
-    private class Mesure(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float, val lines: Int, val flags: MutableList<String>)
-
-    private fun mesurer(): List<Mesure> {
-        val width = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.widthPixels
-        val nodes = rule.onAllNodes(SemanticsMatcher("texte") { it.config.contains(SemanticsActions.GetTextLayoutResult) }, useUnmergedTree = true)
-            .fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
-        val items = nodes.map { n ->
-            val results = mutableListOf<TextLayoutResult>()
-            n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-            val r = results.first()
-            val text = n.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } ?: r.layoutInput.text.text
-            val b = n.boundsInRoot
-            val flags = mutableListOf<String>()
-            val txt = r.layoutInput.text.text
-            if ((0 until r.lineCount).any { r.isLineEllipsized(it) }) flags += "points-de-suspension"
-            if ((0 until r.lineCount - 1).any { i -> val e = r.getLineEnd(i, visibleEnd = false); e in 1 until txt.length && txt[e - 1].isLetterOrDigit() && txt[e].isLetterOrDigit() }) flags += "mot-coupé"
-            if ((0 until r.lineCount).any { i -> r.getLineRight(i) - r.getLineLeft(i) > n.size.width + 1f }) flags += "plus-large-que-sa-boîte"
-            if (r.lineCount > 0 && r.getLineEnd(r.lineCount - 1, visibleEnd = true) < txt.trimEnd().length) flags += "lignes-masquées"
-            if (b.right > width + 1f || b.left < -1f) flags += "hors-écran"
-            if (b.height < n.size.height - 1f) flags += "rogné-en-hauteur"
-            Mesure(text.replace("\n", " ⏎ "), b.left, b.top, b.right, b.bottom, r.lineCount, flags)
-        }
-        for (i in items.indices) for (j in i + 1 until items.size) {
-            val a = items[i]; val c = items[j]
-            if (a.text.isBlank() || c.text.isBlank()) continue
-            val w = minOf(a.right, c.right) - maxOf(a.left, c.left); val h = minOf(a.bottom, c.bottom) - maxOf(a.top, c.top)
-            if (w > 3f && h > 3f && h > 0.25f * minOf(a.bottom - a.top, c.bottom - c.top)) { a.flags += "chevauche:«${c.text.take(24)}»"; c.flags += "chevauche:«${a.text.take(24)}»" }
-        }
-        return items
-    }
+    private fun mesurer(): List<Mesure> = MesureTextes.mesurer(rule)
 
     /**
      * Le scénario [sc] aux quatre échelles : captures (préfixe [prefix]), lignes du tableau de mesures, et problèmes par échelle
@@ -121,7 +92,12 @@ class Phase4bPushBlockDesactiveCaptureTest {
         for ((s, m) in seen) {
             val texts = m.map { it.text }
             assertTrue("×$s : « PushBlock désactivé » affiché : $texts", texts.any { it == "PushBlock désactivé" })
-            assertTrue("×$s : rangée à trois causes : $texts", texts.any { it.startsWith("PushBlock désactivé · Instagram") && it.endsWith("1 joker") })
+            assertTrue("×$s : rangée à trois causes : $texts", texts.any { it.startsWith("PushBlock désactivé · Instagram") && it.endsWith("1 joker") })
+            // « 1 joker » jamais coupé entre « 1 » et « joker » (espace insécable) : le « 1 » et le « j » sont sur la même ligne.
+            val row = m.first { it.text.endsWith("1 joker") }
+            val i = row.layout.layoutInput.text.text.lastIndexOf("1 joker")
+            assertTrue("×$s : « 1 joker » sur deux lignes", MesureTextes.lineOf(row, i) == MesureTextes.lineOf(row, i + 2))
+            File(out, "un_joker_x${s.toString().replace('.', '_')}.txt").writeText("ligne du « 1 » : ${MesureTextes.lineOf(row, i)}, ligne du « j » : ${MesureTextes.lineOf(row, i + 2)}, lignes : ${row.lines}\n")
             assertTrue("×$s : phrase « PushBlock était désactivé » : $texts", texts.any { it.startsWith("Objectif manqué : mardi, PushBlock était désactivé.") })
             val bad = m.filter { q38(it.text) && it.flags.isNotEmpty() }.map { "«${it.text}» : ${it.flags}" }
             assertTrue("×$s : textes Q38 coupés ou chevauchants : $bad", bad.isEmpty())
