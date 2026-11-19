@@ -201,7 +201,7 @@ Dans les trois cas : garde « déjà crédité » (scénario D), crédit en atte
 
 Chaque phase finit par un **ARRÊT** avec un tableau « scénario / attendu / obtenu ». Captures et mesures (±5 %, ×1,0 / 1,3 / 1,5 / 2,0) seulement quand un écran change (phases 5 et 6). Suite complète par `/suite-tests` à chaque arrêt (sauf phase 2 : seulement `TrustedClockTest` et `ReproMinuteurTest`).
 
-**Ordre (décidé le 15/11) : 0 (validée), 2 (validée le 15/11), 1 (validée le 15/11, commits `374b6ff` + `e879c46`), puis 3 à 6. Plan détaillé de la phase 3 : §15 (phase 3 validée le 18/11). Plan détaillé de la phase 4 : §16 (en attente de validation).**
+**Ordre (décidé le 15/11) : 0 (validée), 2 (validée le 15/11), 1 (validée le 15/11, commits `374b6ff` + `e879c46`), puis 3 à 6. Plan détaillé de la phase 3 : §15 (phase 3 validée le 18/11). Plan détaillé de la phase 4 : §16 (phase 4 validée le 19/11). Plan détaillé de la phase 5 : §17 (en attente de validation).**
 
 - **Phase 0 — Reproduire.** Tests rouges sur le code actuel pour P1, P2, P3, P4, P6, P7, P8, P9, P10 (selon Q4 modifié), P11, P13. Chaque test est vu rouge une fois, puis commité avec `@Ignore("Pn — corrigé en phase k")` ; la phase qui corrige le réactive. La suite reste à 0 échec. Vérifications : `BOOT_COUNT` lisible sans permission, fuseau par défaut d'un processus vivant, `SystemClock.currentNetworkTimeClock()` (Q2). **ARRÊT** : liste des tests rouges, problèmes confirmés ou retirés.
 - **Phase 1 — Pertes de données, sans horloge.** P4 (fusion au chargement), P9 (écrire puis publier, rattrapage au chargement, erreurs), P20, P18, P23. **ARRÊT.** **Validée par Damien le 15/11/2026** (commits `374b6ff` + `e879c46`).
@@ -913,3 +913,99 @@ Garde générale gardée : le plancher Q9 (`xp_published_max`) reste actif. Tout
 - **Q38. Texte de la cause « service coupé »** dans l'objectif de la semaine : « Surveillance coupée » (liste) et « la surveillance était coupée » (phrase) (**recommandé**) ? Pas de nouvelle capture prévue (même mise en page que « 1 joker »). **Tranchée autrement (§12)** : « PushBlock désactivé » / « PushBlock était désactivé », captures aux quatre échelles à l'ARRÊT de la 4b.
 - **Q39. Entrées d'XP du jour provisoire** : champ `day` mis à jour en place, montants et clés intacts, seule exception documentée au « journal en ajout seul » (**recommandé**), ou entrées laissées sur leur jour, avec deux plafonds et un `day_goal` possible en double ?
 - **Q40. Découpage 4a puis 4b** (**recommandé**), ou une seule phase ?
+
+## 17. Phase 5 : plan détaillé (19/11, EN ATTENTE DE VALIDATION)
+
+Défi libre, option A (§7, Q8, P12 au §12) ; P8 (scénarios A à D) et P12 ; mesure du délai avant l'écran de fin (§14). Le dessin des écrans attend la maquette de Damien : ce plan ne dit que ce qui doit afficher la limite du jour (§17.6).
+
+### 17.1 Code d'aujourd'hui (lu le 19/11)
+
+- `UsageTimer.earnFreeCredit` consomme le plafond (`freeCreditMs`) ; `applyFreeCredit` RETIRE le gain de `used[pkg]` (jamais sous 0, 0 si bloquée) ; aucune garde. Le gain non retiré est perdu mais compté dans le plafond (P8 A et B).
+- `UsageTracker.completeFreeChallenge` : une mutation (plafond + ligne de stats `freeMinutes` = gain ANNONCÉ + XP) ; `applyFreeCredit` : une seconde mutation, lancée par l'écran. Entre les deux, rien n'est sauvegardé sur l'attribution (P8 C). `ChallengeFlowScreen.credit()` ignore la valeur renvoyée, deux appuis = deux crédits (P8 D). `ON_STOP` sur le choix : l'appli la plus utilisée reçoit le temps (processus vivant seulement).
+- Validation (`HomeLogic.failures`) : `perApp[pkg] ≥ limite` sur l'usage brut des stats, alors que le blocage utilise le cumul diminué (P12).
+
+### 17.2 Mécanique
+
+- **Supplément du jour** `bonus[pkg]` (ms). Limite du jour d'une appli = limite + `bonus[pkg]`. Blocage : `used ≥ limite + bonus`. Restant : `limite + bonus − used`. Validation : `perApp ≥ limite retenue (DayLimits) + bonus` (même comparateur, §12 P12). L'usage brut n'est JAMAIS modifié (`used` et `perApp`).
+- **Remise à zéro** : `bonus` vidé dans `resetForNewDay` (minuit de confiance, `REBOOT` confirmé sur un nouveau jour, réancrage), comme le plafond. Gardé sur `CORRECTION` (ce n'est pas un minuit) et sur un redémarrage sous borne basse sans changement de jour.
+- **Plafond** : 30 min = somme de ce qui est accordé (`bonus` du jour + crédit en attente). Avec A, tout le gain plafonné est accordé : plus d'écart entre « annoncé » et « accordé », sauf crédit en attente expiré (Q45).
+- **Crédit en attente (scénario C)** : à la fin du défi, le gain plafonné devient `pending = (jour, atMs, ms)` ; `atMs` = instant du défi, déjà clé d'XP `pushups:<atMs>`. L'attribution (choix de l'appli) fait passer `pending` dans `bonus[pkg]`. Une seule appli éligible : réservation et attribution dans la MÊME mutation (plus de fenêtre). Au retour (processus tué, appli quittée) : selon Q44.
+- **Garde « déjà crédité » (scénario D)** : `applyFreeCredit(pkg, ms)` attribue `min(ms, pending.ms)` puis vide `pending` ; un second appui trouve `pending` vide → 0. Côté écran, `credit()` ignoré dès que l'étape n'est plus `STAGE_PICK`.
+- **`freeMinutes` des stats = gain réel** : écrit à l'ATTRIBUTION (plus à la réservation). La ligne du défi (défis libres +1, pompes, `challengeLog`) reste écrite à la fin du défi : pompes et XP ne dépendent jamais du choix. Crédit expiré : `freeMinutes` reste à 0 pour ce défi.
+- **Appli bloquée** (proposé, à trancher : Q43). Aujourd'hui le défi libre n'est proposé que sans blocage ; avec A, un supplément sur une appli bloquée la débloquerait (`used < limite + bonus`) sans casser la série, pour 10 pompes au lieu du défi de blocage. Deux voies :
+  - (a) une appli bloquée ne peut pas recevoir de supplément : grisée dans « Où mettre ton temps ? », `applyFreeCredit` renvoie 0 et garde `pending` ; toutes bloquées → le crédit attend (Q44, Q45). Le défi de blocage reste la seule façon de débloquer ;
+  - (b) le supplément débloque, le jour reste validé tant que `perApp < limite + bonus` : le défi libre devient un « défi de blocage qui ne casse pas la série », dans la limite de 30 min par jour.
+  - Cas commun aux deux : une appli qui reçoit un supplément AVANT d'être bloquée est bloquée plus tard, normalement.
+- **Appli retirée puis remise en cours de journée** : son `bonus` reste dans la ligne de stats, le minuteur le relit (§17.3) ; rien de perdu, rien de doublé.
+
+### 17.3 Stockage et ordre des écritures
+
+- **Source unique : la ligne de stats du jour.** Nouveau 15ᵉ champ de `DayStats` : `freeBonus: Map<String, Long>` (`pkg=ms,…`), écrit seulement s'il est non vide (`frozen` et `unmonitoredMs` vides gardent leur place) ; ancienne ligne à 13 ou 14 champs → vide. Sommé par `plus` / `mergedWith` (correction sur un jour existant). Le crédit en attente : clé `free_pending` (`jour|atMs|ms`) du DataStore `stats`, dans `StatsMeta`.
+- **Minuteur = copie en mémoire** : `UsageTimer` porte `bonus` et `pending` (logique pure, testée) ; ils ne sont PAS dans `UsageSnapshot`. Au chargement, après `restore`, ils sont relus des stats (ligne du jour de confiance, `free_pending` du même jour). Le plafond `freeCreditMs` reste dans la sauvegarde du minuteur ; au chargement = `max(sauvegardé, Σ bonus + pending)` si le jour est le même (jamais plus bas que ce qui est accordé).
+- **Même `edit`** : réservation = ligne du défi (défis libres, pompes, `challengeLog`) + `free_pending` ; attribution = `freeBonus[pkg]`, `freeMinutes` et suppression de `free_pending`. Chacune en une écriture du DataStore `stats` (`StatsRepository.flush` écrit déjà lignes et méta ensemble).
+- **Ordre** : inchangé, stats → XP (`writeCorrection`) → minuteur + ancre (`launchSave`) ; `recordXp` après la mutation, comme aujourd'hui. Tué entre les stats et le minuteur : les stats font foi (relecture ci-dessus), le plafond par le `max`.
+- **Jour provisoire** : défi libre permis ; ligne, `freeBonus` et `free_pending` écrits sous le jour provisoire (pas de clôture). À la `CORRECTION` : la ligne est décalée avec son `freeBonus` (déjà par `StatsBook`) ; `free_pending` décalé du même nombre de jours, dans le même `edit`, sous la même clé `correction_done`. En mémoire : `bonus` et `pending` gardés (pas de remise à zéro), `pending.jour` suit le jour.
+- **REBOOT** : borne basse sur le même jour → tout gardé (relu des stats). Nouveau jour confirmé → `bonus` vidé, la ligne de la veille garde son `freeBonus` (verdict de la veille juste) ; `pending` d'un jour passé → Q45.
+- **Clôture** : `freezeBefore` calcule `validated` avec `failures(d, limites)`, qui lit `d.freeBonus` : rien à ajouter au `FrozenDay` (`appLimits` reste la limite sans supplément).
+- **Migration** (jour de la mise à jour) : les crédits déjà pris sous l'ancienne règle ont diminué `used` sans `freeBonus` ; le plafond sauvegardé est gardé (`max`). Ce jour-là seulement, P12 peut encore rater le jour (accepté, noté aux risques).
+
+### 17.4 L'XP ne baisse jamais
+
+| Changement | Pourquoi l'XP ne peut pas baisser | Preuve |
+|---|---|---|
+| Supplément dans la validation (P12) | des jours ratés deviennent validés : seulement des crédits FUTURS en plus ; un jour clos garde son verdict figé | `DefiLibreValidationTest` (P12), `SerieBadgeAcquisTest` inchangé |
+| `freeMinutes` à l'attribution | aucune XP ne lit `freeMinutes` (`XpRebuild` lit `freeChallenges` et `challengeLog`, écrits à la fin du défi comme avant) | `DefiLibreXpTest` : total identique avant / après l'attribution, et après rebuild |
+| Crédit en attente expiré ou jamais attribué | pompes, défi libre et XP déjà écrits à la réservation | `DefiLibreRepriseTest` (tué sur le choix, minuit) |
+| Garde « déjà crédité » | ne touche que le supplément | P8 D |
+| Relecture `bonus` / `pending` / plafond au chargement | minuteur seulement, aucune écriture d'XP | `DefiLibreChargementTest` |
+| Migration | rien de recalculé sur les jours clos | `DefiLibreMigrationTest` |
+
+### 17.5 Tests
+
+- **Réactivés** : P8 ×3 (`ReproDefiLibreTest`, écrits avant cette phase pour l'option A : passent sans changer de signature).
+- **Changent de sens** (vus rouges sur le code actuel d'abord, comme les autres) : `FreeCreditTest.credit_reduces_the_apps_total_but_never_below_zero` → « le supplément monte la limite, `used` intact » ; `credit_does_not_unblock…` → selon Q43.
+- **Nouveaux, chacun vu rouge sur le code actuel avant la correction** :
+  - `DefiLibreValidationTest` : P12 (15 min, 10 min d'usage, +12, 10 min → validé), jour clos validé avec `freeBonus`, `AppOverLimit` avec la limite du jour.
+  - `StatsDataTest` : 15ᵉ champ (ligne à 13, 14, 15 champs relue), somme par `plus` / `mergedWith`, `freeMinutes` = gain réel (plafond partiel 18 min).
+  - `DefiLibreRepriseTest` (Robolectric, processus tué / relancé) : tué sur « Où mettre ton temps ? » → crédit relu, attribué une fois ; tué entre stats et minuteur → `bonus` et plafond relus ; minuit avec crédit en attente (Q45) ; appli bloquée (Q43).
+  - `DefiLibreHorlogeTest` : minuit remet `bonus` à 0 ; `REBOOT` sous borne basse garde ; `REBOOT` nouveau jour remet ; jour provisoire puis `CORRECTION` : ligne, `freeBonus` et `free_pending` sur le vrai jour, tué après l'écriture des stats.
+  - `DefiLibreXpTest`, `DefiLibreMigrationTest` (§17.4).
+  - Écran (après la maquette) : double appui sur deux lignes = un crédit ; texte de fin = gain réel ; captures ×1,0 / 1,3 / 1,5 / 2,0 ; TalkBack ; « Supprimer les animations ».
+- Contrôle : chaque test nouveau échoue en cassant volontairement la correction (garde retirée, relecture des stats retirée).
+
+### 17.6 Affichage : ce qui doit montrer la limite du jour (sans dessin, maquette à venir)
+
+`AppUsage` gagne `bonusMs` et `dayLimitMs` ; `thresholdMs` reste la limite réglée (utilisée par `effectiveThresholds`). Tout ce qui compare l'usage à une limite passe à `dayLimitMs`.
+
+- **Accueil** : carte de chaque appli (« / 15 min » → limite du jour, et le supplément visible : forme selon la maquette) ; barre et couleur (`HomeLogic` : part consommée) ; tuile « la plus proche de sa limite » (`closestApp`) et sa valeur en minutes.
+- **Notification** : compte à rebours « temps restant avant blocage » et liste « Instagram 34:12 » : le restant inclut déjà le supplément via `remainingMs` ; la limite elle-même n'y est pas affichée (à confirmer par la maquette).
+- **Feuille « Défi libre »** : le gain dit où il va (« ajouté à ta limite d'aujourd'hui ») ; « Encore N min à gagner aujourd'hui » inchangé. `GoalDetailScreen` (gain rapide / séries) : même calcul.
+- **« Où mettre ton temps ? »** : « N min restantes » = restant avec le supplément ; aperçu de la limite du jour après le gain (selon la maquette) ; applis bloquées selon Q43.
+- **Écran de fin** : « +20 min sur Instagram » devient toujours vrai ; ajout éventuel de la limite du jour (maquette).
+- **Hors maquette, même calcul** : Série / Progrès (phrase `AppOverLimit` : « 32 min sur 35 »), panneau développeur (supplément et crédit en attente par appli).
+
+### 17.7 Mesure du délai avant l'écran de fin (§14)
+
+- Instant de la dernière pompe (succès, `elapsedRealtime`) → première image de `FreeChallengeResult` (après `XpRepository.flush`). Deux repères `Log.i` dans la version DEV seulement, lus par `adb logcat` ; écran vide entre les deux (fond seul).
+- Sur le Pixel à ×1,3, 5 défis libres faits par Damien (10 pompes), dont 1 avec montée de niveau si possible. Tableau : essai / délai / écritures en cours.
+- Seuil proposé : Q46. Faite en 5a, avant tout changement d'écran (référence), refaite en 5b.
+
+### 17.8 Découpage : 5a puis 5b, un ARRÊT chacune
+
+- **5a — Mécanique, sans nouvel écran** (≈ 9 fichiers : `UsageTimer`, `UsageTracker`, `StatsData`, `StatsBook` / `StatsRepository` (`free_pending`, correction), `HomeLogic.failures`, `FreeChallengeFlow` (garde, une mutation pour une appli, `ON_STOP` selon Q44), `UsageDebugPanel`, `AppUsage`). Les écrans existants lisent `dayLimitMs` sans changer de mise en page (« / 35 min »). P8 ×3, P12, §17.5 sauf écran, mesure §17.7. **ARRÊT** : tableau scénario / attendu / obtenu, suite complète (`/suite-tests`), captures comparées au pixel (différences attendues : aucune sans défi libre dans le décor).
+- **5b — Affichage selon la maquette de Damien** (Accueil, notification, feuille, choix, écran de fin) ; tests d'écran de §17.5 ; mesures ±5 % contre la maquette aux quatre échelles ; `/valider-telephone` à ×1,3 ; mesure du délai refaite. `DESIGN.md` : « limite du jour = limite + supplément du défi libre ». **ARRÊT.**
+
+### 17.9 Risques
+
+- Deux copies (`bonus` / `pending` en mémoire, stats sur disque) : tenues par une seule écriture (stats) et la relecture au chargement ; le test « tué entre stats et minuteur » le verrouille.
+- Jour de la mise à jour : P12 encore possible ce jour-là (§17.3, migration).
+- Option (b) de Q43 : chemin de déblocage sans casser la série, à surveiller dans l'équilibre du jeu.
+- 15ᵉ champ : lecture par index (`p.size >= 15`), comme le 14ᵉ ; une ligne plus courte reste lisible.
+
+### 17.10 Questions (Q43 à Q47)
+
+- **Q43. Défi libre et appli bloquée** : (a) une appli bloquée ne reçoit pas de supplément, grisée dans le choix, le crédit attend (**recommandé** : le défi de blocage reste la seule sortie d'un blocage ; pas de déblocage sans casser la série), ou (b) le supplément débloque si `limite + bonus > used`, jour validé ?
+- **Q44. Crédit en attente au retour** (processus tué ou appli quittée sur le choix) : « Où mettre ton temps ? » réaffiché à la prochaine ouverture de PushBlock, `ON_STOP` n'attribue plus rien (**recommandé** : le choix de l'utilisateur est respecté, le crédit est sur le disque), ou attribution automatique à l'appli la plus utilisée (comme `ON_STOP` aujourd'hui, étendu au processus tué) ?
+- **Q45. Crédit en attente au minuit de confiance** : il expire, pompes et XP gardées, `freeMinutes` à 0 (**recommandé** : le supplément est « pour la journée » ; un nouveau jour a son propre plafond), ou il passe au nouveau jour en consommant son plafond ?
+- **Q46. Seuil du délai avant l'écran de fin** : médiane ≤ 300 ms et maximum ≤ 1 s sur 5 essais (**recommandé** ; au-delà, on cherche l'écriture qui retient `flush` avant de toucher à l'écran), ou mesure seule, sans seuil ?
+- **Q47. Découpage 5a puis 5b** (**recommandé** : la mécanique se valide avant la maquette), ou une seule phase après la maquette ?
