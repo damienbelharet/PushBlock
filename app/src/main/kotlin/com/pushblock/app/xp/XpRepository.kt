@@ -173,6 +173,8 @@ object XpRepository {
         while (true) {
             // Copie instantanée (toArray) : `toList()` lit la taille PUIS `get(0)`, et une écriture qui se termine entre les deux (retirée par
             // invokeOnCompletion) donnait ArrayIndexOutOfBoundsException (vu le 21/11 dans CorrectionTueAvantJourneyTest).
+            // La copie ne perd ni ne double rien : un seul tableau lu d'un coup (chaque écriture présente y est une fois), une écriture n'est retirée
+            // qu'une fois terminée, une écriture ajoutée après la copie est vue au tour suivant (la boucle ne rend la main que sur une liste vide).
             val pending = ArrayList(writes)
             if (pending.isEmpty()) return
             pending.joinAll()

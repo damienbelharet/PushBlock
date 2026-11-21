@@ -1,0 +1,63 @@
+Phase 5b (PLAN_horloge_serie.md §17.6, §17.8) — mesures du 21/11/2026
+
+Pas de mesure à ±5 % contre la maquette (elle n'est pas dans le dépôt). Mesures de la pastille et de la carte aux 4 échelles (Robolectric 448 dp, 3 px/dp),
+tableau complet : mesures.tsv (chaque texte : boîte, lignes, défauts ; pastilles, lignes à supplément, barres).
+
+1) Pastille et carte « Temps restant » (Phase5bCaptureTest, Instagram 15 / 40 min avec +20 min, YouTube sans supplément, TikTok bloquée avec +5 min)
+
+| Échelle | Pastille « +20 min » (l × h) | Rapport de hauteur / ×1,0 | Ligne Instagram | Textes coupés ou chevauchants |
+|---|---|---|---|---|
+| ×1,0 | 64,7 × 19,7 dp | 1,00 | une ligne, 24,0 dp | 0 |
+| ×1,3 | 83,7 × 25,7 dp | 1,30 | une ligne, 32,3 dp | 0 |
+| ×1,5 | 96,7 × 29,3 dp | 1,49 | DEUX lignes (valeur à droite dessous, 4 dp d'écart), 75,3 dp | 0 |
+| ×2,0 | 116,7 × 35,3 dp | 1,79 (texte seul : 1,99, marges fixes 2 dp) | DEUX lignes, 88,0 dp | 0 |
+(Pastille « +5 min » de TikTok : 54,3 / 70,0 / 81,0 / 97,7 × même hauteur ; ligne TikTok bloquée : 26,3 / 31,7 / 72,3 / 84,3 dp.)
+
+Pastille : texte 15 sp (corps du libellé de la ligne, suit l'échelle), marges 8 × 2 dp, fond #43DCD0, texte #003733, pilule.
+Tuile d'appli (« 25 min » + « +20 ») : pastille 31,3 à 32,3 × 20,0 dp à toutes les échelles (même loi de taille fixe que la tuile, voir STATE « Note pour plus tard »).
+Feuille « Défi libre », « Où mettre ton temps ? » (+ aperçu « Limite du jour : 40 min → 1 h »), écran de fin : 0 texte coupé ou chevauchant aux 4 échelles.
+
+2) Animation de la barre (Phase5bAccueilTest, horloge figée, police ×1,3 ; images anim_1 à anim_5)
+Départ : barre d'avant (15 / 20 → 75 %), part gagnée nulle. GaugeFill + 50 ms : part gagnée 50 % de la piste, teal #43DCD0 (pixel lu), part consommée 37,5 %.
+Fondu à mi-course : couleur entre teal et piste. Fin (GaugeFill + BonusHold + BonusFade) : plus de part gagnée, piste grise #333537 lue à 75 % de la barre.
+Retenue sous LEVEL UP, pas rejouée (retour d'onglet, départ pendant l'animation), jamais pendant la cascade, supplément qui baisse = pas de teal,
+« Supprimer les animations » = état final dès la première image. TalkBack : « 20 minutes gagnées ».
+Contrôle : 4 sabotages, chacun détecté (mémoire qui garde l'ancien supplément → 2 échecs ; retenue retirée → 1 ; départ capté retiré → le chiffre « 20, 25, 20, 21… »).
+
+3) Téléphone (Pixel 8 Pro, Android 17, police lue 1.3, jamais modifiée ; service PushBlock DEV lié avant et après)
+Essai 1 (22:11) : défi de blocage puis défi libre 10 pompes, +5 min. Animation vue (vidéo defi_libre_5b.mp4) MAIS défaut : le chiffre montrait une image
+  la valeur finale avant de défiler (« 20 → 25 → 20 → 23 → 24 → 25 min », planche_essai1_avant_correction_saut_20_25_20.png). Cause : usage nul, la barre ne
+  bouge pas, la jauge normale suit directement (< 2 %) et pose 25 ; l'animation partait une image plus tard depuis 20. Corrigé (départ capté à la composition),
+  test usage_nul_le_chiffre_ne_saute_pas_a_la_valeur_finale vu rouge sans la correction.
+Essai 2 (22:18, après correction) : défi libre 10 pompes, +5 min (supplément 5 → 10 min). Chiffre 25 → 27 → 28 → 29 → 30, jamais de retour en arrière ;
+  part gagnée teal à droite, tenue, fondu vers le gris entre ≈ 1,5 et 2,0 s, puis barre uniforme (planche_essai2_6ips.png, planche_essai2_apres_correction_images.png).
+Limite vue (préexistante, pas de la 5b) : au retour, la PREMIÈRE image de l'Accueil (≈ 90 ms) montre encore l'état d'avant le défi (« +5 min, 25 / 25 »),
+  le nouvel état arrive ensuite (état de l'écran mis en cache par le ViewModel) ; aucune valeur ne recule.
+
+Délai dernière pompe → première image de l'écran de fin (§17.7, seuil Q46 : médiane ≤ 300 ms, maximum ≤ 1 s) :
+| Essai | crédité | attente de l'XP | XP écrite | écran de fin |
+|---|---|---|---|---|
+| 1 | 12 ms | 93 ms | 94 ms | 150 ms |
+| 2 | 12 ms | 95 ms | 95 ms | 151 ms |
+2 essais (5a : 121 à 145 ms, médiane 130 ms). Écart de ≈ +20 ms : dans le bruit (un seul défi par essai, écran de fin plus haut d'une ligne).
+Journaux bruts : telephone/delai_logcat_5b.txt, telephone/delai_logcat_5b_2.txt.
+
+4) Suite complète et comparaison au pixel (docs/ref/tools/compare_captures.py, aucune tolérance)
+Référence : suite complète de 447aa67 (code inchangé, avant la 5b), --rerun : 1 302 tests, 1 échec (CorrectionTueAvantJourneyTest, course de
+  XpRepository.flush, voir 5)), 5 min 58 s, mémoire disponible minimale 1 132 Mo, pic 2 049 Mo. 894 captures copiées.
+Comparée : suite complète de la 5b, --rerun : 1 324 tests, 0 échec, 0 ignoré, 5 min 32 s, mémoire disponible minimale 1 936 Mo, pic 1 971 Mo.
+  (Un premier lancement a été arrêté par le garde-fou : mémoire disponible sous 1 000 Mo avec Firefox et Discord ouverts.)
+Résultat : 778 identiques sur 894, 0 sans copie. 116 différentes, toutes attendues :
+  - Écran de fin avec du temps attribué (ligne « Ajouté à ta limite d'aujourd'hui » sous le titre, le reste descend d'une ligne) : 107
+    docs-ref/mouvement/fin_defi/* (15 cas × 4 échelles = 60), docs-ref/mouvement/phase5a/cas_fin_1h28min (1),
+    outputs/roborazzi/mouvement/coh_* (43 : 11_11 ×1,0, 5_9 ×1,3, 9_10 ×1,3, 9_10 ×2,0), fin_normal, fin_reduit (2), typographie/ecran_fin (1).
+  - Feuille « Défi libre » (ligne « Ajouté à ta limite d'aujourd'hui », gains en teal au lieu de bleu) : typographie/apres/defi_libre_feuille ×4 + planche (5).
+  - reglages_info ×1,3 / ×1,5 / ×2,0 + planche (4) : écart max 2/255, capture connue non déterministe (STATE, 17/11).
+  Identiques comme attendu : feuille au plafond (pas de ligne), « Où mettre ton temps ? » de la typographie (sans gain), tout l'Accueil (aucun supplément dans
+  les décors), Progrès, Parcours, badges.
+
+5) XpRepository.flush (hors périmètre, demandé par Damien le 21/11)
+`writes.toList()` sur une CopyOnWriteArrayList lit la taille (1) puis l'élément 0 : une écriture qui se termine entre les deux (retirée par invokeOnCompletion)
+donne ArrayIndexOutOfBoundsException (pile identique à l'échec de la suite de référence). Test XpFlushCourseTest : liste instrumentée dont la première lecture
+termine et retire l'écriture en attente (entrelacement forcé) → ROUGE sur le code de 447aa67 (ArrayIndexOutOfBoundsException, XpRepository.kt:176), VERT avec
+`ArrayList(writes)` (copie par toArray, une seule lecture du tableau). Second test : une écriture encore en cours est attendue.
