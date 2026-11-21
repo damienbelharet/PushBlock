@@ -91,6 +91,9 @@ fun FreeChallengeResultScreen(view: ResultView, onDone: () -> Unit, modifier: Mo
             ResultText.headline(view, f.minutes), Modifier.testTag("result_headline").semantics { contentDescription = finalHeadline },
             style = tnumStyle(), fontFamily = HealthListValue, fontSize = 32.sp, lineHeight = 38.sp, color = PbColors.TextPrimary, textAlign = TextAlign.Center,
         )
+        ResultText.destination(view)?.let { destination ->
+            Text(destination, Modifier.padding(top = 4.dp).testTag("result_destination"), style = PbText.Label, color = PbColors.TextSecondary, textAlign = TextAlign.Center)
+        }
         Text(
             ResultText.summary(f.pushUps, f.xpGained), Modifier.padding(top = 12.dp).testTag("result_summary").semantics { contentDescription = finalSummary },
             style = PbText.Subtitle.copy(fontFeatureSettings = TNUM), color = PbColors.TextSecondary, textAlign = TextAlign.Center,

@@ -33,6 +33,8 @@ import com.pushblock.app.mouvement.HomeCascade
 import com.pushblock.app.ui.components.LocalAppearance
 import com.pushblock.app.ui.components.Reveal
 import com.pushblock.app.ui.components.rememberGauge
+import com.pushblock.app.ui.components.rememberBonusGrowth
+import com.pushblock.app.ui.components.BonusPill
 import com.pushblock.app.ui.components.revealCard
 import com.pushblock.app.ui.theme.PbMotion
 import com.pushblock.app.xp.FrNumber
@@ -487,7 +489,14 @@ internal fun TimeLeftCard(apps: List<AppRow>, cardIndex: Int = 2) {
 @Composable
 private fun TimeLeftRow(app: AppRow, reveal: Reveal) {
     val remaining = HomeLogic.minutesCeil(app.remainingMs).toInt()
-    val shown = rememberGauge(if (app.jokerActive) "joker:${app.pkg}" else "row:${app.pkg}", if (app.jokerActive) app.jokerFraction else app.fraction, remaining.toFloat(), reveal.p(PbMotion.GaugeFill, PbMotion.Decelerate))
+    val p = reveal.p(PbMotion.GaugeFill, PbMotion.Decelerate)
+    val shown = rememberGauge(if (app.jokerActive) "joker:${app.pkg}" else "row:${app.pkg}", if (app.jokerActive) app.jokerFraction else app.fraction, remaining.toFloat(), p)
+    // Supplément du défi libre arrivé depuis le dernier affichage : la base se resserre, la part gagnée s'allume en teal puis passe au gris (une fois).
+    val growth = rememberBonusGrowth("bonus:${app.pkg}", app.bonusMs, app.thresholdMs, app.fraction, remaining.toFloat(), p >= 1f, shown)
+    if (app.bonusMs >= 60_000L && !app.jokerActive) {
+        BonusTimeLeftRow(app, remaining, growth?.number ?: shown.number, growth?.fill ?: shown.fraction, growth)
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Nom d'appli : points de suspension acceptés ; le texte sémantique (TalkBack) reste le nom complet.
@@ -512,5 +521,58 @@ private fun TimeLeftRow(app: AppRow, reveal: Reveal) {
         }
         if (app.jokerActive) PbProgressBar(shown.fraction, PbColors.AccentBlue, Modifier.padding(top = 6.dp))
         else if (!app.blocked) PbProgressBar(shown.fraction, usageColor(app.level), Modifier.padding(top = 6.dp))
+    }
+}
+
+/**
+ * Ligne d'une appli qui a un supplément du jour (§17.6, maquette du 19/11) : nom, pastille teal « +20 min » juste après, et « 35 min / 40 min » (restant / limite
+ * du jour) à droite ; si les trois ne tiennent pas sur une ligne (grandes polices), la valeur passe sur une deuxième ligne, à droite. Barre : [growth] pendant
+ * l'arrivée du supplément (base qui se resserre, part gagnée teal puis grise), sinon barre normale sur la limite du jour.
+ */
+@Composable
+private fun BonusTimeLeftRow(app: AppRow, remaining: Int, shownNumber: Float, shownFraction: Float, growth: com.pushblock.app.mouvement.BonusBarFrame?) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        val gap = 8.dp
+        androidx.compose.ui.layout.Layout(
+            content = {
+                Text(app.label, style = PbText.Label, color = PbColors.TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                BonusPill(HomeLogic.bonusLabel(app.bonusMs), HomeLogic.bonusSpoken(app.bonusMs), PbText.Label.fontSize)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (app.blocked) {
+                        PbBadge("Bloquée — défi requis", BadgeKind.ERROR)
+                    } else {
+                        val numberStyle = tnumStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = PbColors.TextPrimary).toSpanStyle()
+                        fun minutesText(n: Int) = androidx.compose.ui.text.AnnotatedString(HomeLogic.durationLabel(n * 60_000L), numberStyle)
+                        StableText(minutesText(shownNumber.roundToInt()), minutesText(remaining))
+                        Text(
+                            " / ${HomeLogic.durationLabel(app.thresholdMs / 60_000L * 60_000L)}", style = tnumStyle(), fontSize = 14.sp, color = PbColors.TextSecondary,
+                            maxLines = 1, softWrap = false,
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("time_left_row_bonus"),
+        ) { measurables, constraints ->
+            val w = constraints.maxWidth
+            val gapPx = gap.roundToPx()
+            val free = constraints.copy(minWidth = 0, minHeight = 0)
+            val value = measurables[2].measure(free)
+            val pill = measurables[1].measure(free)
+            val oneLine = measurables[0].maxIntrinsicWidth(Int.MAX_VALUE / 2) + gapPx + pill.width + gapPx + value.width <= w
+            val nameMax = (if (oneLine) w - value.width - gapPx else w) - pill.width - gapPx
+            val name = measurables[0].measure(free.copy(maxWidth = nameMax.coerceAtLeast(0)))
+            val firstH = maxOf(name.height, pill.height, if (oneLine) value.height else 0)
+            val lineGap = 4.dp.roundToPx()
+            val height = if (oneLine) firstH else firstH + lineGap + value.height
+            layout(w, height) {
+                name.placeRelative(0, (firstH - name.height) / 2)
+                pill.placeRelative(name.width + gapPx, (firstH - pill.height) / 2)
+                if (oneLine) value.placeRelative(w - value.width, (firstH - value.height) / 2) else value.placeRelative(w - value.width, firstH + lineGap)
+            }
+        }
+        if (!app.blocked) {
+            if (growth != null) PbProgressBar(growth.fill, usageColor(app.level), Modifier.padding(top = 6.dp), gainedFrom = growth.base, gained = growth.gained)
+            else PbProgressBar(shownFraction, usageColor(app.level), Modifier.padding(top = 6.dp))
+        }
     }
 }

@@ -72,6 +72,8 @@ fun FreeChallengeSheet(earnedTodayMs: Long, onPick: (FreeOption) -> Unit, onDism
     PbSheet(onDismiss) {
         Text("Défi libre", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
         Text(FreeChallenge.remainingLabel(earnedTodayMs), style = PbText.Subtitle, color = PbColors.TextSecondary)
+        // Option A (§17.6) : le gain monte la limite du jour de l'appli choisie.
+        if (FreeChallenge.remainingMs(earnedTodayMs) > 0L) Text(FreeChallenge.DESTINATION, style = PbText.Label, color = PbColors.TextSecondary)
         FreeChallenge.OPTIONS.forEach { option ->
             val gain = FreeChallenge.gainMs(option, earnedTodayMs)
             Row(
@@ -82,7 +84,7 @@ fun FreeChallengeSheet(earnedTodayMs: Long, onPick: (FreeOption) -> Unit, onDism
                 Text(com.pushblock.app.text.pompesCount(option.pushUps), fontSize = 20.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.weight(1f))
                 Text(
                     FreeChallenge.gainLabel(gain), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                    color = if (gain > 0L) PbColors.AccentBlue else PbColors.TextSecondary,
+                    color = if (gain > 0L) PbColors.Bonus else PbColors.TextSecondary, // supplément : teal, jamais de bleu (§17.6)
                 )
             }
         }
@@ -97,9 +99,13 @@ fun FreeChallengeSheet(earnedTodayMs: Long, onPick: (FreeOption) -> Unit, onDism
  * ne peut pas recevoir le temps (Q43 (a)) : grisée, sans action, « Bloquée » à la place du temps restant (dessin définitif en 5b).
  */
 @Composable
-internal fun AppPickerSheet(apps: List<Pair<String, Long>>, onPick: (String) -> Unit, blocked: Set<String> = emptySet()) {
+internal fun AppPickerSheet(
+    apps: List<Pair<String, Long>>, onPick: (String) -> Unit, blocked: Set<String> = emptySet(), gainMs: Long = 0L, dayLimits: Map<String, Long> = emptyMap(),
+) {
     PbSheet(onDismiss = {}, dismissible = false) {
         Text("Où mettre ton temps ?", fontSize = 22.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
+        // Gain réel en attente et où il va (option A, §17.6).
+        if (gainMs > 0L) Text(FreeChallenge.pickerSubtitle(gainMs), style = PbText.Subtitle, color = PbColors.TextSecondary)
         apps.forEach { (pkg, remainingMs) ->
             val off = pkg in blocked
             Row(
@@ -107,7 +113,16 @@ internal fun AppPickerSheet(apps: List<Pair<String, Long>>, onPick: (String) -> 
                     .clickable(enabled = !off, role = Role.Button) { onPick(pkg) }.padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(AppLabels.of(pkg), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
+                val limit = dayLimits[pkg]
+                if (gainMs > 0L && limit != null && !off) {
+                    // Aperçu de la limite du jour après le gain, sous le nom.
+                    Column(Modifier.weight(1f)) {
+                        Text(AppLabels.of(pkg), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, maxLines = 1)
+                        Text(FreeChallenge.limitPreview(limit, gainMs), style = PbText.Label, color = PbColors.TextSecondary)
+                    }
+                } else {
+                    Text(AppLabels.of(pkg), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
+                }
                 Text(
                     if (off) "Bloquée" else "${com.pushblock.app.home.HomeLogic.durationLabel((remainingMs + 59_999L) / 60_000L * 60_000L)} restantes",
                     style = PbText.Label, color = PbColors.TextSecondary,
@@ -128,7 +143,7 @@ fun PendingFreeCreditSheet() {
     val scope = rememberCoroutineScope()
     var sent by remember(usage.freePendingMs) { mutableStateOf(false) }
     if (sent) return
-    AppPickerSheet(usage.usage.map { (pkg, u) -> pkg to u.remainingMs }, blocked = usage.blocked, onPick = { pkg ->
+    AppPickerSheet(usage.usage.map { (pkg, u) -> pkg to u.remainingMs }, blocked = usage.blocked, gainMs = usage.freePendingMs, dayLimits = usage.usage.mapValues { it.value.dayLimitMs }, onPick = { pkg ->
         sent = true // un seul envoi par affichage ; la garde du minuteur tient de toute façon (P8 D)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { withContext(NonCancellable) { UsageTracker.applyFreeCredit(pkg) } }
     })
@@ -232,7 +247,10 @@ fun ChallengeFlowScreen(vm: ChallengeViewModel, onClose: () -> Unit) {
             BackHandler { } // le choix est obligatoire : le temps gagné ne se perd pas
             LaunchedEffect(Unit) { FreeChallengeTiming.mark("choix affiché") }
             Box(Modifier.fillMaxSize().background(PbColors.Background))
-            AppPickerSheet(usage.usage.map { (pkg, u) -> pkg to u.remainingMs }, onPick = { credit(it) }, blocked = usage.blocked)
+            AppPickerSheet(
+                usage.usage.map { (pkg, u) -> pkg to u.remainingMs }, onPick = { credit(it) }, blocked = usage.blocked,
+                gainMs = usage.freePendingMs, dayLimits = usage.usage.mapValues { it.value.dayLimitMs },
+            )
         }
         else -> {
             BackHandler { onClose() }

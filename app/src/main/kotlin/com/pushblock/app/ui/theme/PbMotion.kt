@@ -157,6 +157,13 @@ object PbMotion {
     /** Variation de barre (part de 0..1) en dessous de laquelle une valeur qui change écran visible est suivie directement, sans animation. */
     const val FollowDirect = 0.02f
 
+    /**
+     * Barre d'une appli dont le supplément du défi libre vient d'augmenter (horloge + série, §17.6) : la base se resserre en [GaugeFill] ([Decelerate]) pendant
+     * que la part gagnée apparaît en teal à droite, le teal reste [BonusHold] ms, puis fondu teal → piste en [BonusFade] ms ([Standard]).
+     */
+    const val BonusHold = 400
+    const val BonusFade = 600
+
     /** Anneau du défi en direct : 250 ms, courbe [Standard] (FastOutSlowIn : la courbe d'origine du code, pas le `Out` du plan §6, décision Q4 du 11/11/2026). */
     const val RingStep = 250
     val RingSpec: TweenSpec<Float> = tween(RingStep, easing = Standard)

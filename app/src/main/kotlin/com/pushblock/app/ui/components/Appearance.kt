@@ -190,6 +190,48 @@ fun rememberGauge(
     return glide?.at(t) ?: rest
 }
 
+/**
+ * Arrivée d'un supplément du défi libre sur la barre d'une appli (horloge + série, §17.6) : renvoie l'image à dessiner pendant l'animation, null sinon (la barre
+ * normale de [rememberGauge] s'affiche). Joue quand le supplément [bonusMs] a AUGMENTÉ depuis le dernier affichage (mémoire de la session, clé [key] : même règle
+ * qu'une valeur changée qui glisse seule, donc UNE fois : la mémoire est mise à jour au départ). Jamais pendant la cascade (la première apparition de la session
+ * part de 0 sur la limite du jour et retient le supplément vu), retenue sous « LEVEL UP ! » ([LocalHeld] : la barre d'avant reste affichée, départ à la fermeture
+ * du voile), rien sans mémoire (« Supprimer les animations », aperçus : état final directement). [shown] = la barre affichée à cette image (la valeur d'avant
+ * au moment où le supplément change) ; [dayLimitMs] = limite du jour ; [fraction] / [number] = barre et minutes finales.
+ */
+@Composable
+fun rememberBonusGrowth(key: String, bonusMs: Long, dayLimitMs: Long, fraction: Float, number: Float, settled: Boolean, shown: GaugeShown): com.pushblock.app.mouvement.BonusBarFrame? {
+    val motion = LocalMotionEnabled.current
+    val memory = LocalGaugeMemory.current
+    val held = LocalHeld.current
+    // Départ capté À LA COMPOSITION où le supplément change (barre affichée + supplément vu) : affiché tel quel jusqu'au départ de l'animation (image suivante,
+    // ou fermeture du voile). Sans cela, la jauge normale pouvait montrer une image la valeur finale (suivi direct quand la barre ne bouge pas, usage nul :
+    // « 20 → 25 → 20 → 23… min » vu sur le téléphone le 21/11).
+    val seen = memory?.last(key)?.number?.toLong()
+    val from = remember(bonusMs) { if (motion && memory != null && settled && seen != null && bonusMs > seen) shown to seen else null }
+    var done by remember(bonusMs) { mutableStateOf(false) }
+    var growth by remember { mutableStateOf<com.pushblock.app.mouvement.BonusGrowth?>(null) }
+    var t by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(bonusMs, settled, held) {
+        if (memory == null || !motion) return@LaunchedEffect
+        if (!settled || held) return@LaunchedEffect
+        memory.put(key, GaugeShown(0f, bonusMs.toFloat())) // vu : jamais rejoué (même si l'Accueil est quitté pendant l'animation)
+        val (start, last) = from ?: run { growth = null; return@LaunchedEffect }
+        if (done) return@LaunchedEffect
+        val t0 = withFrameMillis { it }
+        val g = com.pushblock.app.mouvement.BonusGrowth(
+            start.fraction, start.number, fraction, number, com.pushblock.app.mouvement.BonusGrowth.baseRatio(dayLimitMs, bonusMs - last), t0,
+        )
+        t = t0
+        growth = g
+        while (!g.done(t)) t = withFrameMillis { it }
+        growth = null
+        done = true
+    }
+    growth?.let { return it.at(t) }
+    // En attente du départ : la barre d'avant (base pleine, part gagnée nulle).
+    return from?.takeIf { !done }?.let { (start, _) -> com.pushblock.app.mouvement.BonusBarFrame(start.fraction, 1f, com.pushblock.app.ui.theme.PbColors.Bonus, start.number) }
+}
+
 /** Glissement pur d'un couple barre + chiffre (même fonction [Fill.at] pour les deux : même durée, même courbe, même image). */
 class GaugeGlide(val from: GaugeShown, val to: GaugeShown, val start: Long, val durationMs: Int) {
     private val bar = FloatGlide(from.fraction, to.fraction, start, durationMs)

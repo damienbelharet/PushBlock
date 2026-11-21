@@ -21,6 +21,9 @@ data class TileUiState(
     val noData: Boolean = false,
     /** Valeur structurée (nombre qui défile) ; null = texte fixe [value]. Toujours cohérente : `shown.text() == value`. */
     val shown: TileValue? = null,
+    /** Pastille du supplément du défi libre après la valeur (« +20 », tuile d'appli seulement, §17.6) et sa lecture TalkBack ; null = aucune. */
+    val bonus: String? = null,
+    val bonusSpoken: String? = null,
 ) {
     companion object {
         fun of(tone: TileTone, icon: TileIcon, v: TileValue, label: String, fill: Float, rewarded: Boolean = false, noData: Boolean = false) =
@@ -92,7 +95,10 @@ object HomeTiles {
                     if (left > AMBER_REMAINING) TileTone.GREEN else TileTone.AMBER, TileIcon.APP,
                     TileValue.Minutes(HomeLogic.minutesCeil(app.remainingMs).toInt()), t.label,
                     fill = left, rewarded = i.challengesToday > 0,
-                )
+                ).let { tile ->
+                    // Valeur = restant sur la limite du jour ; pastille « +20 » quand un supplément du défi libre est compris dedans (§17.6).
+                    if (app.bonusMs >= 60_000L) tile.copy(bonus = HomeLogic.bonusShortLabel(app.bonusMs), bonusSpoken = HomeLogic.bonusSpoken(app.bonusMs)) else tile
+                }
             }
         }
     }

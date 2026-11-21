@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
@@ -172,7 +173,7 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
                     drawRect(light.value, size = size.copy(width = size.width * fill.value))
                 }
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "${tile.label} : ${tile.value}"
+                    contentDescription = "${tile.label} : ${tile.value}" + (tile.bonusSpoken?.let { ", $it" } ?: "")
                     if (rewarded) stateDescription = "Objectif atteint"
                 }
                 .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it },
@@ -196,7 +197,21 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
             Box(Modifier.fillMaxSize().padding(start = h * TEXT_X, end = h * 0.1f)) {
                 with(density) {
                     // Taille réglée sur le texte FINAL (le nombre qui défile ne la fait pas varier) ; le texte courant est dessiné à cette taille.
-                    TileFitText(valueText, tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, h * VALUE_BASE, textWidth)
+                    if (tile.bonus == null) {
+                        TileFitText(valueText, tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, h * VALUE_BASE, textWidth)
+                    } else {
+                        // Pastille « +20 » du supplément (§17.6) après la valeur, sur sa ligne de base : même style que celle de la carte, plus petite (corps du
+                        // libellé de la tuile, même loi de taille que le reste de la tuile) ; la valeur s'ajuste dans la place qui reste.
+                        val pillSize = (h * LABEL_SIZE).toSp()
+                        val measurer = rememberTextMeasurer()
+                        val pillW = measurer.measure(tile.bonus, TextStyle(fontFamily = com.pushblock.app.ui.theme.PbText.Label.fontFamily, fontSize = pillSize, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontFeatureSettings = TNUM), softWrap = false, maxLines = 1).size.width.toDp() + 16.dp
+                        val gap = h * 0.08f
+                        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().paddingFrom(FirstBaseline, before = h * VALUE_BASE)) {
+                            TileFitText(valueText, tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, null, textWidth - pillW - gap, Modifier.weight(1f, fill = false).alignByBaseline())
+                            androidx.compose.foundation.layout.Spacer(Modifier.size(gap, 1.dp))
+                            BonusPill(tile.bonus, tile.bonusSpoken ?: tile.bonus, pillSize, Modifier.alignByBaseline())
+                        }
+                    }
                     // Libellé : même traitement (taille fixe réglée sur son texte, cadre = ligne réelle, plus de cadre d'auto-size trop haut).
                     TileFitText(tile.label, tile.label, palette.label, (h * LABEL_SIZE).toSp(), HealthLabel, h * LABEL_BASE, textWidth)
                 }
@@ -210,7 +225,7 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
  * [text] (l'image courante du chiffre qui défile) est dessiné à cette taille, aligné à gauche, sans jamais la faire varier.
  */
 @Composable
-private fun TileFitText(text: String, finalText: String, color: Color, size: TextUnit, family: FontFamily, baseline: Dp, available: Dp) {
+private fun TileFitText(text: String, finalText: String, color: Color, size: TextUnit, family: FontFamily, baseline: Dp?, available: Dp, modifier: Modifier? = null) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = TextStyle(fontFamily = family, color = color, fontFeatureSettings = TNUM)
@@ -222,7 +237,7 @@ private fun TileFitText(text: String, finalText: String, color: Color, size: Tex
         s.coerceAtLeast(min).sp
     }
     BasicText(
-        text, Modifier.fillMaxWidth().paddingFrom(FirstBaseline, before = baseline),
+        text, modifier ?: Modifier.fillMaxWidth().paddingFrom(FirstBaseline, before = baseline ?: 0.dp),
         style = style.copy(fontSize = fitted), overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
     )
 }

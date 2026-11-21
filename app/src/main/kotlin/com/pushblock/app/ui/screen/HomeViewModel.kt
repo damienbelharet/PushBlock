@@ -129,6 +129,7 @@ class HomeViewModel : ViewModel() {
                 pkg, AppLabels.of(pkg), u.usedMs, u.dayLimitMs, blocked, // limite du jour (supplément du défi libre compris, §17.6)
                 jokerLeftMs = if (blocked) (usage.graceEndElapsed(pkg) - nowMs).coerceAtLeast(0L) else 0L,
                 jokerTotalMs = config.emergencyMs,
+                bonusMs = u.bonusMs,
             )
         }
         val streak = HomeLogic.streak(stats, trustedDay, thresholds, blockedNow = usage.anyBlocked)

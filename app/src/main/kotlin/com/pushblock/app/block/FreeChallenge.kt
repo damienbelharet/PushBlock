@@ -25,6 +25,16 @@ object FreeChallenge {
     fun gainLabel(gainMs: Long): String =
         if (gainMs <= 0L) "${com.pushblock.app.home.HomeLogic.durationLabel(0L)} (plafond atteint)" else "+${com.pushblock.app.home.HomeLogic.durationLabel(gainMs)}"
 
+    /** Où va le temps gagné (option A, §17.6) : feuille « Défi libre » et écran de fin. */
+    const val DESTINATION = "Ajouté à ta limite d'aujourd'hui"
+
+    /** Sous-titre de « Où mettre ton temps ? » : « +20 min à ajouter à ta limite d'aujourd'hui » (gain réel en attente). */
+    fun pickerSubtitle(gainMs: Long): String = "+${com.pushblock.app.home.HomeLogic.durationLabel(gainMs)} à ajouter à ta limite d'aujourd'hui"
+
+    /** Aperçu de la limite du jour d'une appli après le gain : « Limite du jour : 40 min → 1 h ». */
+    fun limitPreview(dayLimitMs: Long, gainMs: Long): String =
+        "Limite du jour : ${com.pushblock.app.home.HomeLogic.durationLabel(dayLimitMs)} → ${com.pushblock.app.home.HomeLogic.durationLabel(dayLimitMs + gainMs)}"
+
     /** « Encore 25 min à gagner aujourd'hui » ou « Plafond atteint pour aujourd'hui ». */
     fun remainingLabel(earnedTodayMs: Long): String {
         val r = remainingMs(earnedTodayMs)

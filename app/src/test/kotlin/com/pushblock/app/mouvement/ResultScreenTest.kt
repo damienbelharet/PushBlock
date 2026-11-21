@@ -121,7 +121,7 @@ class ResultScreenTest {
 
     @Test fun spokenSentenceUsesFinalValues() {
         val tl = ResultTimeline(rankCase.params)
-        assertEquals("+12 min sur Instagram. 20 pompes · +45 XP. Niveau 10 · 20 / 250 XP, Athlète.", ResultText.spoken(rankCase, tl.finalFrame()))
+        assertEquals("+12 min sur Instagram. Ajouté à ta limite d'aujourd'hui. 20 pompes · +45 XP. Niveau 10 · 20 / 250 XP, Athlète.", ResultText.spoken(rankCase, tl.finalFrame()))
     }
 
     @Test fun tapAnywhereElseJumpsToTheFinalState_andTerminerStaysUsableFromTheStart() {

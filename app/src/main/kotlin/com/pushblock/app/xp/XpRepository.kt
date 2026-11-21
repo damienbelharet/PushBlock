@@ -171,7 +171,9 @@ object XpRepository {
      */
     internal suspend fun flush() {
         while (true) {
-            val pending = writes.toList()
+            // Copie instantanée (toArray) : `toList()` lit la taille PUIS `get(0)`, et une écriture qui se termine entre les deux (retirée par
+            // invokeOnCompletion) donnait ArrayIndexOutOfBoundsException (vu le 21/11 dans CorrectionTueAvantJourneyTest).
+            val pending = ArrayList(writes)
             if (pending.isEmpty()) return
             pending.joinAll()
         }

@@ -1,0 +1,6 @@
+--------- beginning of main
+11-21 22:18:51.418 25139 25139 I PushBlockDelai: succès +0 ms
+11-21 22:18:51.429 25139 25139 I PushBlockDelai: crédité +12 ms
+11-21 22:18:51.513 25139 25139 I PushBlockDelai: attente XP +95 ms
+11-21 22:18:51.513 25139 25139 I PushBlockDelai: XP écrite +95 ms
+11-21 22:18:51.569 25139 25139 I PushBlockDelai: écran de fin +151 ms

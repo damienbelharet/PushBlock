@@ -14,6 +14,10 @@ object ResultText {
     fun headline(view: ResultView, minutes: Int): String =
         if (view.params.minutes != null && view.app != null) "+${com.pushblock.app.home.HomeLogic.durationLabel(minutes * 60_000L)} sur ${view.app}" else view.staticHeadline ?: "Défi libre réussi"
 
+    /** Sous le titre, quand du temps a été attribué à une appli : où il est allé (option A, §17.6) ; null sinon. */
+    fun destination(view: ResultView): String? =
+        if (view.params.minutes != null && view.app != null) com.pushblock.app.block.FreeChallenge.DESTINATION else null
+
     fun summary(pushUps: Int, xpGained: Int): String = "${com.pushblock.app.text.pompesCount(pushUps)} · +${FrNumber.format(xpGained)} XP"
 
     fun levelLine(level: Int, into: Int, span: Int): String = "Niveau $level · ${FrNumber.format(into)} / ${FrNumber.format(span)} XP"
@@ -26,6 +30,7 @@ object ResultText {
     /** Phrase TalkBack de l'écran, calculée sur les valeurs FINALES. */
     fun spoken(view: ResultView, final: ResultFrame): String = buildString {
         append(headline(view, final.minutes)).append(". ")
+        destination(view)?.let { append(it).append(". ") }
         append(summary(final.pushUps, final.xpGained)).append(". ")
         view.reduced?.let { append(note(it)).append(". ") }
         append(levelLine(final.fill.level, final.fill.into, final.fill.span)).append(", ").append(final.fill.shownRank.title).append('.')

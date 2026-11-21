@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -185,12 +187,33 @@ fun PbFab(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifi
     }
 }
 
-/** Barre de progression : 8 dp, rayon 4 dp, [fraction] de 0 à 1. */
+/**
+ * Barre de progression : 8 dp, rayon 4 dp, [fraction] de 0 à 1. [gainedFrom] < 1 : part gagnée (supplément du défi libre qui arrive, §17.6) dessinée de
+ * [gainedFrom] à la fin de la piste dans la couleur [gained] (teal qui passe au gris de la piste) ; par défaut rien de plus n'est dessiné.
+ */
 @Composable
-fun PbProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+fun PbProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, gainedFrom: Float = 1f, gained: Color = PbColors.Track) {
     val shape = RoundedCornerShape(PbDims.BarRadius)
     Box(modifier.fillMaxWidth().height(PbDims.BarHeight).testTag("progress_bar").clip(shape).background(PbColors.Track)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(PbDims.BarHeight).clip(shape).background(color))
+        if (gainedFrom < 1f && gained != PbColors.Track) {
+            Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(1f - gainedFrom.coerceIn(0f, 1f)).height(PbDims.BarHeight).testTag("progress_bar_gained").background(gained))
+        }
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(PbDims.BarHeight).testTag("progress_bar_fill").clip(shape).background(color))
+    }
+}
+
+/**
+ * Pastille du supplément du défi libre (§17.6) : pilule teal [PbColors.Bonus], texte [PbColors.OnBonus] (« +20 min »), taille de texte [fontSize] (suit l'échelle
+ * de police) ; TalkBack lit [spoken] (« 20 minutes gagnées »). Le texte garde sa mise en page (mesurable par les tests de typographie).
+ */
+@Composable
+fun BonusPill(text: String, spoken: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+    Box(modifier.clip(RoundedCornerShape(percent = 50)).background(PbColors.Bonus).padding(horizontal = 8.dp, vertical = 2.dp).testTag("bonus_pill")) {
+        Text(
+            text, Modifier.semantics { contentDescription = spoken }, color = PbColors.OnBonus, fontSize = fontSize, lineHeight = fontSize * 1.3f,
+            fontFamily = PbText.Label.fontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            style = com.pushblock.app.ui.theme.tnumStyle(), maxLines = 1, softWrap = false,
+        )
     }
 }
 

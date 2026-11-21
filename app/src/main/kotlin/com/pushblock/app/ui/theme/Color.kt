@@ -24,6 +24,12 @@ object PbColors {
     val OnFab = Color(0xFF001D35)
     /** Onglet actif, liens. */
     val AccentBlue = Color(0xFFA8C7FA)
+    /**
+     * Supplément du défi libre (horloge + série, §17.6, maquette du 19/11) : pastille « +20 min » (fond [Bonus], texte [OnBonus]) et part gagnée de la barre.
+     * Jamais de bleu (réservé aux réglages en attente) ni de rouge pour le supplément.
+     */
+    val Bonus = Color(0xFF43DCD0)
+    val OnBonus = Color(0xFF003733)
     /** Boutons « − » / « + » de l'écran « Modifier l'accueil ». */
     /** Rond teal des défis suggérés (détail d'un objectif). */
     val SuggestionCircle = Color(0xFF1A2626)

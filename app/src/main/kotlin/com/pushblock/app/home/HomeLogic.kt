@@ -17,6 +17,8 @@ data class AppRow(
     val jokerLeftMs: Long = 0L,
     /** Durée totale du joker en cours (ms), pour la barre qui se vide. */
     val jokerTotalMs: Long = 0L,
+    /** Supplément du jour gagné au défi libre (ms, déjà compris dans [thresholdMs], qui est la limite du jour) : pastille « +20 min » (§17.6). */
+    val bonusMs: Long = 0L,
 ) {
     /** Un joker est en cours sur cette appli (elle reste « bloquée » pour le minuteur, mais utilisable). */
     val jokerActive: Boolean get() = blocked && jokerLeftMs > 0L
@@ -227,4 +229,20 @@ object HomeLogic {
 
     /** Minutes entières arrondies au-dessus (jamais 0 tant qu'il reste du temps). */
     fun minutesCeil(ms: Long): Long = (ms + 59_999L) / 60_000L
+
+    /** Pastille du supplément de la carte « Temps restant » : « +20 min » (format unique [durationLabel]). */
+    fun bonusLabel(bonusMs: Long): String = "+${durationLabel(bonusMs)}"
+
+    /** Pastille du supplément de la tuile d'appli (plus petite) : « +20 » (minutes). */
+    fun bonusShortLabel(bonusMs: Long): String = "+${bonusMs.coerceAtLeast(0L) / 60_000L}"
+
+    /** Lecture TalkBack du supplément : « 20 minutes gagnées », « 1 minute gagnée », « 1 heure 5 minutes gagnées ». */
+    fun bonusSpoken(bonusMs: Long): String {
+        val m = bonusMs.coerceAtLeast(0L) / 60_000L
+        val h = m / 60; val r = m % 60
+        val hours = if (h == 0L) "" else "$h ${if (h > 1) "heures" else "heure"}"
+        val minutes = if (r == 0L && h > 0L) "" else "$r ${if (r > 1) "minutes" else "minute"}"
+        val plural = (if (r == 0L && h > 0L) h else r) > 1 || (h > 0L && r > 0L)
+        return listOf(hours, minutes).filter { it.isNotEmpty() }.joinToString(" ") + if (plural) " gagnées" else " gagnée"
+    }
 }
