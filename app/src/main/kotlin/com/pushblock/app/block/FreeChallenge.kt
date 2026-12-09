@@ -32,8 +32,12 @@ object FreeChallenge {
     fun pickerSubtitle(gainMs: Long): String = "+${com.pushblock.app.home.HomeLogic.durationLabel(gainMs)} à ajouter à ta limite d'aujourd'hui"
 
     /** Aperçu de la limite du jour d'une appli après le gain : « Limite du jour : 40 min → 1 h ». */
-    fun limitPreview(dayLimitMs: Long, gainMs: Long): String =
-        "Limite du jour : ${com.pushblock.app.home.HomeLogic.durationLabel(dayLimitMs)} → ${com.pushblock.app.home.HomeLogic.durationLabel(dayLimitMs + gainMs)}"
+    // La valeur (avant → après) ne se coupe jamais à l'intérieur : espaces insécables autour de la flèche (les durées en ont déjà), elle passe en entier à la
+    // ligne si elle ne tient pas ; seule l'espace après « : » peut couper.
+    fun limitPreview(dayLimitMs: Long, gainMs: Long): String {
+        val nb = com.pushblock.app.home.HomeLogic.NBSP
+        return "Limite du jour$nb: ${com.pushblock.app.home.HomeLogic.durationLabel(dayLimitMs)}$nb→$nb${com.pushblock.app.home.HomeLogic.durationLabel(dayLimitMs + gainMs)}"
+    }
 
     /** « Encore 25 min à gagner aujourd'hui » ou « Plafond atteint pour aujourd'hui ». */
     fun remainingLabel(earnedTodayMs: Long): String {

@@ -106,9 +106,26 @@ class Phase5bCaptureTest {
                     rows += "$name\t×$s\t$tag\t\t\t${"%.0f".format(b.left)}\t${"%.0f".format(b.top)}\t${"%.0f".format(b.right)}\t${"%.0f".format(b.bottom)}\t"
                 }
             }
-            problems[s] = m.filter { it.flags.isNotEmpty() }.map { "«${it.text}» : ${it.flags}" }
+            problems[s] = m.filter { it.flags.isNotEmpty() }.map { "«${it.text}» : ${it.flags}" } + previewBreaks()
         }
         return problems
+    }
+
+    /**
+     * « Limite du jour : 40 min → 1 h » (5b bis, 09/12) : ce qui suit « Limite du jour : » (avant → après) ne se coupe jamais à l'intérieur ; il passe EN
+     * ENTIER à la ligne s'il ne tient pas. Renvoie les coupures fautives (ligne qui finit après le début de la valeur, sans la finir).
+     */
+    private fun previewBreaks(): List<String> {
+        return rule.onAllNodes(androidx.compose.ui.test.hasText("Limite du jour", substring = true), useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { n ->
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val r = results.firstOrNull() ?: return@mapNotNull null
+            val txt = r.layoutInput.text.text
+            // Début de la valeur : après « : » (espace avant les deux-points normale ou insécable).
+            val start = txt.indexOf(": ", txt.indexOf("Limite du jour")) + 2
+            val inside = (0 until r.lineCount - 1).map { r.getLineEnd(it) }.filter { it > start && it < txt.length }
+            if (inside.isEmpty()) null else "«${txt.replace(' ', ' ')}» coupée dans la valeur à ${inside.map { txt.substring(start, it).trim() }}"
+        }
     }
 
     private fun assertClean(problems: Map<Float, List<String>>) {
