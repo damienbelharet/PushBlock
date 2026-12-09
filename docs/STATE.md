@@ -12,9 +12,11 @@
   - Preuve : 36 classes de capture lancées seules (une JVM chacune) puis suite complète : **984 captures identiques octet pour octet** (seules les planches, faites par une autre classe à partir des captures, n'ont pas d'équivalent seul). Avant correction : 6 captures différentes (barre du bas ×2,0, `reglages_info`).
   - Références remplacées dans `docs/ref/typographie/` : `reglages_choix_applis` ×4 (bleu + icône horloge) et sa planche ; `accueil`, `barre_du_bas_progres`, `reglages` à ×2,0 et `reglages_info` ×1,3 / 1,5 / 2,0 (barre du bas sans pollution, sans onde) et leurs planches.
 - **Chantier 2 FAIT, en attente de validation : audit grandes polices (sans correction)** — `docs/AUDIT_grandes_polices.md`, captures `docs/ref/grandes_polices/audit/` (32 écrans × ×1,5 / ×2,0, échelle non linéaire, test `typographie/AuditGrandesPolicesTest.kt`). 10 défauts : 2 critiques (feuille « Défi libre » plafond atteint : « 10 pompes » une lettre par ligne ; bouton « Supprimer la page » coupé à ×2,0), 3 élevés (hub Progrès : « restantes » / « total » masqués dès ×1,5 ; « Objectif hebdomad / aire » ; vue Année : période qui chevauche « Moy. par jour »), puis « M M », écran de fin « XP » rogné, tuiles en dp fixes, etc.
+- **Chantier 3 FAIT : étude du changement d'onglet par glissement** — `docs/ETUDE_glissement_onglets.md` (sans code). Recommandation : `HorizontalPager` à 4 pages avec une porte « page posée » pour la cascade et les animations, mais APRÈS horloge + série et grandes polices ; ≈ 2 à 3 jours ; plus gros risque : régression de la cascade une fois par session.
 
 ## Questions pour Damien
 - Q-nuit-1 : `docs/ref/typographie/apres/panneau_developpeur_x*.png` est périmée (bloc « Horloge » ajouté par la 6a, validée). Non remplacée (hors demande) : la remplacer ?
+- Q-nuit-2 (glissement d'onglets, si on le fait) : glisser hors des Réglages avec un brouillon modifié contournerait la boîte « Réglages en brouillon ». Bloquer le glissement tant que le brouillon est modifié (ma proposition), ou ramener la page et ouvrir la boîte ?
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
