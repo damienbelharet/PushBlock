@@ -1,0 +1,8 @@
+# 20 sp rendus à ×1.300 de 20 dp
+drapeaux	texte	gauche	haut	droite	bas
+	Service d'accessibilité	48	420	952	530
+	Il sert à savoir quelle appli est ouverte, pour compter le temps et afficher le blocage. Aucun texte ni contenu n'est lu ni envoyé.	48	590	1296	977
+	Pas encore autorisé	78	1052	659	1127
+	Option grisée ? « Paramètres restreints »	102	1256	1242	1430
+	Android bloque l'accessibilité des applis installées à la main. Réglages > Applis > PushBlock > ⋮ (en haut à droite) > Autoriser les paramètres restreints. Reviens ensuite activer PushBlock dans l'accessibilité.	102	1448	1242	1943
+	Ouvrir l'accessibilité	323	2019	1021	2107

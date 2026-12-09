@@ -11,6 +11,7 @@
   - Constat : `Density(densité, échelle)` des tests est déjà NON linéaire (même fabrique que `Density(context)`) : les écrans principaux des captures étaient déjà à l'échelle du téléphone (`TablesDePoliceOrdreTest.d_…`).
   - Preuve : 36 classes de capture lancées seules (une JVM chacune) puis suite complète : **984 captures identiques octet pour octet** (seules les planches, faites par une autre classe à partir des captures, n'ont pas d'équivalent seul). Avant correction : 6 captures différentes (barre du bas ×2,0, `reglages_info`).
   - Références remplacées dans `docs/ref/typographie/` : `reglages_choix_applis` ×4 (bleu + icône horloge) et sa planche ; `accueil`, `barre_du_bas_progres`, `reglages` à ×2,0 et `reglages_info` ×1,3 / 1,5 / 2,0 (barre du bas sans pollution, sans onde) et leurs planches.
+- **Chantier 2 FAIT, en attente de validation : audit grandes polices (sans correction)** — `docs/AUDIT_grandes_polices.md`, captures `docs/ref/grandes_polices/audit/` (32 écrans × ×1,5 / ×2,0, échelle non linéaire, test `typographie/AuditGrandesPolicesTest.kt`). 10 défauts : 2 critiques (feuille « Défi libre » plafond atteint : « 10 pompes » une lettre par ligne ; bouton « Supprimer la page » coupé à ×2,0), 3 élevés (hub Progrès : « restantes » / « total » masqués dès ×1,5 ; « Objectif hebdomad / aire » ; vue Année : période qui chevauche « Moy. par jour »), puis « M M », écran de fin « XP » rogné, tuiles en dp fixes, etc.
 
 ## Questions pour Damien
 - Q-nuit-1 : `docs/ref/typographie/apres/panneau_developpeur_x*.png` est périmée (bloc « Horloge » ajouté par la 6a, validée). Non remplacée (hors demande) : la remplacer ?
@@ -119,7 +120,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Instagram dans un navigateur (Chrome…) n'est pas surveillé.
 - Blocage optionnel de la page de réglages d'accessibilité (empêcher de désactiver le service).
 - Exercices SQUAT et GAINAGE (prévus dans `journey/Exercise.kt`, non implémentés).
-- Chantier « grandes polices » (×1,5 / ×2,0).
+- Chantier « grandes polices » (×1,5 / ×2,0) : défauts relevés et pistes dans `docs/AUDIT_grandes_polices.md` (nuit du 09/12).
 - Horloge (Q31, décidé le 09/12) : `BOOT_COUNT` lu une fois par processus, un seul `read()` par tick (aujourd'hui deux : `refreshSystemState()` puis `tick()`). L'heure réseau en cache est écartée.
 
 ## Procédure de release (résumé)

@@ -1,0 +1,12 @@
+# 20 sp rendus à ×1.700 de 20 dp
+drapeaux	texte	gauche	haut	droite	bas
+	Applis surveillées	48	48	953	188
+	Une appli ajoutée est surveillée tout de suite (15 min par défaut) ; une appli retirée l'est encore jusqu'à minuit. Les choix restent dans le brouillon jusqu'à « Valider ».	48	212	1296	783
+		48	807	1296	1071
+	Rechercher	96	897	589	1023
+	com.instagram.android (non installée)	192	1107	1296	1359
+	com.instagram.android	192	1359	1044	1450
+	Ne rapporte pas d'XP de jour validé	192	1450	1296	1637
+	com.instagram.lite (non installée)	192	1661	1296	1913
+	retrait demain (après validation)	276	1913	1296	2100
+	Retour au brouillon	300	2807	1044	2919

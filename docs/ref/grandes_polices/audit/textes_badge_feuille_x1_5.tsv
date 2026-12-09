@@ -1,0 +1,27 @@
+# 20 sp rendus à ×1.300 de 20 dp
+drapeaux	texte	gauche	haut	droite	bas
+	Pompes	240	0	569	101
+chevauche:«2 sur 5 paliers»,chevauche:«2 sur 5 paliers»	2 sur 5 paliers	240	107	736	221
+chevauche:«2 sur 5 paliers»,chevauche:«2 sur 5 paliers»	2 sur 5 paliers	240	107	736	221
+chevauche:«2 sur 5 paliers»,chevauche:«2 sur 5 paliers»	2 sur 5 paliers	240	107	736	221
+	I	0	333	108	429
+	100 pompes	144	269	570	373
+	+25 XP	144	379	370	493
+	12 oct.	1127	324	1344	438
+	II	0	593	108	689
+	500 pompes	144	529	583	633
+	+75 XP	144	639	364	753
+	30 oct.	1109	584	1344	698
+	III	0	853	108	949
+	1 000 pompes	144	789	636	893
+	+150 XP	144	899	404	1013
+chevauche:«750 / 1 000»,chevauche:«750 / 1 000»	750 / 1 000	929	844	1344	958
+chevauche:«750 / 1 000»,chevauche:«750 / 1 000»	750 / 1 000	929	844	1344	958
+chevauche:«750 / 1 000»,chevauche:«750 / 1 000»	750 / 1 000	929	844	1344	958
+	IV	0	1143	108	1239
+	5 000 pompes	144	1079	649	1183
+	+300 XP	144	1189	421	1303
+	V	0	1403	108	1499
+	10 000 pompes	144	1339	684	1443
+	+500 XP	144	1449	423	1563
+	Fermer	556	1665	788	1749
