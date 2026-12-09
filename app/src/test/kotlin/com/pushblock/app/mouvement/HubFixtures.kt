@@ -10,7 +10,8 @@ import java.time.LocalDate
 object HubFixtures {
     const val PKG = "com.instagram.android"
     private const val MIN = 60_000L
-    val today: Long = LocalDate.now().toEpochDay()
+    /** Date FIXE (mercredi 18/11/2026, celle des captures de la phase 4) : mêmes données et mêmes captures quel que soit le jour d'exécution. */
+    val today: Long = LocalDate.of(2026, 11, 18).toEpochDay()
 
     /** Temps d'écran de chaque jour (min), du plus ancien à aujourd'hui. */
     val screenMinutes = listOf(45, 90, 200, 60, 150, 30, 118)

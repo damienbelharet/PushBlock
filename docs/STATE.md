@@ -2,6 +2,19 @@
 
 - **09/12/2026 — Claude Code** : **phase 6a VALIDÉE** (Q31 dépassée, acceptée) ; 6b réduite par Damien (séance guidée (a) + deux jours d'usage normal (b)) ; **séance (a) faite, conforme, en attente de validation** ; (b) en cours jusqu'au 11/12.
 
+## Travail de nuit du 09 au 10/12 (Claude Code) — EN COURS
+- Consignes : aucune question, aucun adb, jamais de push ; 4 chantiers dans l'ordre, un commit chacun.
+- **Chantier 1 FAIT, en attente de validation : tests indépendants de l'ordre.**
+  - Cause des captures de typographie qui dépendaient de l'ordre (barre du bas plus large dans la suite à ×2,0) : Compose garde un cache STATIQUE des tables d'échelle de police et interpole une échelle non prédéfinie (×1,85 de la barre du bas) entre les tables laissées par les classes précédentes (12 sp à ×1,85 : 22,33 dp après la boucle de `TabLabelCapMeasureTest` au lieu de 22,2 dp). Correction côté tests : greffon Robolectric `typographie/ReinitTablesDePolice` (déclaré dans `src/test/resources/META-INF/services`), qui remet le cache aux 5 tables d'origine avant CHAQUE test. `TablesDePoliceOrdreTest` vu rouge sans lui.
+  - `reglages_info` qui changeait d'une exécution à l'autre : onde du toucher simulé sur le bouton « i » → ouverture par l'action de sémantique (`performSemanticsAction(OnClick)`).
+  - Journal d'XP Room : `XpRepository.database` suit le fichier `xp.db` du contexte (Robolectric donne un dossier de données par test ; sur le téléphone, une seule ouverture comme avant) ; `XpRepository.clearLedgerForTest(ctx)` remplace la réflexion de `Phase3bChargementTest`. `HubFixtures.today` fixé au 18/11/2026.
+  - Constat : `Density(densité, échelle)` des tests est déjà NON linéaire (même fabrique que `Density(context)`) : les écrans principaux des captures étaient déjà à l'échelle du téléphone (`TablesDePoliceOrdreTest.d_…`).
+  - Preuve : 36 classes de capture lancées seules (une JVM chacune) puis suite complète : **984 captures identiques octet pour octet** (seules les planches, faites par une autre classe à partir des captures, n'ont pas d'équivalent seul). Avant correction : 6 captures différentes (barre du bas ×2,0, `reglages_info`).
+  - Références remplacées dans `docs/ref/typographie/` : `reglages_choix_applis` ×4 (bleu + icône horloge) et sa planche ; `accueil`, `barre_du_bas_progres`, `reglages` à ×2,0 et `reglages_info` ×1,3 / 1,5 / 2,0 (barre du bas sans pollution, sans onde) et leurs planches.
+
+## Questions pour Damien
+- Q-nuit-1 : `docs/ref/typographie/apres/panneau_developpeur_x*.png` est périmée (bloc « Horloge » ajouté par la 6a, validée). Non remplacée (hors demande) : la remplacer ?
+
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
 ## Le projet
@@ -83,14 +96,12 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Branche et tests
 - Branche `ui-5c`. Commit en français par l'agent à chaque ARRÊT et à la validation, jamais de push.
-- Dernière suite complète : **1 340 tests, 0 échec, 0 ignoré** (09/12/2026, phase 6a, 6 min 6 s ; mémoire disponible minimale 1 510 Mo, pic du processus de test 1 384 Mo). Une première suite avait 1 échec (`Phase5aGardesTest` : « ±2 min » écrit à la main dans un repère), corrigé. Toujours via `/suite-tests`, avec `--rerun`. `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
+- Dernière suite complète : **1 407 tests, 0 échec, 0 ignoré** (09/12/2026 23 h 15, chantier « ordre » de la nuit, avec l'audit grandes polices ; 5 min 41 s ; mémoire disponible minimale 1 914 Mo). `TablesDePoliceOrdreTest` complété ensuite (4 tests verts, lancé seul). Toujours via `/suite-tests`, avec `--rerun`. `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 
 ## Points ouverts et décisions ouvertes
-- **Référence périmée (noté le 09/12)** : `docs/ref/typographie/apres/reglages_choix_applis_x*.png` (et `planches/reglages_choix_applis.png`) montrent encore « retrait demain (après validation) » en ROUGE sans icône. Divergence introduite par `a29531a` (Mouvement 5b, 15/11 : changements en attente en bleu `PbColors.PendingText` + icône horloge, `PendingText` dans `SettingsScreen.kt`), changement validé ; la référence n'a pas été remplacée depuis (différence déjà listée dans `comparaison_captures_4b.txt` et `comparaison_447aa67.txt`). Non remplacée à ce jour : à faire sur décision de Damien.
 - **Ouvert par la 4b (18/11)** : carte « 7 jours » du détail à ×2,0 : lettres « M M » de mardi / mercredi qui se chevauchent et rognées en bas (préexistant, chantier « grandes polices »). Les points (2) à (4) du 18/11 sont corrigés le 19/11.
-- **Captures non déterministes (trouvé le 17/11, préexistant, à étudier)** : (1) `typographie/apres/*_x2_0` : les libellés de la barre du bas sont plus larges quand `TypographieCaptureTest` tourne dans la suite complète que seul (même code : dépendance d'ordre entre classes d'une même JVM) ; (2) `reglages_info` : zone en haut à droite (≈ 120 × 120 px) différente d'une exécution à l'autre sur le même code.
 - **Vu le 21/11 (préexistant)** : au retour d'un défi, la première image de l'Accueil (≈ 90 ms) montre encore l'état d'avant (état mis en cache par `HomeViewModel`), le nouvel état arrive ensuite (aucune valeur ne recule). La pastille de la tuile, comme toute la tuile, a une taille fixe en dp (chantier « grandes polices »).
 - **Défi libre, jour de la mise à jour 5a** : les crédits pris avant (ancienne règle : cumul diminué, sans `freeBonus`) peuvent encore faire rater ce jour-là (P12, accepté au §17.3).
 - **Accessibilité après installation** : Android déconnecte puis reconnecte le service quelques secondes après `installDebug` (`accessibility_enabled` vaut 0 un moment). Procédure : attendre 10 s, puis `dumpsys accessibility` → PushBlock DEV dans « Bound services ». Cause exacte non étudiée ; à regarder avant la release 1.1 (réinstallation par-dessus, `ProtectionMonitor`).
@@ -109,9 +120,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Blocage optionnel de la page de réglages d'accessibilité (empêcher de désactiver le service).
 - Exercices SQUAT et GAINAGE (prévus dans `journey/Exercise.kt`, non implémentés).
 - Chantier « grandes polices » (×1,5 / ×2,0).
-- Chantier « tests indépendants de l'ordre » (noté le 18/11) : journal d'XP Room partagé entre classes de test, captures de typographie qui dépendent de l'ordre des classes (`HubFixtures.today` reste sur `LocalDate.now()` pour les autres tests du hub).
 - Horloge (Q31, décidé le 09/12) : `BOOT_COUNT` lu une fois par processus, un seul `read()` par tick (aujourd'hui deux : `refreshSystemState()` puis `tick()`). L'heure réseau en cache est écartée.
-- `XpRepository.resetForTest` (ou équivalent public de test) à la place de la réflexion dans `Phase3bChargementTest` (noté le 18/11).
 
 ## Procédure de release (résumé)
 1. Clé : `keytool -genkeypair -v -keystore ~/pushblock-release.jks -alias pushblock -keyalg RSA -keysize 2048 -validity 10000` (une seule fois, à sauvegarder hors du dépôt : sans elle, plus de mise à jour par-dessus).

@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -247,7 +247,8 @@ class TypographieCaptureTest {
     }
 
     @Test fun reglages_info() = capture("reglages_info", before = {
-        rule.onNodeWithContentDescription("Comment fonctionnent les réglages").performClick()
+        // Action de la sémantique et non toucher simulé : `performClick` laissait sur le bouton « i » une onde de toucher qui variait d'une exécution à l'autre.
+        rule.onNodeWithContentDescription("Comment fonctionnent les réglages").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
     }, content = shell(Tab.SETTINGS))
 }

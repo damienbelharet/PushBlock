@@ -12,14 +12,11 @@ import com.pushblock.app.time.TrustedAnchor
 import com.pushblock.app.usage.DayLimitsRepository
 import com.pushblock.app.usage.UsageStore
 import com.pushblock.app.usage.UsageTracker
-import com.pushblock.app.xp.XpDatabase
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.xp.journeyDataStore
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -80,22 +77,12 @@ abstract class Processus {
         DayLimitsRepository.resetForTest(ctx, clearDisk = true)
         UsageStore.clearForTest(ctx)
         ctx.journeyDataStore.edit { it.clear() }
-        clearXpLedger()
+        // Journal d'XP Room : chaque test a son propre fichier `xp.db` (XpRepository.database suit le dossier du test) ; vidé quand même, sans réflexion.
+        XpRepository.clearLedgerForTest(ctx)
         XpRepository.ledgerForTest = null
         XpRepository.retryBaseMs = 1_000L
         XpRepository.resetForTest()
         ClockState.resetForTest()
-    }
-
-    /**
-     * Journal d'XP Room (`xp.db`) : sa base est gardée par [XpRepository] pour tout le processus de test (singleton), donc un test
-     * suivant de la même JVM retrouvait les entrées du précédent (même clé `pushups:<atMs>` quand deux tests datent un défi au même
-     * instant). Vidé ici (hors du fil principal : Room l'interdit).
-     */
-    private suspend fun clearXpLedger() {
-        val field = XpRepository::class.java.getDeclaredField("database").apply { isAccessible = true }
-        val db = field.get(XpRepository) as XpDatabase? ?: return
-        withContext(Dispatchers.IO) { db.clearAllTables() }
     }
 
     /** À appeler en tête du test, avec la première lecture des horloges. */

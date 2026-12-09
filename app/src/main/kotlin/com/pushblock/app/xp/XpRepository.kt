@@ -116,6 +116,8 @@ object XpRepository {
     private var granted: Set<String> = emptySet()
     @Volatile private var lastStreak = 0
     private var database: XpDatabase? = null
+    private var databasePath: String? = null
+    private const val DB_NAME = "xp.db"
 
     /** Entrées décidées (déjà dans [view]) mais pas encore écrites dans le journal : exclues de l'état publié (gardé par [lock]). */
     private val unwritten = LinkedHashMap<String, XpEntry>()
@@ -408,8 +410,24 @@ object XpRepository {
         }
     }
 
-    private fun database(ctx: Context): XpDatabase =
-        database ?: Room.databaseBuilder(ctx, XpDatabase::class.java, "xp.db").build().also { database = it }
+    /**
+     * Base Room du journal, gardée pour le processus et liée au FICHIER `xp.db` du contexte. Sur le téléphone ce chemin ne change jamais (une seule ouverture) ;
+     * en test, Robolectric donne à chaque test son propre dossier de données : la base d'un test précédent de la même JVM n'est donc plus reprise (journal
+     * partagé entre classes, chantier « tests indépendants de l'ordre »), alors qu'un redémarrage simulé ([resetForTest]) dans un même test retrouve bien son fichier.
+     * L'ancienne base n'est pas fermée : une écriture tardive du test précédent pourrait encore s'y terminer.
+     */
+    private fun database(ctx: Context): XpDatabase {
+        val path = ctx.getDatabasePath(DB_NAME).absolutePath
+        database?.let { if (databasePath == path) return it }
+        return Room.databaseBuilder(ctx, XpDatabase::class.java, DB_NAME).build().also { database = it; databasePath = path }
+    }
+
+    /** Tests : vide le journal Room du test en cours (hors du fil principal : Room l'interdit). */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun clearLedgerForTest(ctx: Context) {
+        val db = database(ctx)
+        kotlinx.coroutines.withContext(Dispatchers.IO) { db.clearAllTables() }
+    }
 
     /**
      * Un défi de pompes réussi à l'instant [atMs] (heure de confiance, tirée des stats) : crédite ses pompes sur [XpInputs.today], puis
