@@ -9,9 +9,24 @@ import java.time.DateTimeException
 import java.time.ZoneId
 
 /** SEUL lecteur des horloges du système (§15.1). Seul fichier Android de `time/`. */
-class AndroidClockSource(context: Context) : ClockSource {
+class AndroidClockSource(context: Context, bootCountReader: (() -> Int?)? = null) : ClockSource {
     private val app = context.applicationContext
     private val resolver = app.contentResolver
+
+    /** Lecture du numéro de démarrage (remplaçable par les tests, Q31). */
+    private val readBootCount: () -> Int? = bootCountReader ?: {
+        try {
+            Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT)
+        } catch (e: Settings.SettingNotFoundException) {
+            null // repli R8 : baisse d'elapsedRealtime
+        }
+    }
+
+    /**
+     * Q31 : numéro de démarrage lu UNE fois par processus (un redémarrage du téléphone tue le processus : il ne peut pas changer pendant sa vie ;
+     * illisible = null, gardé aussi). L'heure réseau, elle, reste lue à chaque lecture.
+     */
+    private val bootCountOnce: Int? by lazy { readBootCount() }
 
     override fun read(): ClockReading {
         val api = Build.VERSION.SDK_INT
@@ -25,11 +40,7 @@ class AndroidClockSource(context: Context) : ClockSource {
         } else {
             null
         }
-        val bootCount = try {
-            Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT)
-        } catch (e: Settings.SettingNotFoundException) {
-            null // repli R8 : baisse d'elapsedRealtime
-        }
+        val bootCount = bootCountOnce
         val autoTime = api < TrustedClock.NETWORK_TIME_MIN_API && Settings.Global.getInt(resolver, Settings.Global.AUTO_TIME, 0) == 1
         return ClockReading(
             wallMs = System.currentTimeMillis(),

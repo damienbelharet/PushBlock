@@ -80,8 +80,8 @@ class PushBlockAccessibilityService : AccessibilityService() {
                         delay(1000)
                         ClockProbe.begin("tick") // Q31 (DEV) : lectures d'horloge d'un tick
                         try {
-                            refreshSystemState()
-                            UsageTracker.tick()
+                            // Q31 : état écran / keyguard et seconde comptée sous un seul avancement (un seul read()).
+                            UsageTracker.serviceTick(getSystemService(PowerManager::class.java).isInteractive, isKeyguardLocked())
                         } finally {
                             ClockProbe.end()
                         }

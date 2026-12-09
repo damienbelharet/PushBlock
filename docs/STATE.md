@@ -2,7 +2,8 @@
 
 - **09/12/2026 — Claude Code** : **phase 6a VALIDÉE** (Q31 dépassée, acceptée) ; 6b réduite par Damien (séance guidée (a) + deux jours d'usage normal (b)) ; **séance (a) faite, conforme, en attente de validation** ; (b) en cours jusqu'au 11/12.
 
-## Travail de nuit du 09 au 10/12 (Claude Code) — EN COURS
+## Travail de nuit du 09 au 10/12 (Claude Code) — TERMINÉ, en attente de validation
+- **Rapport court** : les 4 chantiers sont faits, un commit chacun (`4700091` ordre des tests, `8784b1a` audit grandes polices, `ee766d9` étude glissement, dernier commit « Horloge Q31 »). Aucune commande adb, aucune installation, aucun push. Suite complète finale : 1 412 tests, 0 échec. À valider : références de typographie remplacées (chantier 1), audit (10 défauts), étude, Q31 (à mesurer sur le téléphone après la 6b (b)). Questions : voir « Questions pour Damien » ci-dessous.
 - Consignes : aucune question, aucun adb, jamais de push ; 4 chantiers dans l'ordre, un commit chacun.
 - **Chantier 1 FAIT, en attente de validation : tests indépendants de l'ordre.**
   - Cause des captures de typographie qui dépendaient de l'ordre (barre du bas plus large dans la suite à ×2,0) : Compose garde un cache STATIQUE des tables d'échelle de police et interpole une échelle non prédéfinie (×1,85 de la barre du bas) entre les tables laissées par les classes précédentes (12 sp à ×1,85 : 22,33 dp après la boucle de `TabLabelCapMeasureTest` au lieu de 22,2 dp). Correction côté tests : greffon Robolectric `typographie/ReinitTablesDePolice` (déclaré dans `src/test/resources/META-INF/services`), qui remet le cache aux 5 tables d'origine avant CHAQUE test. `TablesDePoliceOrdreTest` vu rouge sans lui.
@@ -13,6 +14,7 @@
   - Références remplacées dans `docs/ref/typographie/` : `reglages_choix_applis` ×4 (bleu + icône horloge) et sa planche ; `accueil`, `barre_du_bas_progres`, `reglages` à ×2,0 et `reglages_info` ×1,3 / 1,5 / 2,0 (barre du bas sans pollution, sans onde) et leurs planches.
 - **Chantier 2 FAIT, en attente de validation : audit grandes polices (sans correction)** — `docs/AUDIT_grandes_polices.md`, captures `docs/ref/grandes_polices/audit/` (32 écrans × ×1,5 / ×2,0, échelle non linéaire, test `typographie/AuditGrandesPolicesTest.kt`). 10 défauts : 2 critiques (feuille « Défi libre » plafond atteint : « 10 pompes » une lettre par ligne ; bouton « Supprimer la page » coupé à ×2,0), 3 élevés (hub Progrès : « restantes » / « total » masqués dès ×1,5 ; « Objectif hebdomad / aire » ; vue Année : période qui chevauche « Moy. par jour »), puis « M M », écran de fin « XP » rogné, tuiles en dp fixes, etc.
 - **Chantier 3 FAIT : étude du changement d'onglet par glissement** — `docs/ETUDE_glissement_onglets.md` (sans code). Recommandation : `HorizontalPager` à 4 pages avec une porte « page posée » pour la cascade et les animations, mais APRÈS horloge + série et grandes polices ; ≈ 2 à 3 jours ; plus gros risque : régression de la cascade une fois par session.
+- **Chantier 4 FAIT, en attente de validation : Q31 (mode lourd)** — `AndroidClockSource` lit `BOOT_COUNT` une fois par processus (`by lazy`, null gardé aussi) ; `UsageTracker.serviceTick(interactive, locked)` applique l'état écran / keyguard et la seconde sous UN seul avancement, appelé par la boucle d'une seconde du service (avant : `refreshSystemState()` puis `tick()`, deux `read()`). Heure réseau toujours lue à chaque lecture (pas de cache). `horloge/Q31LecturesTest.kt` : 3 tests vus rouges sur la bonne assertion avant correction (3 lectures de `BOOT_COUNT` au lieu de 1 ; 2 `read()` par tick au lieu de 1), test de comportement (temps compté, arrêt écran éteint) vert avant ET après. Rien installé : mesure sur le téléphone plus tard.
 
 ## Questions pour Damien
 - Q-nuit-1 : `docs/ref/typographie/apres/panneau_developpeur_x*.png` est périmée (bloc « Horloge » ajouté par la 6a, validée). Non remplacée (hors demande) : la remplacer ?
@@ -99,7 +101,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Branche et tests
 - Branche `ui-5c`. Commit en français par l'agent à chaque ARRÊT et à la validation, jamais de push.
-- Dernière suite complète : **1 407 tests, 0 échec, 0 ignoré** (09/12/2026 23 h 15, chantier « ordre » de la nuit, avec l'audit grandes polices ; 5 min 41 s ; mémoire disponible minimale 1 914 Mo). `TablesDePoliceOrdreTest` complété ensuite (4 tests verts, lancé seul). Toujours via `/suite-tests`, avec `--rerun`. `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
+- Dernière suite complète : **1 412 tests, 0 échec, 0 ignoré** (10/12/2026 vers minuit, après Q31 ; 5 min 42 s ; mémoire disponible minimale 2 330 Mo). Toujours via `/suite-tests`, avec `--rerun`. `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 
@@ -123,7 +125,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Blocage optionnel de la page de réglages d'accessibilité (empêcher de désactiver le service).
 - Exercices SQUAT et GAINAGE (prévus dans `journey/Exercise.kt`, non implémentés).
 - Chantier « grandes polices » (×1,5 / ×2,0) : défauts relevés et pistes dans `docs/AUDIT_grandes_polices.md` (nuit du 09/12).
-- Horloge (Q31, décidé le 09/12) : `BOOT_COUNT` lu une fois par processus, un seul `read()` par tick (aujourd'hui deux : `refreshSystemState()` puis `tick()`). L'heure réseau en cache est écartée.
+- Horloge (Q31) : mesurer sur le téléphone l'effet de l'optimisation de la nuit du 09/12 (après la fin de la 6b (b), avec le panneau « Horloge » / `ClockProbe`).
 
 ## Procédure de release (résumé)
 1. Clé : `keytool -genkeypair -v -keystore ~/pushblock-release.jks -alias pushblock -keyalg RSA -keysize 2048 -validity 10000` (une seule fois, à sauvegarder hors du dépôt : sans elle, plus de mise à jour par-dessus).
