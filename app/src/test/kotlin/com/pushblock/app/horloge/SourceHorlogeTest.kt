@@ -10,8 +10,8 @@ import org.junit.Test
  * interpolation `"${'$'}{System.currentTimeMillis()}"` est une vraie lecture).
  *
  * Exceptions : (fichier, motif, nombre EXACT, raison). Une occurrence de plus — ou de moins — dans un fichier excepté fait échouer le test
- * (une exception devenue inutile doit être retirée de la liste). Fin de phase 3 : lignes « Légitime » et « Phase 4 » du §15.6, plus
- * `UsageDebugPanel` (AUTO_TIME) jusqu'à la phase 6.
+ * (une exception devenue inutile doit être retirée de la liste). Depuis la phase 6a : il ne reste que l'adaptateur et les diagnostics
+ * (le panneau lit `ClockState.status`, §18.1).
  */
 class SourceHorlogeTest {
     private val root = File("src/main/kotlin/com/pushblock/app")
@@ -52,8 +52,8 @@ class SourceHorlogeTest {
         Exception("ui/screen/HomeScreen.kt", "System.currentTimeMillis()", 1, "Légitime : 7 appuis pour les outils développeur (délai entre appuis)"),
         Exception("progress/ProgressDebug.kt", "System.currentTimeMillis()", 1, "Légitime : faux jeu de données du panneau développeur"),
         Exception("progress/ProgressDebug.kt", "ZoneId.systemDefault()", 1, "Légitime : faux jeu de données du panneau développeur"),
-        // Phase 6 : l'état viendra de ClockState.status.
-        Exception("ui/screen/UsageDebugPanel.kt", "AUTO_TIME", 1, "Phase 6 : état de l'heure auto dans le panneau développeur"),
+        // Phase 6a (§18.1) : le panneau lit ClockState.status ; la mesure Q31 chronomètre read() (une durée, DEV seulement).
+        Exception("service/ClockProbe.kt", "System.nanoTime(", 2, "Légitime : durée d'une lecture d'horloge, mesure Q31 (DEV)"),
         // Phase 4a : plus aucune exception dans xp/ ni journey/ (horloge de l'XP supprimée, R7).
     )
 

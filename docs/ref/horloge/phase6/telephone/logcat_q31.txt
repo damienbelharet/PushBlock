@@ -1,0 +1,3 @@
+--------- beginning of main
+12-09 22:06:58.565 29972 29972 I PushBlockHorloge: Q31 lot : 300 read() en 353.0 s (0.85 /s), principal 298, autres 2 ; read() médiane 0.326, 99e c. 1.558, max 14.318 ms
+12-09 22:06:58.566 29972 29972 I PushBlockHorloge: Q31 cumul : 300 read() en 353.0 s (0.85 /s), principal 298, autres 2 ; read() médiane 0.326, 99e c. 1.558, max 14.318 ms ; tick (n=114, ≤ 2 read()) médiane 0.779, 99e c. 3.405, max 14.875 ms ; événement (n=47, ≤ 2 read()) médiane 0.252, 99e c. 1.267, max 1.267 ms

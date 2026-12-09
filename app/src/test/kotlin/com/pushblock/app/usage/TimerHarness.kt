@@ -44,8 +44,9 @@ class TimerHarness(
 
     /** Un avancement de l'horloge de confiance à l'heure murale [now]. */
     fun moment(now: Long): Moment {
-        val m = driver.advance(read(now))
-        if (publish) ClockState.publish(driver.last!!, m)
+        val r = read(now)
+        val m = driver.advance(r)
+        if (publish) ClockState.publish(driver.last!!, m, r)
         last = m
         return m
     }
@@ -79,8 +80,9 @@ class TimerHarness(
 
     /** Chargement comme `UsageTracker.ensureLoaded` : ancre sauvegardée, ou migration, puis grâce reportée. */
     fun restore(snapshot: UsageSnapshot, now: Long) {
-        val (m, s) = driver.start(snapshot, read(now), jokerMaxMs)
-        if (publish) ClockState.publish(driver.last!!, m)
+        val r = read(now)
+        val (m, s) = driver.start(snapshot, r, jokerMaxMs)
+        if (publish) ClockState.publish(driver.last!!, m, r)
         last = m
         timer.restore(s!!, m)
     }

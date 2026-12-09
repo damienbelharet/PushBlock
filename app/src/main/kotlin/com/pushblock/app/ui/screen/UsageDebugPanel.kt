@@ -22,6 +22,7 @@ import com.pushblock.app.block.BlockConfig
 import com.pushblock.app.block.BlockSettings
 import com.pushblock.app.block.FreeChallenge
 import com.pushblock.app.levelup.LevelUpController
+import com.pushblock.app.stats.StatsRepository
 import com.pushblock.app.time.ClockState
 import com.pushblock.app.xp.AppEligibility
 import com.pushblock.app.xp.BadgeFamilies
@@ -58,11 +59,10 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
     var nowMs by remember { mutableStateOf(ClockState.elapsedNow()) }
     val trustedDay by ClockState.today.collectAsStateWithLifecycle()
     val disableCount by remember { UsageStore.disableCount(context) }.collectAsStateWithLifecycle(0)
-    var autoTime by remember { mutableStateOf(true) }
+    // Bloc « Horloge » (§18.1) : état publié par l'horloge de confiance, jamais lu directement sur le téléphone.
+    val clock by ClockState.status.collectAsStateWithLifecycle()
+    val stats by StatsRepository.data.collectAsStateWithLifecycle()
     var choosingBlock by remember { mutableStateOf(false) }
-    LaunchedEffect(state.usage.values.sumOf { it.usedMs } / 5000) {
-        autoTime = Settings.Global.getInt(context.contentResolver, Settings.Global.AUTO_TIME, 1) != 0
-    }
     LaunchedEffect(Unit) {
         UsageTracker.ensureLoaded(context)
         BlockSettings.ensureLoaded(context)
@@ -96,6 +96,7 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ClockStatusBlock(clock, trustedDay?.let { stats.days[it]?.unmonitoredMs ?: 0L }, Modifier.padding(bottom = 12.dp))
         Text("Minuteur d'usage (debug)", style = MaterialTheme.typography.titleMedium)
         Text("Service d'accessibilité : ${if (state.serviceConnected) "ACTIF" else "inactif"}")
         OutlinedButton(
@@ -116,7 +117,6 @@ fun UsageDebugPanel(modifier: Modifier = Modifier) {
         }
         Text("Jokers restants : ${state.emergencyLeft} / ${state.emergencyPerDay} (durée ${block.emergencyMs / 1000} s)")
         Text("Désactivations de l'accessibilité : $disableCount")
-        if (!autoTime) Text("⚠ Heure automatique désactivée : l'horloge peut être modifiée à la main", color = MaterialTheme.colorScheme.error)
         Text("Défis réussis aujourd'hui : ${state.challengesToday}")
         Text("Défi : ${block.requiredPushUps} pompes · grâce ${block.graceMs / 1000} s · mode ${block.lastMode.name}")
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

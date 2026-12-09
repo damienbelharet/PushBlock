@@ -78,8 +78,13 @@ class PushBlockAccessibilityService : AccessibilityService() {
                 if (counting) tickJob = launch {
                     while (true) {
                         delay(1000)
-                        refreshSystemState()
-                        UsageTracker.tick()
+                        ClockProbe.begin("tick") // Q31 (DEV) : lectures d'horloge d'un tick
+                        try {
+                            refreshSystemState()
+                            UsageTracker.tick()
+                        } finally {
+                            ClockProbe.end()
+                        }
                         checkBlock()
                     }
                 }
@@ -109,13 +114,18 @@ class PushBlockAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        // L'état écran/keyguard est relu à chaque événement reçu : garantit la reprise après un déverrouillage manqué.
-        refreshSystemState()
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = event.packageName?.toString() ?: return
-        // Les claviers installés changent rarement : rafraîchis au plus toutes les 30 s.
-        if (SystemClock.elapsedRealtime() - lastImeRefresh > 30_000) refreshImePackages()
-        UsageTracker.onForegroundChanged(pkg, event.className?.toString())
+        ClockProbe.begin("événement") // Q31 (DEV) : lectures d'horloge d'un événement, quel que soit son type
+        try {
+            // L'état écran/keyguard est relu à chaque événement reçu : garantit la reprise après un déverrouillage manqué.
+            refreshSystemState()
+            if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+            val pkg = event.packageName?.toString() ?: return
+            // Les claviers installés changent rarement : rafraîchis au plus toutes les 30 s.
+            if (SystemClock.elapsedRealtime() - lastImeRefresh > 30_000) refreshImePackages()
+            UsageTracker.onForegroundChanged(pkg, event.className?.toString())
+        } finally {
+            ClockProbe.end()
+        }
         checkBlock()
     }
 

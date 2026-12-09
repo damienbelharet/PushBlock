@@ -32,6 +32,6 @@ class FakeClockSource(
         ClockState.source = this
         val r = read()
         val t = TrustedClock.advance(null, r)
-        ClockState.publish(t, Moment.of(t, r))
+        ClockState.publish(t, Moment.of(t, r), r)
     }
 }

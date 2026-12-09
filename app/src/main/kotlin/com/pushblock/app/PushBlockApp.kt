@@ -3,6 +3,7 @@ package com.pushblock.app
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import com.pushblock.app.service.ClockProbe
 import com.pushblock.app.service.ProtectionMonitor
 import com.pushblock.app.time.AndroidClockSource
 import com.pushblock.app.time.ClockState
@@ -17,7 +18,8 @@ class PushBlockApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // Seul lecteur des horloges du système (PLAN_horloge_serie.md §15.1) ; une source déjà posée (tests) est gardée.
-        if (ClockState.source == null) ClockState.source = AndroidClockSource(this)
+        // DEV : repères et mesure Q31 (§18.1) ; la release reçoit la source telle quelle.
+        if (ClockState.source == null) ClockState.source = ClockProbe.install(AndroidClockSource(this))
         createNotificationChannel()
         ProtectionMonitor.schedulePeriodicCheck(this)
     }

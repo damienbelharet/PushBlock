@@ -1,6 +1,6 @@
 # PushBlock — état d'aujourd'hui (09/12/2026)
 
-- **09/12/2026 — Claude Code** : phases **5b et 5b bis VALIDÉES par Damien** (`eca520e`, `dde80f8` + `dda40fd`) : **la phase 5 est terminée**. Prochaine étape : phase 6 (téléphone). `CLAUDE.md` : commit à chaque ARRÊT (« en attente de validation ») et à la validation, aucune ligne Co-Authored-By.
+- **09/12/2026 — Claude Code** : §18 validé (3 corrections au plan) ; **phase 6a faite, en attente de validation** ; Q31 dépassée sur le Pixel (proposition de correction à trancher).
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
@@ -65,8 +65,14 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - Tests vus rouges avant correction (7, bonne assertion) : `Phase5bAccueilTest` (pastille pendant seulement, sans animation, animations coupées, ligne bloquée, TalkBack une fois, pas de rejeu) et `XpFlushCourseTest.une_ecriture_est_suivie_avant_de_s_executer` (LAZY).
   - Points (1) à (3) du rapport acceptés par Damien le 09/12 : « N min restantes » sous l'aperçu dès ×1,3 ; dialogues capturés à l'échelle NON linéaire d'Android (écrans principaux des tests linéaires) ; nom en points de suspension pendant la pastille aux grandes polices.
   - **Correction du 09/12 (Claude Code)** : « Limite du jour : 30 min → 50 min » se coupait à ×2,0 après la flèche. La valeur (avant → après) ne se coupe plus jamais à l'intérieur (espaces insécables autour de « → » et avant « : ») : elle passe en entier à la ligne. Contrôle `previewBreaks` dans `Phase5bCaptureTest`, vu rouge ; `Phase5bCaptureTest`, `Phase5bPurTest` et `TypographieCaptureTest` verts (pas de suite complète). `choix_appli_x2_0` remplacée.
-- **Phase 6 (téléphone) : détail au §18 de `PLAN_horloge_serie.md` (Claude Code, 09/12, corrigé le même jour après relecture), EN ATTENTE DE VALIDATION ; version ALLÉGÉE le 09/12 à la demande de Damien (seulement ce qui arrive vraiment aux utilisateurs).** 6a (inchangée) : `ClockStatus` enrichi, bloc « Horloge » du panneau, repères DEV `PushBlockHorloge` dont `rebooted` et confirmation, mesure de `read()` sur le thread principal (seuil Q31 : 99ᵉ centile ≤ 1 ms, 120 Hz). 6b : jour J (validé) S1, S6, S9 (Q44, P12, crédit laissé en attente), S8 (vrai minuit) ; matin de J+1 S10 (lecture, Q45) ; jour J+1 sacrifié (**Q48 : oui, Damien**) T = triche groupée (anciens S2 + S3 + S4, avec P7 joker pendant le recul, P5 A, P6 B, Q43 a déplacée ici car il faut une appli bloquée) puis S12 (service coupé > 15 min) ; lecture le matin de J+2. Retirés vers §18.5 (JVM seule) : S5, S7, S13, S11 (fondu dans T). Rien n'a encore été fait sur le téléphone.
-- **Prochaine étape : validation du §18 allégé par Damien, puis code de la 6a (§18.1).**
+- **Phase 6 (téléphone) : §18 allégé VALIDÉ par Damien le 09/12** avec trois corrections écrites au plan (T : 3 applis surveillées dont 1 bloquée ; heure auto coupée (1)-(2), remise (3) avec limite baissée à 1 min, recoupée (4), remise (5) ; S12 : `DayFailure.NotMonitored` en première cause de J+1, « PushBlock désactivé » dans Progrès). 6b : S1, S6, S9, S8, S10 (J / J+1), T et S12 (J+1 sacrifié, Q48), lecture à J+2.
+- **Phase 6a FAITE (Claude Code, 09/12), EN ATTENTE DE VALIDATION** :
+  - `ClockStatus` enrichi (`nowMs`, `networkMs`, `rebooted`, `networkConfirmed`, `lastChange` gardé entre avancements) ; `ClockState.publish(t, m, lecture)`.
+  - Repères DEV `time/ClockMarks.kt` (pur) → `ClockState.marker` → `Log.i` `PushBlockHorloge` (premier avancement, redémarrage, confirmation et par quoi, cohérente ↔ incohérente, première heure réseau, changement de jour). Mesure Q31 : `time/ReadCost.kt` (pur) + `service/ClockProbe.kt` (DEV : source enveloppée dans `PushBlockApp`, groupes « tick » et « événement » dans le service ; résumé toutes les 300 lectures).
+  - Panneau : bloc « Horloge » en tête (`ui/screen/ClockStatusBlock.kt`), plus de lecture d'`AUTO_TIME` ; `SourceHorlogeTest` sans l'exception du panneau, exception `System.nanoTime(` ×2 pour `ClockProbe`.
+  - Tests : `horloge/Phase6aTest.kt` (8), `Phase6aPanneauCaptureTest.kt` (4 échelles, 0 texte coupé) ; 2 sabotages vus rouges.
+  - **Q31 mesurée sur le Pixel : seuil DÉPASSÉ** — `read()` 99ᵉ centile 1,558 ms (seuil 1 ms), max 14,3 ms ; tick 99ᵉ 3,4 ms (seuil 2 ms), max 14,9 ms ; 298 / 300 sur le thread principal (`docs/ref/horloge/phase6/mesures_6a.txt`). Proposition au rapport, rien de codé.
+- **Prochaine étape : décision de Damien sur la correction Q31, puis 6b (§18.2).**
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -76,7 +82,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 
 ## Branche et tests
 - Branche `ui-5c`. Commit en français par l'agent à chaque ARRÊT et à la validation, jamais de push.
-- Dernière suite complète : **1 331 tests, 0 échec, 0 ignoré** (09/12/2026, phase 5b bis, 9 min 16 s compilation comprise ; mémoire disponible minimale 2 044 Mo, pic du processus de test 1 782 Mo). Toujours via `/suite-tests`, avec `--rerun`. Captures comparées au pixel à une suite de `eca520e` (worktree) : 830 identiques, 39 différences toutes attendues (`mesures_5b_bis.txt`). `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
+- Dernière suite complète : **1 340 tests, 0 échec, 0 ignoré** (09/12/2026, phase 6a, 6 min 6 s ; mémoire disponible minimale 1 510 Mo, pic du processus de test 1 384 Mo). Une première suite avait 1 échec (`Phase5aGardesTest` : « ±2 min » écrit à la main dans un repère), corrigé. Toujours via `/suite-tests`, avec `--rerun`. `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 

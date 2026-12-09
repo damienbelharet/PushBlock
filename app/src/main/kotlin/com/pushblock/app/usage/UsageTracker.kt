@@ -203,8 +203,9 @@ object UsageTracker {
 
     /** LE point d'avancement de l'horloge de confiance (§15.3). Appelé sous [lock]. */
     private fun advanceClock(): Moment {
-        val m = driver.advance(source().read())
-        ClockState.publish(driver.last!!, m)
+        val r = source().read()
+        val m = driver.advance(r)
+        ClockState.publish(driver.last!!, m, r)
         // Stats sous le moment (phase 3b) : jour provisoire, correction, plage enjambée, heure et fuseau des écritures qui suivent.
         StatsRepository.onMoment(m)
         // Phase 4a (§16.2) : fin du jour provisoire appliquée à l'XP en mémoire (sous le verrou de l'XP, avant toute décision) ; elle
@@ -255,8 +256,9 @@ object UsageTracker {
         BlockSettings.ensureLoaded(ctx)
         // Décision du 15/11 (option C, point 1) : l'ancre est lue et l'horloge avancée AVANT le chargement des stats.
         val (m0, restored) = synchronized(lock) {
-            started ?: driver.start(snapshot, source().read(), BlockSettings.config.value.emergencyMs).also {
-                ClockState.publish(driver.last!!, it.first)
+            started ?: source().read().let { r ->
+                driver.start(snapshot, r, BlockSettings.config.value.emergencyMs).also { ClockState.publish(driver.last!!, it.first, r) }
+            }.also {
                 started = it
             }
         }
