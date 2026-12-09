@@ -3,7 +3,8 @@
     "deny": [
       "Bash(sed -i:*)",
       "Bash(perl -i:*)",
-      "Bash(python3 -c:*)"
+      "Bash(python3 -c:*)",
+      "Bash(git push:*)"
     ]
   }
 }
