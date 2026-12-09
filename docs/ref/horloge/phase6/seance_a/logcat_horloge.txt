@@ -1,0 +1,5 @@
+--------- beginning of main
+12-10 22:26:57.549 I/PushBlockHorloge(29972): horloge incohérente : heure du téléphone ignorée
+12-09 22:33:26.788 I/PushBlockHorloge(29972): Q31 lot : 300 read() en 1589.3 s (0.19 /s), principal 300, autres 0 ; read() médiane 0.104, 99e c. 1.191, max 2.277 ms
+12-09 22:33:26.788 I/PushBlockHorloge(29972): Q31 cumul : 600 read() en 1942.4 s (0.31 /s), principal 598, autres 2 ; read() médiane 0.217, 99e c. 1.280, max 14.318 ms ; tick (n=123, ≤ 2 read()) médiane 0.771, 99e c. 3.405, max 14.875 ms ; événement (n=219, ≤ 2 read()) médiane 0.139, 99e c. 1.266, max 2.377 ms
+12-09 22:33:26.789 I/PushBlockHorloge(29972): horloge de nouveau cohérente

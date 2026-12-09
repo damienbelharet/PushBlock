@@ -1,6 +1,6 @@
 # PushBlock — état d'aujourd'hui (09/12/2026)
 
-- **09/12/2026 — Claude Code** : **phase 6a VALIDÉE** (Q31 dépassée, acceptée) ; 6b réduite par Damien (séance guidée (a) + deux jours d'usage normal (b)) ; séance (a) en cours.
+- **09/12/2026 — Claude Code** : **phase 6a VALIDÉE** (Q31 dépassée, acceptée) ; 6b réduite par Damien (séance guidée (a) + deux jours d'usage normal (b)) ; **séance (a) faite, conforme, en attente de validation** ; (b) en cours jusqu'au 11/12.
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
@@ -72,7 +72,8 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - Panneau : bloc « Horloge » en tête (`ui/screen/ClockStatusBlock.kt`), plus de lecture d'`AUTO_TIME` ; `SourceHorlogeTest` sans l'exception du panneau, exception `System.nanoTime(` ×2 pour `ClockProbe`.
   - Tests : `horloge/Phase6aTest.kt` (8), `Phase6aPanneauCaptureTest.kt` (4 échelles, 0 texte coupé) ; 2 sabotages vus rouges.
   - **Q31 : seuil dépassé, ACCEPTÉ par Damien** — `read()` 99ᵉ centile 1,558 ms (seuil 1 ms), max 14,3 ms ; tick 99ᵉ 3,4 ms ; 298 / 300 sur le thread principal (`docs/ref/horloge/phase6/mesures_6a.txt`). Pendant le comptage, l'appli au premier plan dessine dans son propre processus : aucune image visible perdue ; ≈ 2 `read()`/s. Amélioration notée dans « À faire plus tard ».
-- **Prochaine étape : séance (a) de la 6b (§18.2), puis (b) sur deux jours.**
+- **Phase 6b (a) FAITE (Claude Code, 09/12 22:23 → 22:34), EN ATTENTE DE VALIDATION** : 5 étapes sur 5 conformes (heure auto coupée + 1 j, 23 h 59 + 2 min, −1 j, heure auto remise) : incohérente pendant la triche, heure de confiance = heure réelle, jour 09/12 gardé, aucun changement de jour, cumul / jokers / plafond / stats / XP identiques ; cohérente à nouveau. L'heure réseau reste lue heure auto coupée. `docs/ref/horloge/phase6/seance_a/` (captures, `mesures_seance_a.txt`, `logcat_horloge.txt`).
+- **Prochaine étape : (b) deux jours d'usage normal (10 et 11/12 : un redémarrage, défis libres, minuits téléphone allumé), puis lecture `run-as` par Claude le 12/12 au matin.** Le tampon logcat (256 Kio) ne garde pas deux jours : la lecture se fait sur les données.
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
