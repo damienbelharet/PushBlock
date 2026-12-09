@@ -1034,42 +1034,62 @@ Liste de ce qui lit la limite du jour (le dessin hors Accueil suit la maquette q
 - **Q46. Seuil du délai avant l'écran de fin** : médiane ≤ 300 ms et maximum ≤ 1 s sur 5 essais (**recommandé** ; au-delà, on cherche l'écriture qui retient `flush` avant de toucher à l'écran), ou mesure seule, sans seuil ?
 - **Q47. Découpage 5a puis 5b** (**recommandé** : la mécanique se valide avant la maquette), ou une seule phase après la maquette ?
 
-## 18. Phase 6 : plan détaillé (09/12, Claude Code, EN ATTENTE DE VALIDATION)
+## 18. Phase 6 : plan détaillé (09/12, Claude Code, EN ATTENTE DE VALIDATION ; corrigé le 09/12 après relecture)
 
 ### 18.1 Code (petit, avant tout essai)
-- **Panneau développeur** : bloc « Horloge » lu dans `ClockState.status` / `today` (§15.6, ligne `UsageDebugPanel.kt:62`) : cohérente / incohérente, `unconfirmed`, `provisional`, ancre (heure murale, numéro de démarrage, fuseau, jour), heure de confiance, heure réseau lue (ou « aucune »), plages `crossed` et jours sautés. La lecture directe d'`AUTO_TIME` du panneau disparaît.
-- **Repères DEV** (`Log.i`, étiquette `PushBlockHorloge`, `BuildConfig.DEBUG` seulement, comme `FreeChallengeTiming`) : chaque `DayChange` (cause, jours enjambés, sautés), passage cohérente ↔ incohérente, confirmation, et durée de `AndroidClockSource.read()` (Q31).
+- **`ClockStatus`** (`time/ClockState.kt:9`) : ajout de `nowMs` (heure de confiance), `networkMs` (heure réseau lue, ou null), `rebooted` et `networkConfirmed` du dernier avancement, et du dernier `DayChange` (cause, `crossed`, `crossedSkipped`). Le panneau les lit ici et nulle part ailleurs (`SourceHorlogeTest`).
+- **Panneau développeur** : bloc « Horloge » lu dans `ClockState.status` / `today` (§15.6) : cohérente / incohérente, `unconfirmed`, `provisional`, ancre (heure murale, numéro de démarrage, fuseau, jour), heure de confiance, heure réseau lue (ou « aucune »), dernier changement de jour (cause, jours enjambés, sautés ou non), `unmonitoredMs` du jour. La lecture directe d'`AUTO_TIME` du panneau (`UsageDebugPanel.kt:64`) disparaît.
+- **Repères DEV** (`Log.i`, étiquette `PushBlockHorloge`, `BuildConfig.DEBUG` seulement, comme `FreeChallengeTiming`) : chaque `DayChange` (cause, jours enjambés, sautés) ; chaque avancement où `rebooted` est vrai (avec `unconfirmed`, `networkMs`) ; passage `unconfirmed` vrai → faux (confirmation : par quoi, réseau ou ±2 min) ; passage cohérente ↔ incohérente ; premier `networkMs` non nul de chaque démarrage. Sans ces repères, S6 (même jour, aucun `DayChange`) ne laisserait aucune trace.
+- **Mesure Q31** (DEV seulement) : durée de chaque `AndroidClockSource.read()`, avec le thread (principal ou non) ; durée totale des lectures d'un tick (`refreshSystemState()` puis `tick()` = deux `mutate`, donc deux `read()`, `PushBlockAccessibilityService.kt:78-84`) et d'un événement d'accessibilité (`refreshSystemState()` est appelé AVANT le filtre `TYPE_WINDOW_STATE_CHANGED`, ligne 113 : un `read()` par événement reçu, quel que soit son type) ; nombre de `read()` par seconde pendant le comptage. Résumé écrit dans le log toutes les 300 lectures (médiane, 99ᵉ centile, maximum). Aucun changement de comportement dans cette phase.
 - Tests : rendu du panneau (statut factice), test de source mis à jour (§15.6 : il ne reste que l'adaptateur et les diagnostics). Suite complète par `/suite-tests` avant le téléphone.
 
 ### 18.2 Scénarios (Pixel, ×1,3 ; Damien désactive d'abord le service de la release 1.0.0, §12)
-Chaque scénario : état relevé AVANT et APRÈS (panneau en capture, `logcat -s PushBlockHorloge`, DataStore et `xp.db` lus par `run-as` en lecture seule). Tableau scénario / attendu / obtenu.
+Chaque scénario : état relevé AVANT et APRÈS (panneau en capture, `logcat -s PushBlockHorloge`, DataStore et `xp.db` lus par `run-as` en lecture seule). Tableau scénario / attendu / obtenu. Jour J = jour des essais.
+
+**Prérequis avant S2** : un cumul non nul sur au moins 2 applis surveillées, et au moins un défi libre fait (plafond entamé, supplément attribué) ; sinon « rien remis à zéro » ne prouve rien. Au moins 2 applis surveillées non bloquées pour S9 (« Où mettre ton temps ? » n'apparaît qu'à partir de 2, `UsageTracker.kt:504-507`).
+
+**Jour J (non destructif pour la série DEV)**
 
 | # | Scénario | Fait par | Attendu |
 |---|---|---|---|
 | S1 | Installation par-dessus (`/valider-telephone`) | Claude | Ancre gardée, rien de sauté, service relié après 10 s |
 | S2 | Heure avancée de +1 j à la main (heure auto coupée) | Damien | Incohérente ; ni cumul, ni joker, ni plafond remis ; aucun jour validé ni XP de jour |
-| S3 | Heure reculée de −1 j, puis heure auto remise | Damien | Rien ne recule (cumuls, série, XP) ; cohérente à nouveau au retour de l'heure |
+| S3 | Heure reculée de −1 j ; PENDANT le recul : 2 min d'Instagram et 1 défi libre (compte dans les 5 de S9) ; puis heure auto remise | Damien | Incohérente pendant le recul ; l'usage s'ajoute au cumul de J (P5 A), le défi et son XP sont sur J, l'XP monte (P6 B) ; rien ne recule (cumuls, série, XP) ; cohérente au retour de l'heure |
 | S4 | Heure réglée sur 23 h 59, attendre 2 min | Damien | Pas de nouveau jour (P1) |
-| S5 | Fuseau changé à la main (est, puis retour) | Damien | R6 : nouvelle date adoptée seulement en avant, un seul « aujourd'hui » |
-| S6 | Redémarrage simple, en ligne | Damien | `REBOOT` repéré, confirmé par l'heure réseau, aucun jour sauté si même jour |
-| S7 | Mode avion, date +1 j, redémarrage, puis mode avion coupé | Damien | Borne basse tant que hors ligne ; à l'heure réseau : passage confirmé, jours entre les deux sautés ; heure réseau lue avec heure auto coupée (AOSP §13, à vérifier sur Android 17) |
-| S8 | Vrai minuit, téléphone allumé, Instagram ouvert à 23 h 58 | Damien (Claude lit après) | Coupe au vrai minuit : cumuls, jokers, plafond remis ; jour clos avec ses limites ; série +1 si validé |
-| S9 | 5 défis libres réels (10 pompes), dont 1 avec montée de niveau si possible ; une fois, quitter sur « Où mettre ton temps ? » | Damien | Supplément sur la bonne appli, crédit en attente réaffiché (Q44) ; délais §18.3 |
-| S10 | Le lendemain de S9 | Claude (lecture) | Supplément et `free_pending` remis à 0 (Q45), jour d'hier figé avec `freeBonus` |
+| S5 | Fuseau changé à la main vers l'OUEST, sur une date J−1 (ex. Honolulu, avant 11 h à Paris), puis retour à Paris | Damien | R6 : date J−1 ignorée, jour de confiance reste J, rien remis ni clos, un seul « aujourd'hui ». Le franchissement vers l'EST est S13 (il fixerait le jour à J+1 et S8 ne verrait plus de minuit) |
+| S6 | Redémarrage simple, en ligne | Damien | Repère `rebooted` ; confirmation par l'heure réseau (ou par ±2 min si `networkMs` est là dès le 1ᵉʳ avancement : `unconfirmed` ne passe alors jamais à vrai en sortie) ; aucun `DayChange` (même jour) ; `unmonitoredMs` inchangé |
+| S7 | Mode avion, date réglée sur J+1 (heure auto coupée), redémarrage, puis mode avion coupé (heure auto toujours coupée) | Damien | Hors ligne : `unconfirmed`, borne basse, jour de confiance J, aucune remise à zéro. Au retour du réseau : confirmation par `networkMs` (heure vraie de J), aucun `DayChange`, aucun jour sauté (c'est le versant triche de P11) ; reste incohérente tant que l'heure du téléphone est à J+1 ; heure réseau lue avec heure auto coupée (AOSP §13, à vérifier sur Android 17). Si `networkMs` est non nul dès le 1ᵉʳ avancement hors ligne : confirmation immédiate, noté tel quel |
+| S9 | 5 défis libres réels (10 pompes), dont celui de S3 et 1 avec montée de niveau si possible. Un défi : quitter sur « Où mettre ton temps ? », rouvrir PushBlock (choix réaffiché, Q44), attribuer. Puis utiliser Instagram AU-DELÀ de sa limite de base mais sous sa limite du jour (P12). Dernier défi de la journée : quitter sur le choix, rouvrir pour voir le choix, quitter SANS choisir, ne plus rouvrir PushBlock avant minuit (crédit en attente pour S10) | Damien | Supplément sur l'appli choisie ; crédit en attente réaffiché (Q44) ; Instagram non bloquée entre limite de base et limite du jour ; délais §18.3 |
+| S8 | Vrai minuit (après S9), téléphone allumé, Instagram ouvert à 23 h 58 sans atteindre sa limite du jour avant minuit | Damien (Claude lit après) | Coupe au vrai minuit : cumul d'Instagram partagé (part avant minuit sur J, part après sur J+1) ; cumuls, jokers, plafond remis ; jour J clos avec ses limites et son `freeBonus` ; `unmonitoredMs` de J = 0 ; J validé malgré l'usage au-delà de la limite de base (P12) ; série +1 et +30 XP `day_valid` si une appli était éligible au début de J |
+| S10 | Matin de J+1 | Claude (lecture) | Supplément remis à 0 ; `free_pending` vide et `freeMinutes` à 0, pompes et XP du dernier défi gardées (Q45) ; jour J figé avec `freeBonus` |
 
-S2 à S7 se font de jour, l'un après l'autre, en revenant à l'heure automatique entre deux ; S8 et S10 demandent que le téléphone reste allumé la nuit.
+**Jour J+1 (journée sacrifiée, seulement si Damien l'accepte, Q48 : la série DEV repart de 0)**
+
+| # | Scénario | Fait par | Attendu |
+|---|---|---|---|
+| S11 | Appli surveillée bloquée (limite atteinte pour de vrai) ; joker de 5 min ; pendant le joker, heure reculée de −3 h (heure auto coupée), puis remise | Damien | Le joker se termine 5 min après son début en temps réel, pas plus tard (P7) ; dans « Où mettre ton temps ? » (défi libre fait pendant le blocage), l'appli bloquée et l'appli sous joker sont grisées, le crédit attend (Q43 a) |
+| S12 | Service d'accessibilité DEV coupé par Damien > 15 min, téléphone allumé, puis réactivé | Damien | `unmonitoredMs` de J+1 > 15 min ; le lendemain (lecture de Claude), J+1 = raté « PushBlock désactivé », série DEV à 0 (P10, Q4, Q34, Q38, Q41) |
+| S13 | En fin d'après-midi, fuseau changé vers l'EST sur la date J+2 (ex. Kiritimati), puis retour à Paris | Damien | Jour de confiance J+2 adopté tout de suite (`DayChange` `MIDNIGHT`, J+1 clos en avance avec ses limites, cumuls remis) ; au retour sur Paris, le jour reste J+2 (R5 / R6) : le reste de la soirée compte sur J+2, et le vrai minuit suivant ne change pas de jour |
+
+Ordre : S1 à S7 de jour, l'un après l'autre, en revenant à l'heure et au fuseau automatiques entre deux ; S9 dans la journée ; S8 le soir ; S10 le matin suivant ; S11, S12 puis S13 (toujours en dernier) le même jour J+1 ; lecture finale par Claude le matin de J+2. Le téléphone reste allumé les deux nuits.
 
 ### 18.3 Mesures
 - **Délai avant l'écran de fin (§17.7)** : 5 essais de S9, `adb logcat -s PushBlockDelai` (repères existants, dernière pompe → première image de l'écran de fin). Tableau : essai / crédité / attente de l'XP / XP écrite / écran de fin / écritures en cours. Seuil Q46 : médiane ≤ 300 ms, maximum ≤ 1 s (5a : 121 à 145 ms ; 5b : 150 / 151 ms).
-- **Coût de l'heure réseau (Q31)** : durée de `read()` sur ≥ 300 avancements (comptage en cours) : médiane et 99ᵉ centile. Passage à « une fois par minute » proposé seulement si le 99ᵉ centile dépasse 5 ms.
-- **Coupures (Q41)** : `unmonitoredMs` relevé après S6 et S7 (attendu : nuit / redémarrage notés, jour non raté à tort).
+- **Coût de l'horloge sur le thread principal (Q31)** : `read()` tourne sous `synchronized(lock)` sur le thread de l'appelant, qui est le thread principal dans tous les chemins en direct (boucle d'une seconde et `onAccessibilityEvent` du service, `heartbeat()` de `MonitorForegroundService`, `onResume()` de `MainActivity`, actions de l'interface). Le Pixel 8 Pro affiche à 120 Hz : 8,33 ms par image. Mesures sur ≥ 300 ticks de comptage : durée d'un `read()` (médiane, 99ᵉ centile, maximum), durée totale par tick (deux `read()`), nombre de `read()` par seconde. **Seuil : 99ᵉ centile d'un `read()` ≤ 1 ms (donc ≤ 2 ms par tick).** Au-delà, proposition à Damien (rien n'est changé dans cette phase) : heure réseau lue hors du thread principal et mise en cache, et / ou un seul `read()` par tick (l'état écran / verrouillage relu sans avancer l'horloge, ou `refreshSystemState()` après le filtre des événements).
+- **Coupures (Q41)** : `unmonitoredMs` relevé après S6, S7, S8 et S12. Attendu exact : 0 ms après S6 et S7 (redémarrage : `ServiceWatch.parts` ne compte rien, `ServiceWatch.kt:50-52`) et après S8 (nuit téléphone allumé, service connecté) ; au plus quelques secondes de reconnexion, toujours ≤ 15 min. Après S12 : > 15 min sur J+1.
 
 ### 18.4 Ce que Damien fait lui-même
-Désactiver puis réactiver le service de la release 1.0.0 ; tous les changements d'heure, de date, de fuseau, l'heure automatique, le mode avion, les redémarrages ; les pompes (S9) ; laisser le téléphone allumé la nuit de S8. Claude n'envoie aucune commande sur l'heure, la police, la densité, et ne tape rien pendant ces réglages.
+Désactiver puis réactiver le service de la release 1.0.0 ; couper puis réactiver le service DEV (S12) ; tous les changements d'heure, de date, de fuseau, l'heure automatique, le mode avion, les redémarrages ; les pompes (S3, S9, S11) ; laisser le téléphone allumé les nuits de J et J+1. Claude n'envoie aucune commande sur l'heure, la police, la densité, l'accessibilité, et ne tape rien pendant ces réglages.
 
 ### 18.5 Non testable sur le téléphone (reste couvert par les tests JVM)
 - R4 en avant (écart stable 24 h) : possible seulement si Damien accepte une journée entière en heure fausse ; sinon JVM seule.
+- P4 (course au chargement) et P9 (processus tué avant l'écriture Room) : demandent de tuer le processus au bon instant (force-stop interdit).
+- P11 versant honnête (nuit téléphone éteint, rallumage hors ligne) et vrai jour sauté par redémarrage sur plusieurs jours (Q1, Q4) : demandent d'éteindre le téléphone une ou plusieurs nuits ; testables seulement si Damien le propose.
+- P14 (défi de blocage à cheval sur minuit) et Q32 (joker à travers un redémarrage) : possibles en option le jour J+1 (S11) si Damien le veut ; sinon JVM seule.
 - Processus tué sans `ApplicationExitInfo` (force-stop interdit) ; chemin avant l'API 33 (`AUTO_TIME`) ; installation neuve (jour provisoire, `CORRECTION`) sans effacer les données de la DEV ; changements d'heure d'été (prochain en mars) ; sauts de 30 ou 400 jours ; restauration sur un autre téléphone.
 
-### 18.6 ARRÊT
+### 18.6 Décision à prendre
+- **Q48. Journée sacrifiée J+1 (S11 à S13)** : la série DEV repart de 0 et J+1 est faussé (raté, clos en avance). Oui, on teste P7, Q43 (a), P10 et le franchissement vers l'est sur l'appareil (**recommandé** : ce sont des problèmes élevés, et le service coupé n'a jamais été vu sur un vrai téléphone), ou non, ces quatre points passent au §18.5 ?
+
+### 18.7 ARRÊT
 Tableau des scénarios, deux tableaux de mesures, captures du panneau (avant / après de chaque scénario) dans `docs/ref/horloge/phase6/`, suite complète ; `DESIGN.md` inchangé (aucun écran utilisateur touché).
