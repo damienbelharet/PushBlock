@@ -1,4 +1,6 @@
-# PushBlock — état d'aujourd'hui (21/11/2026)
+# PushBlock — état d'aujourd'hui (09/12/2026)
+
+- **09/12/2026 — Claude Code** : second agent Antigravity mis en place (`GEMINI.md` : relecteur sans écriture, codeur limité à l'interface). `CLAUDE.md` : `git status` propre au démarrage, commit en français en fin de phase validée (jamais de push). Docs seulement, aucun code. Le chantier horloge + série (5b en attente de validation) est inchangé.
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
