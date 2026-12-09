@@ -1,6 +1,6 @@
 # PushBlock — état d'aujourd'hui (09/12/2026)
 
-- **09/12/2026 — Claude Code** : §18 validé (3 corrections au plan) ; **phase 6a faite, en attente de validation** ; Q31 dépassée sur le Pixel (proposition de correction à trancher).
+- **09/12/2026 — Claude Code** : **phase 6a VALIDÉE** (Q31 dépassée, acceptée) ; 6b réduite par Damien (séance guidée (a) + deux jours d'usage normal (b)) ; séance (a) en cours.
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
@@ -65,14 +65,14 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - Tests vus rouges avant correction (7, bonne assertion) : `Phase5bAccueilTest` (pastille pendant seulement, sans animation, animations coupées, ligne bloquée, TalkBack une fois, pas de rejeu) et `XpFlushCourseTest.une_ecriture_est_suivie_avant_de_s_executer` (LAZY).
   - Points (1) à (3) du rapport acceptés par Damien le 09/12 : « N min restantes » sous l'aperçu dès ×1,3 ; dialogues capturés à l'échelle NON linéaire d'Android (écrans principaux des tests linéaires) ; nom en points de suspension pendant la pastille aux grandes polices.
   - **Correction du 09/12 (Claude Code)** : « Limite du jour : 30 min → 50 min » se coupait à ×2,0 après la flèche. La valeur (avant → après) ne se coupe plus jamais à l'intérieur (espaces insécables autour de « → » et avant « : ») : elle passe en entier à la ligne. Contrôle `previewBreaks` dans `Phase5bCaptureTest`, vu rouge ; `Phase5bCaptureTest`, `Phase5bPurTest` et `TypographieCaptureTest` verts (pas de suite complète). `choix_appli_x2_0` remplacée.
-- **Phase 6 (téléphone) : §18 allégé VALIDÉ par Damien le 09/12** avec trois corrections écrites au plan (T : 3 applis surveillées dont 1 bloquée ; heure auto coupée (1)-(2), remise (3) avec limite baissée à 1 min, recoupée (4), remise (5) ; S12 : `DayFailure.NotMonitored` en première cause de J+1, « PushBlock désactivé » dans Progrès). 6b : S1, S6, S9, S8, S10 (J / J+1), T et S12 (J+1 sacrifié, Q48), lecture à J+2.
-- **Phase 6a FAITE (Claude Code, 09/12), EN ATTENTE DE VALIDATION** :
+- **Phase 6 (téléphone) : §18 VALIDÉ par Damien le 09/12, 6b réduite le 09/12** (§18.2) : (a) séance guidée de 10 min (heure auto coupée, +1 j, 23 h 59 + 2 min, −1 j, heure auto remise) ; (b) deux jours d'usage normal (un redémarrage, défis libres, minuits), puis lecture `run-as`. T complet, S12, Q45, P12, Q43 (a) → §18.5 (JVM seule) ; Q48 sans objet.
+- **Phase 6a VALIDÉE par Damien le 09/12/2026 (commit `7bb1325`)** :
   - `ClockStatus` enrichi (`nowMs`, `networkMs`, `rebooted`, `networkConfirmed`, `lastChange` gardé entre avancements) ; `ClockState.publish(t, m, lecture)`.
   - Repères DEV `time/ClockMarks.kt` (pur) → `ClockState.marker` → `Log.i` `PushBlockHorloge` (premier avancement, redémarrage, confirmation et par quoi, cohérente ↔ incohérente, première heure réseau, changement de jour). Mesure Q31 : `time/ReadCost.kt` (pur) + `service/ClockProbe.kt` (DEV : source enveloppée dans `PushBlockApp`, groupes « tick » et « événement » dans le service ; résumé toutes les 300 lectures).
   - Panneau : bloc « Horloge » en tête (`ui/screen/ClockStatusBlock.kt`), plus de lecture d'`AUTO_TIME` ; `SourceHorlogeTest` sans l'exception du panneau, exception `System.nanoTime(` ×2 pour `ClockProbe`.
   - Tests : `horloge/Phase6aTest.kt` (8), `Phase6aPanneauCaptureTest.kt` (4 échelles, 0 texte coupé) ; 2 sabotages vus rouges.
-  - **Q31 mesurée sur le Pixel : seuil DÉPASSÉ** — `read()` 99ᵉ centile 1,558 ms (seuil 1 ms), max 14,3 ms ; tick 99ᵉ 3,4 ms (seuil 2 ms), max 14,9 ms ; 298 / 300 sur le thread principal (`docs/ref/horloge/phase6/mesures_6a.txt`). Proposition au rapport, rien de codé.
-- **Prochaine étape : décision de Damien sur la correction Q31, puis 6b (§18.2).**
+  - **Q31 : seuil dépassé, ACCEPTÉ par Damien** — `read()` 99ᵉ centile 1,558 ms (seuil 1 ms), max 14,3 ms ; tick 99ᵉ 3,4 ms ; 298 / 300 sur le thread principal (`docs/ref/horloge/phase6/mesures_6a.txt`). Pendant le comptage, l'appli au premier plan dessine dans son propre processus : aucune image visible perdue ; ≈ 2 `read()`/s. Amélioration notée dans « À faire plus tard ».
+- **Prochaine étape : séance (a) de la 6b (§18.2), puis (b) sur deux jours.**
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -109,6 +109,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Exercices SQUAT et GAINAGE (prévus dans `journey/Exercise.kt`, non implémentés).
 - Chantier « grandes polices » (×1,5 / ×2,0).
 - Chantier « tests indépendants de l'ordre » (noté le 18/11) : journal d'XP Room partagé entre classes de test, captures de typographie qui dépendent de l'ordre des classes (`HubFixtures.today` reste sur `LocalDate.now()` pour les autres tests du hub).
+- Horloge (Q31, décidé le 09/12) : `BOOT_COUNT` lu une fois par processus, un seul `read()` par tick (aujourd'hui deux : `refreshSystemState()` puis `tick()`). L'heure réseau en cache est écartée.
 - `XpRepository.resetForTest` (ou équivalent public de test) à la place de la réflexion dans `Phase3bChargementTest` (noté le 18/11).
 
 ## Procédure de release (résumé)
