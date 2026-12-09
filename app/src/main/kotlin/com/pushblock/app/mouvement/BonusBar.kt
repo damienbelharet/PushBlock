@@ -8,9 +8,10 @@ import com.pushblock.app.ui.theme.PbMotion
 /**
  * Image de la barre d'une appli pendant l'arrivée d'un supplément du défi libre (horloge + série, §17.6) : [fill] = part consommée (0..1 de la barre),
  * [base] = fin de la partie de base (la limite d'avant, rapportée à la nouvelle limite du jour), [gained] = couleur de la part gagnée ([base] .. 1),
- * [number] = minutes restantes affichées.
+ * [number] = minutes restantes affichées, [pill] = opacité de la pastille « +20 min » (5b bis, décision du 09/12 : visible SEULEMENT pendant l'animation,
+ * elle apparaît avec la part teal et s'efface avec elle ; 0 = pas de pastille).
  */
-data class BonusBarFrame(val fill: Float, val base: Float, val gained: Color, val number: Float) {
+data class BonusBarFrame(val fill: Float, val base: Float, val gained: Color, val number: Float, val pill: Float = 0f) {
     /** Fin du fondu : la part gagnée a la couleur de la piste, la barre est uniforme. */
     val uniform: Boolean get() = gained == PbColors.Track
 }
@@ -20,6 +21,7 @@ data class BonusBarFrame(val fill: Float, val base: Float, val gained: Color, va
  * d'avant) à la barre finale ([toFraction], [toNumber], sur la nouvelle limite du jour). La partie de base se resserre de 1 à [baseTo] (= limite d'avant / limite du
  * jour) en [PbMotion.GaugeFill] ; la part consommée suit le même avancement (usage inchangé : elle se resserre avec la base, sans bouger dans la limite d'avant) ;
  * la part gagnée apparaît en teal ([PbColors.Bonus]) à droite de la base, reste [PbMotion.BonusHold] ms puis passe au gris de la piste en [PbMotion.BonusFade] ms.
+ * La pastille suit la part teal : pleine dès le départ, même fondu (même instant, même durée, même courbe), absente à la fin.
  */
 class BonusGrowth(
     val fromFraction: Float, val fromNumber: Float, val toFraction: Float, val toNumber: Float, val baseTo: Float, val start: Long,
@@ -35,6 +37,7 @@ class BonusGrowth(
             base = PbMotion.lerp(1f, baseTo, q),
             gained = if (fade >= 1f) PbColors.Track else lerp(PbColors.Bonus, PbColors.Track, fade),
             number = PbMotion.lerp(fromNumber, toNumber, q),
+            pill = if (fade >= 1f) 0f else 1f - fade,
         )
     }
 

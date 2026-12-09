@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -204,13 +205,16 @@ fun PbProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, 
 
 /**
  * Pastille du supplément du défi libre (§17.6) : pilule teal [PbColors.Bonus], texte [PbColors.OnBonus] (« +20 min »), taille de texte [fontSize] (suit l'échelle
- * de police) ; TalkBack lit [spoken] (« 20 minutes gagnées »). Le texte garde sa mise en page (mesurable par les tests de typographie).
+ * de police) ; TalkBack lit [spoken] (« 20 minutes gagnées »). [spoken] null : la pastille ne dit rien (son parent la lit déjà, ex. la tuile qui fusionne
+ * ses descendants : sinon le supplément était lu deux fois). Le texte garde sa mise en page (mesurable par les tests de typographie).
  */
 @Composable
-fun BonusPill(text: String, spoken: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(percent = 50)).background(PbColors.Bonus).padding(horizontal = 8.dp, vertical = 2.dp).testTag("bonus_pill")) {
+fun BonusPill(text: String, spoken: String?, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+    val silent = if (spoken == null) Modifier.clearAndSetSemantics {} else Modifier
+    Box(modifier.clip(RoundedCornerShape(percent = 50)).background(PbColors.Bonus).padding(horizontal = 8.dp, vertical = 2.dp).testTag("bonus_pill").then(silent)) {
         Text(
-            text, Modifier.semantics { contentDescription = spoken }, color = PbColors.OnBonus, fontSize = fontSize, lineHeight = fontSize * 1.3f,
+            text, if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier,
+            color = PbColors.OnBonus, fontSize = fontSize, lineHeight = fontSize * 1.3f,
             fontFamily = PbText.Label.fontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             style = com.pushblock.app.ui.theme.tnumStyle(), maxLines = 1, softWrap = false,
         )

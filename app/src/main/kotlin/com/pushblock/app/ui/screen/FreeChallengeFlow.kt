@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -108,25 +110,41 @@ internal fun AppPickerSheet(
         if (gainMs > 0L) Text(FreeChallenge.pickerSubtitle(gainMs), style = PbText.Subtitle, color = PbColors.TextSecondary)
         apps.forEach { (pkg, remainingMs) ->
             val off = pkg in blocked
-            Row(
-                Modifier.fillMaxWidth().alpha(if (off) 0.38f else 1f).clip(RoundedCornerShape(20.dp)).background(PbColors.SurfaceHigh)
-                    .clickable(enabled = !off, role = Role.Button) { onPick(pkg) }.padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val limit = dayLimits[pkg]
-                if (gainMs > 0L && limit != null && !off) {
-                    // Aperçu de la limite du jour après le gain, sous le nom.
-                    Column(Modifier.weight(1f)) {
-                        Text(AppLabels.of(pkg), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, maxLines = 1)
-                        Text(FreeChallenge.limitPreview(limit, gainMs), style = PbText.Label, color = PbColors.TextSecondary)
+            val limit = dayLimits[pkg]
+            // Colonne de gauche (nom, et aperçu de la limite du jour après le gain) et « N min restantes » à droite, à 12 dp d'écart au moins ; s'ils ne
+            // tiennent pas côte à côte (grandes polices), « N min restantes » passe SOUS la colonne (avant : colonne écrasée, nom coupé, aperçu sur 4 lignes).
+            androidx.compose.ui.layout.Layout(
+                content = {
+                    Column {
+                        // Nom d'appli : points de suspension acceptés (DESIGN.md), nom complet pour TalkBack.
+                        Text(AppLabels.of(pkg), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (gainMs > 0L && limit != null && !off) Text(FreeChallenge.limitPreview(limit, gainMs), style = PbText.Label, color = PbColors.TextSecondary)
                     }
-                } else {
-                    Text(AppLabels.of(pkg), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(
+                        if (off) "Bloquée" else "${com.pushblock.app.home.HomeLogic.durationLabel((remainingMs + 59_999L) / 60_000L * 60_000L)} restantes",
+                        style = PbText.Label, color = PbColors.TextSecondary,
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().alpha(if (off) 0.38f else 1f).clip(RoundedCornerShape(20.dp)).background(PbColors.SurfaceHigh)
+                    .clickable(enabled = !off, role = Role.Button) { onPick(pkg) }.padding(horizontal = 20.dp, vertical = 18.dp).testTag("choix_ligne"),
+            ) { measurables, constraints ->
+                val w = constraints.maxWidth
+                val gap = 12.dp.roundToPx()
+                val free = constraints.copy(minWidth = 0, minHeight = 0)
+                val right = measurables[1].measure(free)
+                val sideBySide = measurables[0].maxIntrinsicWidth(Int.MAX_VALUE / 2) + gap + right.width <= w
+                val left = measurables[0].measure(free.copy(maxWidth = if (sideBySide) w - gap - right.width else w))
+                val below = 4.dp.roundToPx()
+                val h = if (sideBySide) maxOf(left.height, right.height) else left.height + below + right.height
+                layout(w, h) {
+                    if (sideBySide) {
+                        left.placeRelative(0, (h - left.height) / 2)
+                        right.placeRelative(w - right.width, (h - right.height) / 2)
+                    } else {
+                        left.placeRelative(0, 0)
+                        right.placeRelative(0, left.height + below)
+                    }
                 }
-                Text(
-                    if (off) "Bloquée" else "${com.pushblock.app.home.HomeLogic.durationLabel((remainingMs + 59_999L) / 60_000L * 60_000L)} restantes",
-                    style = PbText.Label, color = PbColors.TextSecondary,
-                )
             }
         }
     }

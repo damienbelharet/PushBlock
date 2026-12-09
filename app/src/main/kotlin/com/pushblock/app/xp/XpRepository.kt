@@ -155,12 +155,22 @@ object XpRepository {
      * lancement, les sérialise. Les tâches en cours sont suivies pour [flush].
      */
     private val writeLock = Mutex()
-    private val writes = CopyOnWriteArrayList<Job>()
 
-    private fun io(block: suspend () -> Unit): Job {
-        val job = ioScope.launch { writeLock.withLock { block() } }
-        writes += job
-        job.invokeOnCompletion { writes -= job }
+    /** Écritures en cours (remplaçable par les tests de course de [flush], sans réflexion). */
+    @androidx.annotation.VisibleForTesting
+    internal var writes = CopyOnWriteArrayList<Job>()
+
+    /**
+     * Lancée en LAZY : la tâche est inscrite dans [writes] et son retrait branché AVANT qu'elle puisse s'exécuter (sinon le bloc pouvait tourner,
+     * voire finir, avant d'être suivi par [flush]).
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun io(block: suspend () -> Unit): Job {
+        val job = ioScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { writeLock.withLock { block() } }
+        val list = writes
+        list.add(job)
+        job.invokeOnCompletion { list.remove(job) }
+        job.start()
         return job
     }
 

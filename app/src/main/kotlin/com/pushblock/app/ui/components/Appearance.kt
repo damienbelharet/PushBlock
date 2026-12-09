@@ -76,6 +76,25 @@ interface GaugeMemory {
 
 val LocalGaugeMemory = staticCompositionLocalOf<GaugeMemory?> { null }
 
+/**
+ * Mémoire de session du supplément VU par appli (5b bis) : fournie MÊME animations coupées (contrairement à [LocalGaugeMemory]), pour qu'un supplément
+ * arrivé pendant « Supprimer les animations » soit noté vu et ne soit pas rejoué quand les animations reviennent dans la même session.
+ */
+val LocalBonusMemory = staticCompositionLocalOf<GaugeMemory?> { null }
+
+/**
+ * Opacité de la pastille « +20 min » par appli (clé `bonus:<pkg>`), publiée par la barre de la carte « Temps restant » PENDANT l'arrivée du supplément et lue
+ * par la tuile d'appli du carrousel (5b bis, décision du 09/12) : pas d'entrée = pas de pastille.
+ */
+@Stable
+class BonusPills {
+    private val alphas = androidx.compose.runtime.mutableStateMapOf<String, Float>()
+    fun alpha(key: String): Float = alphas[key] ?: 0f
+    internal fun set(key: String, alpha: Float) { if (alpha > 0f) alphas[key] = alpha else alphas.remove(key) }
+}
+
+val LocalBonusPills = staticCompositionLocalOf<BonusPills?> { null }
+
 /** Un élément dans une carte : [slot] de sa carte + décalage [offsetMs] dans la carte. Sans apparition ([Settled]) : toujours à l'état final. */
 @Stable
 class Reveal(private val appearance: Appearance?, val slot: Int, val offsetMs: Int) {
@@ -101,8 +120,12 @@ class Reveal(private val appearance: Appearance?, val slot: Int, val offsetMs: I
 @Composable
 fun ProvideAppearance(session: Appearance, memory: GaugeMemory, hold: Boolean, content: @Composable (Appearance) -> Unit) {
     val motion = LocalMotionEnabled.current
+    val pills = remember { BonusPills() }
     if (!motion) {
-        CompositionLocalProvider(LocalAppearance provides Appearance.Settled, LocalHeld provides false, LocalGaugeMemory provides null) { content(Appearance.Settled) }
+        CompositionLocalProvider(
+            LocalAppearance provides Appearance.Settled, LocalHeld provides false, LocalGaugeMemory provides null, LocalBonusMemory provides memory,
+            LocalBonusPills provides pills,
+        ) { content(Appearance.Settled) }
         return
     }
     remember(session) { session.finishInProgress() }
@@ -119,7 +142,9 @@ fun ProvideAppearance(session: Appearance, memory: GaugeMemory, hold: Boolean, c
             session.now = frame - base
         }
     }
-    CompositionLocalProvider(LocalAppearance provides session, LocalHeld provides !released, LocalGaugeMemory provides memory) { content(session) }
+    CompositionLocalProvider(
+        LocalAppearance provides session, LocalHeld provides !released, LocalGaugeMemory provides memory, LocalBonusMemory provides memory, LocalBonusPills provides pills,
+    ) { content(session) }
 }
 
 /** Relève la part visible de la carte [slot] (rang de cascade [index]) dans la zone défilante et prévient le suiveur. Sans effet quand tout est posé. */
@@ -197,36 +222,53 @@ fun rememberGauge(
  * part de 0 sur la limite du jour et retient le supplément vu), retenue sous « LEVEL UP ! » ([LocalHeld] : la barre d'avant reste affichée, départ à la fermeture
  * du voile), rien sans mémoire (« Supprimer les animations », aperçus : état final directement). [shown] = la barre affichée à cette image (la valeur d'avant
  * au moment où le supplément change) ; [dayLimitMs] = limite du jour ; [fraction] / [number] = barre et minutes finales.
+ * 5b bis : [animate] faux (appli bloquée ou sous joker) = aucune animation ; la mémoire ([LocalBonusMemory]) note le supplément vu dans TOUS les cas, même
+ * animations coupées (pas de rejeu quand elles reviennent dans la session). Pendant l'animation, l'opacité de la pastille est publiée dans [LocalBonusPills]
+ * (clé [key]) pour la tuile d'appli ; retirée à la fin ou si la ligne quitte la composition.
  */
 @Composable
-fun rememberBonusGrowth(key: String, bonusMs: Long, dayLimitMs: Long, fraction: Float, number: Float, settled: Boolean, shown: GaugeShown): com.pushblock.app.mouvement.BonusBarFrame? {
+fun rememberBonusGrowth(
+    key: String, bonusMs: Long, dayLimitMs: Long, fraction: Float, number: Float, settled: Boolean, shown: GaugeShown, animate: Boolean = true,
+): com.pushblock.app.mouvement.BonusBarFrame? {
     val motion = LocalMotionEnabled.current
-    val memory = LocalGaugeMemory.current
+    val memory = LocalBonusMemory.current
+    val pills = LocalBonusPills.current
     val held = LocalHeld.current
+    val play = motion && animate
     // Départ capté À LA COMPOSITION où le supplément change (barre affichée + supplément vu) : affiché tel quel jusqu'au départ de l'animation (image suivante,
     // ou fermeture du voile). Sans cela, la jauge normale pouvait montrer une image la valeur finale (suivi direct quand la barre ne bouge pas, usage nul :
     // « 20 → 25 → 20 → 23… min » vu sur le téléphone le 21/11).
     val seen = memory?.last(key)?.number?.toLong()
-    val from = remember(bonusMs) { if (motion && memory != null && settled && seen != null && bonusMs > seen) shown to seen else null }
-    var done by remember(bonusMs) { mutableStateOf(false) }
-    var growth by remember { mutableStateOf<com.pushblock.app.mouvement.BonusGrowth?>(null) }
-    var t by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(bonusMs, settled, held) {
-        if (memory == null || !motion) return@LaunchedEffect
+    val from = remember(key, bonusMs) { if (play && memory != null && settled && seen != null && bonusMs > seen) shown to seen else null }
+    var done by remember(key, bonusMs) { mutableStateOf(false) }
+    var growth by remember(key) { mutableStateOf<com.pushblock.app.mouvement.BonusGrowth?>(null) }
+    var t by remember(key) { mutableLongStateOf(0L) }
+    LaunchedEffect(key, bonusMs, settled, held, play) {
+        if (memory == null) return@LaunchedEffect
+        if (!play) { memory.put(key, GaugeShown(0f, bonusMs.toFloat())); growth = null; return@LaunchedEffect }
         if (!settled || held) return@LaunchedEffect
         memory.put(key, GaugeShown(0f, bonusMs.toFloat())) // vu : jamais rejoué (même si l'Accueil est quitté pendant l'animation)
         val (start, last) = from ?: run { growth = null; return@LaunchedEffect }
         if (done) return@LaunchedEffect
-        val t0 = withFrameMillis { it }
-        val g = com.pushblock.app.mouvement.BonusGrowth(
-            start.fraction, start.number, fraction, number, com.pushblock.app.mouvement.BonusGrowth.baseRatio(dayLimitMs, bonusMs - last), t0,
-        )
-        t = t0
-        growth = g
-        while (!g.done(t)) t = withFrameMillis { it }
-        growth = null
-        done = true
+        try {
+            val t0 = withFrameMillis { it }
+            val g = com.pushblock.app.mouvement.BonusGrowth(
+                start.fraction, start.number, fraction, number, com.pushblock.app.mouvement.BonusGrowth.baseRatio(dayLimitMs, bonusMs - last), t0,
+            )
+            t = t0
+            growth = g
+            pills?.set(key, g.at(t0).pill)
+            while (!g.done(t)) {
+                t = withFrameMillis { it }
+                pills?.set(key, g.at(t).pill)
+            }
+            growth = null
+            done = true
+        } finally {
+            pills?.set(key, 0f)
+        }
     }
+    if (!play) return null
     growth?.let { return it.at(t) }
     // En attente du départ : la barre d'avant (base pleine, part gagnée nulle).
     return from?.takeIf { !done }?.let { (start, _) -> com.pushblock.app.mouvement.BonusBarFrame(start.fraction, 1f, com.pushblock.app.ui.theme.PbColors.Bonus, start.number) }

@@ -67,7 +67,9 @@ class Phase5bCaptureTest {
         }
     }
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @org.junit.After fun resetDialogScale() = com.pushblock.app.typographie.DialogFontScale.apply(rule.activity, 1f)
     private val scale = mutableFloatStateOf(1f)
     private val min = 60_000L
 
@@ -89,6 +91,8 @@ class Phase5bCaptureTest {
         val problems = mutableMapOf<Float, List<String>>()
         for (s in SCALES) {
             scale.floatValue = s
+            // Feuilles (fenêtre Dialog du ModalBottomSheet) : leur fenêtre suit aussi l'échelle (5b bis : avant, ×1,0 aux 4 échelles).
+            com.pushblock.app.typographie.DialogFontScale.apply(rule.activity, s)
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(1_500, ignoreFrameDuration = true)
             captureScreenRoboImage("${out.path}/${name}_x${sx(s)}.png")
@@ -96,7 +100,7 @@ class Phase5bCaptureTest {
             m.forEach {
                 rows += "$name\t×$s\ttexte\t${it.text}\t${it.lines}\t${"%.0f".format(it.left)}\t${"%.0f".format(it.top)}\t${"%.0f".format(it.right)}\t${"%.0f".format(it.bottom)}\t${it.flags.joinToString(",")}"
             }
-            for (tag in listOf("bonus_pill", "time_left_row_bonus", "progress_bar")) {
+            for (tag in listOf("bonus_pill", "progress_bar")) {
                 rule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().forEach { n ->
                     val b = n.boundsInRoot
                     rows += "$name\t×$s\t$tag\t\t\t${"%.0f".format(b.left)}\t${"%.0f".format(b.top)}\t${"%.0f".format(b.right)}\t${"%.0f".format(b.bottom)}\t"
@@ -127,15 +131,27 @@ class Phase5bCaptureTest {
         }
     })
 
-    @Test fun feuille_defi_libre() = assertClean(capture("feuille_defi_libre") { FreeChallengeSheet(earnedTodayMs = 5 * min, onPick = {}, onDismiss = {}) })
+    /** Empreinte : les 4 captures d'une feuille sont toutes différentes (5b bis : avant, la fenêtre Dialog restait à ×1,0, PNG identiques octet pour octet). */
+    private fun assertScalesDiffer(name: String) {
+        val prints = SCALES.associateWith { s -> java.security.MessageDigest.getInstance("SHA-256").digest(File(out, "${name}_x${sx(s)}.png").readBytes()).joinToString("") { "%02x".format(it) } }
+        assertTrue("$name : captures identiques entre échelles : $prints", prints.values.toSet().size == SCALES.size)
+    }
 
-    @Test fun choix_de_l_appli() = assertClean(capture("choix_appli") {
-        AppPickerSheet(
-            listOf("com.instagram.android" to 25 * min, "com.google.android.youtube" to 20 * min, "com.zhiliaoapp.musically" to 0L), onPick = {},
-            blocked = setOf("com.zhiliaoapp.musically"), gainMs = 20 * min,
-            dayLimits = mapOf("com.instagram.android" to 40 * min, "com.google.android.youtube" to 30 * min, "com.zhiliaoapp.musically" to 35 * min),
-        )
-    })
+    @Test fun feuille_defi_libre() {
+        assertClean(capture("feuille_defi_libre") { FreeChallengeSheet(earnedTodayMs = 5 * min, onPick = {}, onDismiss = {}) })
+        assertScalesDiffer("feuille_defi_libre")
+    }
+
+    @Test fun choix_de_l_appli() {
+        assertClean(capture("choix_appli") {
+            AppPickerSheet(
+                listOf("com.instagram.android" to 25 * min, "com.google.android.youtube" to 20 * min, "com.zhiliaoapp.musically" to 0L), onPick = {},
+                blocked = setOf("com.zhiliaoapp.musically"), gainMs = 20 * min,
+                dayLimits = mapOf("com.instagram.android" to 40 * min, "com.google.android.youtube" to 30 * min, "com.zhiliaoapp.musically" to 35 * min),
+            )
+        })
+        assertScalesDiffer("choix_appli")
+    }
 
     @Test fun ecran_de_fin() = assertClean(capture("ecran_de_fin") {
         FreeChallengeResultScreen(ResultView(ResultParams(XpPos(3, 10), XpPos(3, 50), 20, 30, false), "Instagram", null, null), onDone = {})

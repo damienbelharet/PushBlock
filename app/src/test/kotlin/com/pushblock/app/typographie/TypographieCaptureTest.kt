@@ -87,7 +87,10 @@ class TypographieCaptureTest {
         const val OUT = "build/typographie"
     }
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    /** Échelle des fenêtres de dialogue remise à ×1,0 (configuration partagée dans la JVM). */
+    @org.junit.After fun resetDialogScale() = DialogFontScale.apply(rule.activity, 1f)
 
     /** Jour de confiance publié (source simulée), sans charger UsageTracker. */
     @get:Rule val trustedDay = com.pushblock.app.time.TrustedDayRule()
@@ -165,6 +168,8 @@ class TypographieCaptureTest {
         before()
         for (s in SCALES) {
             scale.floatValue = s
+            // Feuilles et boîtes de dialogue : leur fenêtre suit aussi l'échelle (sinon capturées à ×1,0 aux 4 échelles, 5b bis).
+            DialogFontScale.apply(rule.activity, s)
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(1_500, ignoreFrameDuration = true)
             captureScreenRoboImage("$OUT/$PHASE/${name}_x${sx(s)}.png")

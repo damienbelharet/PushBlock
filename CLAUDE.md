@@ -20,7 +20,8 @@ Deux applis sur le téléphone : `com.pushblock.app.debug` (« PushBlock DEV »,
 - Fin de tâche : mettre à jour `docs/STATE.md` en REMPLAÇANT ce qui est périmé (jamais empiler ; rester sous 150 lignes) et ajouter UNE ligne datée au journal de `docs/HISTORIQUE.md`. Mettre à jour `docs/DESIGN.md` si une règle de design a changé.
 - Toute modification après la dernière suite de tests oblige à recompiler les tests (compileDebugUnitTestKotlin --max-workers=1) avant d'annoncer une phase terminée.
 - Démarrage : si `git status` n'est pas propre, arrêt.
-- Fin de phase validée : commit en français toi-même. Jamais de push.
+- Commit en français à chaque ARRÊT (message terminé par "en attente de validation") et à la validation. Jamais de push.
+- Aucune ligne Co-Authored-By ni signature d'agent dans les commits.
 - `GEMINI.md` existe pour Antigravity (second agent) ; ne le modifie que sur demande.
 - Les entrées de `docs/STATE.md` mentionnent l'agent (Claude Code ou Antigravity).
 

@@ -17,7 +17,17 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import com.pushblock.app.home.AppRow
+import com.pushblock.app.home.HomeTiles
+import com.pushblock.app.home.HomeTilesInput
+import com.pushblock.app.ui.components.HomeTile
 import com.pushblock.app.ui.components.Appearance
 import com.pushblock.app.ui.components.GaugeMemory
 import com.pushblock.app.ui.components.GaugeShown
@@ -59,7 +69,7 @@ class Phase5bAccueilTest {
     /** Instagram, 15 min utilisées ; limite 20 min, + [bonusMin] gagnées. */
     private fun instagram(bonusMin: Long) = AppRow("com.instagram.android", "Instagram", 15 * min, (20 + bonusMin) * min, false, bonusMs = bonusMin * min)
 
-    private class Harness(app: AppRow) {
+    private class Harness(app: AppRow, val tile: Boolean = false) {
         val appearance = Appearance.session()
         val memory = Memory()
         var screen by mutableStateOf(0)
@@ -75,7 +85,14 @@ class Phase5bAccueilTest {
             PushBlockTheme {
                 ProvideAppearance(h.appearance, h.memory, h.hold) { a ->
                     LaunchedEffect(a) { a.tracker.reportCard(2, 2, true, a.now) }
-                    Box(androidx.compose.ui.Modifier.background(PbColors.Background)) { TimeLeftCard(listOf(h.app)) }
+                    Column(androidx.compose.ui.Modifier.background(PbColors.Background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Tuile d'appli du carrousel (posée, sans mémoire de jauge) : sa pastille suit l'animation de la barre de la carte.
+                        if (h.tile) {
+                            val input = HomeTilesInput(0L, 0L, 600, listOf(h.app), 0, 0, 0, 0, 0L)
+                            HomeTile(HomeTiles.blockedApp(input), androidx.compose.ui.Modifier.width(190.dp).height(64.dp).testTag("tuile_appli"))
+                        }
+                        TimeLeftCard(listOf(h.app))
+                    }
                 }
             }
         }
@@ -114,7 +131,7 @@ class Phase5bAccueilTest {
         val bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
         view.draw(android.graphics.Canvas(bmp))
         if (name != null) {
-            val dir = java.io.File("build/horloge/phase5b").also { it.mkdirs() }
+            val dir = java.io.File("build/horloge/phase5b_bis").also { it.mkdirs() }
             java.io.FileOutputStream(java.io.File(dir, "$name.png")).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
         return bmp
@@ -247,15 +264,104 @@ class Phase5bAccueilTest {
         repeat(20) { step(100); assertTrue(!gainedShown()) }
     }
 
-    @Test fun talkback_la_pastille_se_lit_minutes_gagnees() {
-        val h = Harness(instagram(20)).also { it.motion = false }
+    // ——— 5b bis (décisions de Damien du 09/12, relecture Antigravity) ———
+
+    private fun pills(): Int = rule.onAllNodesWithTagCount("bonus_pill")
+
+    /** Pastilles dans la tuile d'appli (arbre non fusionné, sous le nœud de la tuile). */
+    private fun tilePills(): Int = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("bonus_pill") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("tuile_appli")), useUnmergedTree = true)
+        .fetchSemanticsNodes().size
+
+    /** Phrases TalkBack contenant « gagnées » (arbre fusionné = ce que TalkBack lit), une entrée par occurrence. */
+    private fun spokenGains(): List<String> = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("lu") { true }).fetchSemanticsNodes()
+        .flatMap { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        .flatMap { d -> Regex("\\d+ minutes gagnées").findAll(d).map { it.value }.toList() }
+
+    /** Décision 2 : la pastille n'est visible QUE pendant l'animation (carte et tuile), avec la part teal ; ensuite, plus rien. */
+    @Test fun pastille_seulement_pendant_l_animation_carte_et_tuile() {
+        val h = Harness(instagram(0), tile = true)
+        start(h)
+        step(3_000)
+        assertEquals("aucune pastille sans supplément", 0, pills())
+        freeChallenge(h) { h.app = instagram(20) }
+        assertEquals("départ (barre d'avant, part teal nulle) : pas encore de pastille", 0, pills())
+        window("bis_1_depart_x1_3")
+        step(PbMotion.GaugeFill.toLong() + 50)
+        assertTrue(gainedShown())
+        assertEquals("pendant : pastille sur la carte ET la tuile", 2, pills())
+        assertEquals(1, tilePills())
+        window("bis_2_pendant_teal_x1_3")
+        step(PbMotion.BonusHold + PbMotion.BonusFade / 2L)
+        assertEquals("pendant le fondu : pastilles encore là", 2, pills())
+        window("bis_3_pendant_fondu_x1_3")
+        step(PbMotion.BonusFade / 2L + 100L)
+        assertTrue("fin grise", !gainedShown())
+        assertEquals("après : plus de pastille, ni carte ni tuile", 0, pills())
+        window("bis_4_apres_x1_3")
+        freeChallenge(h) {}
+        repeat(5) { step(100); assertEquals("retour suivant : pas de pastille", 0, pills()) }
+    }
+
+    /** Décision 2 : sans animation (supplément déjà là à la première apparition, « Supprimer les animations ») : pas de pastille du tout. */
+    @Test fun sans_animation_pas_de_pastille() {
+        val cascade = Harness(instagram(20), tile = true)
+        start(cascade)
+        repeat(30) { step(100); assertEquals("cascade : pas de pastille", 0, pills()) }
+    }
+
+    @Test fun animations_coupees_pas_de_pastille() {
+        val h = Harness(instagram(0), tile = true).also { it.motion = false }
         start(h)
         step(16)
-        val node = rule.onNode(hasContentDescription("20 minutes gagnées"), useUnmergedTree = true).fetchSemanticsNode()
-        assertEquals(listOf("20 minutes gagnées"), node.config.getOrNull(SemanticsProperties.ContentDescription))
+        freeChallenge(h) { h.app = instagram(20) }
+        repeat(20) { step(100); assertEquals(0, pills()) }
+        assertTrue("TalkBack suit l'affichage : ${spokenGains()}", spokenGains().isEmpty())
+    }
+
+    /** Décision 1 : appli bloquée = badge « Bloquée — défi requis » seul (comme la tuile), pas de pastille, aucune animation. */
+    @Test fun ligne_bloquee_badge_seul_sans_animation() {
+        val blocked = AppRow("com.instagram.android", "Instagram", 20 * min, 20 * min, true)
+        val h = Harness(blocked)
+        start(h)
+        step(3_000)
+        freeChallenge(h) { h.app = blocked.copy(thresholdMs = 25 * min, bonusMs = 5 * min) }
+        repeat(25) { step(100); assertEquals("pastille sur une ligne bloquée", 0, pills()); assertTrue("animation lancée", !gainedShown()) }
+        rule.onNode(androidx.compose.ui.test.hasText("Bloquée — défi requis"), useUnmergedTree = true).fetchSemanticsNode()
+        window("bis_5_ligne_bloquee_x1_3")
+        assertEquals("supplément noté vu (rien à rejouer au déblocage)", 5f * min, h.memory.values["bonus:com.instagram.android"]!!.number, 1f)
+    }
+
+    /** TalkBack : pendant l'animation, le supplément est lu UNE fois sur la tuile (avant : nœud fusionné + pastille = deux fois) et une fois sur la carte. */
+    @Test fun talkback_supplement_lu_une_fois() {
+        val h = Harness(instagram(0), tile = true)
+        start(h)
+        step(3_000)
+        freeChallenge(h) { h.app = instagram(20) }
+        step(PbMotion.GaugeFill.toLong() + 50)
+        // Nœud fusionné de la tuile (celui que TalkBack lit) : « Instagram : 25 min… ».
+        val tile = rule.onNode(hasContentDescription("Instagram :", substring = true)).fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" | ")
+        assertEquals("tuile : « $tile »", 1, Regex("minutes gagnées").findAll(tile).count())
+        assertEquals("carte + tuile : ${spokenGains()}", listOf("20 minutes gagnées", "20 minutes gagnées"), spokenGains())
         // Valeur lue = « restant / limite du jour ».
         val texts = rule.onAllNodes(androidx.compose.ui.test.hasText("min", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { t -> t.text }?.replace(com.pushblock.app.home.HomeLogic.NBSP, ' ') }
-        assertTrue("25 min et / 40 min : $texts", texts.contains("25 min") && texts.contains(" / 40 min"))
+        assertTrue("/ 40 min : $texts", texts.contains(" / 40 min"))
+        step(PbMotion.BonusHold + PbMotion.BonusFade + 100L)
+        assertTrue("après l'animation, plus rien n'est lu : ${spokenGains()}", spokenGains().isEmpty())
+    }
+
+    /** Rejeu : supplément arrivé animations coupées, puis animations réactivées dans la même session → rien n'est rejoué (mémoire mise à jour quand même). */
+    @Test fun pas_de_rejeu_apres_reactivation_des_animations() {
+        val h = settledWithoutBonus()
+        h.motion = false
+        step(100)
+        freeChallenge(h) { h.app = instagram(20) }
+        step(500)
+        h.motion = true
+        step(16)
+        repeat(25) { step(100); assertTrue("rejouée après réactivation", !gainedShown()); assertEquals(0, pills()) }
+        freeChallenge(h) {}
+        repeat(10) { step(100); assertTrue("rejouée au retour", !gainedShown()) }
     }
 }

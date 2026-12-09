@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -154,6 +155,8 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
     val seal = rememberUpdatedState(sealValue)
     val spin = rememberUpdatedState(18f * sealValue)
     val valueText = value?.text(shown.number.roundToInt()) ?: tile.value
+    // Pastille « +20 » : seulement pendant l'arrivée du supplément sur la barre de la carte (même opacité) ; TalkBack suit l'affichage.
+    val pillAlpha = if (tile.bonus != null && tile.bonusKey != null) LocalBonusPills.current?.alpha(tile.bonusKey) ?: 0f else 0f
     val background = animateColorAsState(palette.background, PbMotion.ColorSpring, label = "bg")
     val light = animateColorAsState(palette.gaugeLight, PbMotion.ColorSpring, label = "light")
     val shapeColor = animateColorAsState(if (rewarded) palette.icon else palette.capsule, PbMotion.ColorSpring, label = "shape")
@@ -173,7 +176,7 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
                     drawRect(light.value, size = size.copy(width = size.width * fill.value))
                 }
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "${tile.label} : ${tile.value}" + (tile.bonusSpoken?.let { ", $it" } ?: "")
+                    contentDescription = "${tile.label} : ${tile.value}" + (tile.bonusSpoken?.takeIf { pillAlpha > 0f }?.let { ", $it" } ?: "")
                     if (rewarded) stateDescription = "Objectif atteint"
                 }
                 .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it },
@@ -197,19 +200,18 @@ fun HomeTile(tile: TileUiState, modifier: Modifier = Modifier, disabled: Boolean
             Box(Modifier.fillMaxSize().padding(start = h * TEXT_X, end = h * 0.1f)) {
                 with(density) {
                     // Taille réglée sur le texte FINAL (le nombre qui défile ne la fait pas varier) ; le texte courant est dessiné à cette taille.
-                    if (tile.bonus == null) {
+                    if (pillAlpha <= 0f || tile.bonus == null) {
                         TileFitText(valueText, tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, h * VALUE_BASE, textWidth)
                     } else {
-                        // Pastille « +20 » du supplément (§17.6) après la valeur, sur sa ligne de base : même style que celle de la carte, plus petite (corps du
-                        // libellé de la tuile, même loi de taille que le reste de la tuile) ; la valeur s'ajuste dans la place qui reste.
+                        // Pastille « +20 » du supplément (§17.6) après la valeur, sur sa ligne de base, pendant l'animation seulement : même style que celle de la
+                        // carte, plus petite (corps du libellé de la tuile, même loi de taille que le reste de la tuile). La valeur garde la taille et la place de
+                        // l'état FINAL (sans pastille) : rien ne bouge quand la pastille s'efface. Muette pour TalkBack (la tuile la lit déjà, une seule fois).
                         val pillSize = (h * LABEL_SIZE).toSp()
-                        val measurer = rememberTextMeasurer()
-                        val pillW = measurer.measure(tile.bonus, TextStyle(fontFamily = com.pushblock.app.ui.theme.PbText.Label.fontFamily, fontSize = pillSize, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontFeatureSettings = TNUM), softWrap = false, maxLines = 1).size.width.toDp() + 16.dp
                         val gap = h * 0.08f
                         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().paddingFrom(FirstBaseline, before = h * VALUE_BASE)) {
-                            TileFitText(valueText, tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, null, textWidth - pillW - gap, Modifier.weight(1f, fill = false).alignByBaseline())
+                            TileFitText(valueText, tile.value, palette.value, (h * VALUE_SIZE).toSp(), HealthValue, null, textWidth, Modifier.alignByBaseline())
                             androidx.compose.foundation.layout.Spacer(Modifier.size(gap, 1.dp))
-                            BonusPill(tile.bonus, tile.bonusSpoken ?: tile.bonus, pillSize, Modifier.alignByBaseline())
+                            BonusPill(tile.bonus, null, pillSize, Modifier.alignByBaseline().graphicsLayer { alpha = pillAlpha })
                         }
                     }
                     // Libellé : même traitement (taille fixe réglée sur son texte, cadre = ligne réelle, plus de cadre d'auto-size trop haut).

@@ -1,0 +1,34 @@
+Phase 5b bis (horloge + série) — mesures du 09/12/2026, Claude Code. Tolérance ±5 %.
+Sources : captures JVM de ce dossier (Phase5bAccueilTest à ×1,3 horloge figée, Phase5bCaptureTest aux 4 échelles), mesures.tsv (boîtes de texte en px),
+script de lecture /tmp/.../mesure_pastille.py (couleur au centre de la part gagnée et pixel le plus teal de la pastille de la carte).
+
+1. Pastille = part teal (décision 2 du 09/12), carte à ×1,3
+   Image                      | Référence (jetons PbMotion)           | PushBlock                                   | Écart
+   bis_1 départ               | pas de pastille, part teal de largeur 0 | pas de pastille (0 nœud bonus_pill)          | 0
+   bis_2 teal (GaugeFill+50)  | pastille pleine, part teal pleine      | pastille #43DCD0, part teal #43DCD0          | 0
+   bis_3 mi-fondu             | même avancement de fondu               | part teal 0,856 · pastille 0,841 (vers fond) | 1,5 % (anticrénelage)
+   bis_4 après                | plus de pastille, barre uniforme       | 0 pastille (carte et tuile), piste grise     | 0
+   Avancement exact du fondu (Phase5bPurTest.pastille_pleine_puis_meme_fondu_que_le_teal) : opacité = 1 − Standard(t) sur BonusFade 600 ms, écart 0 à 1e-6.
+   Hauteur de la barre (y de la piste, px) : 579 / 579 / 579 / 579 sur les 4 images → la pastille ne déplace rien (hauteur nulle dans la ligne).
+
+2. Feuilles aux 4 échelles (fenêtre Dialog : échelle du système, NON linéaire d'Android 14+, comme le téléphone)
+   Texte (sp)                    | ×1,0 (px) | ×1,3       | ×1,5       | ×2,0       | Référence linéaire ×s
+   « Où mettre ton temps ? » 22  | 761 large | 869 (×1,14) | 942 (×1,24) | 1224 (×1,61) | ×1,3 / ×1,5 / ×2,0
+   « Instagram » 18              | 285 large | 338 (×1,19) | 383 (×1,34) | 477 (×1,67) |
+   « Défi libre » (titre)        | 307 large | 350 (×1,14) | 380 (×1,24) | 493 (×1,61) |
+   → Les 4 captures de chaque feuille sont différentes (empreintes SHA-256 contrôlées par Phase5bCaptureTest.assertScalesDiffer).
+   → Écart à la règle linéaire (−12 % à ×1,3, −20 % à ×2,0) : c'est la courbe non linéaire d'Android, celle du Pixel. Les écrans principaux des tests JVM
+     restent en linéaire (LocalDensity) : voir « à valider » dans STATE.md.
+
+3. « Où mettre ton temps ? » (AppPickerSheet)
+   Mesure                                  | Référence (DESIGN.md)        | PushBlock                                     | Écart
+   Écart colonne gauche / « N min restantes » ×1,0 | ≥ 12 dp = 42 px (xxhdpi) | 867 − 720 = 147 px (Instagram), côte à côte | conforme
+   ×1,3 / ×1,5 / ×2,0                       | pas de colonne écrasée        | « N min restantes » sous la colonne, à 4 dp  | conforme
+   Nom d'appli                              | une ligne, points de suspension | « Instagram » entier aux 4 échelles (0 drapeau) | 0
+
+4. Captures comparées au pixel à une suite de eca520e (worktree, même machine) : 830 identiques, 39 différentes, toutes attendues :
+   horloge/phase5b carte_temps_restant ×4 (plus de pastille, ligne bloquée = badge seul), tuile_appli ×4 (plus de pastille), choix_appli ×4 (mise en page),
+   feuille_defi_libre ×1,3/×1,5/×2,0 (échelle) ; typographie/apres boite_joker, boite_page_accueil, choix_appli_feuille, defi_libre_feuille,
+   defi_libre_feuille_plafond, reglages_info à ×1,3/×1,5/×2,0 (fenêtre de dialogue à l'échelle) + leurs 6 planches.
+   Séries identiques entre échelles restantes : tuile_appli (tuile en dp fixes, connu) ; docs/ref/levelup kf_* et mouvement/phase3 module_* / tuiles_*
+   (pas de fenêtre Dialog : premières images sans texte, tuiles en dp fixes).

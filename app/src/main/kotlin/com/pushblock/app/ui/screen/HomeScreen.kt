@@ -17,6 +17,8 @@ import com.pushblock.app.xp.XpSurface
 import com.pushblock.app.xp.XpRepository
 import com.pushblock.app.xp.XpState
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Constraints
 import com.pushblock.app.ui.components.LevelBadgeDims
 import com.pushblock.app.ui.components.shapeScale
@@ -478,7 +480,8 @@ internal fun TimeLeftCard(apps: List<AppRow>, cardIndex: Int = 2) {
     PbCard(Modifier.fillMaxWidth().revealCard(cardIndex, cardIndex)) {
         Text("Temps restant", style = PbText.Label, fontWeight = FontWeight.Medium, color = PbColors.TextPrimary)
         // Une ligne après l'autre ([PbMotion.Stagger], ordre de lecture).
-        apps.forEachIndexed { i, app -> TimeLeftRow(app, appearance.reveal(cardIndex, HomeCascade.staggerOffset(i))) }
+        // Clé = paquet : l'état d'une ligne (jauge, arrivée du supplément) suit SON appli si la liste change d'ordre.
+        apps.forEachIndexed { i, app -> androidx.compose.runtime.key(app.pkg) { TimeLeftRow(app, appearance.reveal(cardIndex, HomeCascade.staggerOffset(i))) } }
     }
 }
 
@@ -492,15 +495,28 @@ private fun TimeLeftRow(app: AppRow, reveal: Reveal) {
     val p = reveal.p(PbMotion.GaugeFill, PbMotion.Decelerate)
     val shown = rememberGauge(if (app.jokerActive) "joker:${app.pkg}" else "row:${app.pkg}", if (app.jokerActive) app.jokerFraction else app.fraction, remaining.toFloat(), p)
     // Supplément du défi libre arrivé depuis le dernier affichage : la base se resserre, la part gagnée s'allume en teal puis passe au gris (une fois).
-    val growth = rememberBonusGrowth("bonus:${app.pkg}", app.bonusMs, app.thresholdMs, app.fraction, remaining.toFloat(), p >= 1f, shown)
-    if (app.bonusMs >= 60_000L && !app.jokerActive) {
-        BonusTimeLeftRow(app, remaining, growth?.number ?: shown.number, growth?.fill ?: shown.fraction, growth)
-        return
-    }
+    // Appli bloquée ou sous joker : aucune animation (le supplément est seulement noté vu).
+    val growth = rememberBonusGrowth(
+        "bonus:${app.pkg}", app.bonusMs, app.thresholdMs, app.fraction, remaining.toFloat(), p >= 1f, shown, animate = !app.blocked && !app.jokerActive,
+    )
+    // Pastille « +20 min » : SEULEMENT pendant l'animation (5b bis, 09/12), même opacité que la part teal ; ensuite, plus rien (ni TalkBack).
+    val pill = growth?.pill ?: 0f
     Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Nom d'appli : points de suspension acceptés ; le texte sémantique (TalkBack) reste le nom complet.
-            Text(app.label, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            // Nom d'appli : points de suspension acceptés ; le texte sémantique (TalkBack) reste le nom complet. La pastille vient juste après le nom ; la
+            // mise en page (hauteur, place de la valeur) est celle de l'état FINAL sans pastille : elle n'ajoute aucune hauteur (voir [BonusPillNoHeight]).
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    app.label, style = PbText.Label, color = PbColors.TextPrimary, modifier = Modifier.weight(1f, fill = false), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                if (pill > 0f) {
+                    BonusPill(
+                        HomeLogic.bonusLabel(app.bonusMs), HomeLogic.bonusSpoken(app.bonusMs), PbText.Label.fontSize,
+                        Modifier.padding(horizontal = 8.dp).then(BonusPillNoHeight).graphicsLayer { alpha = pill },
+                    )
+                }
+            }
             if (app.jokerActive) {
                 Text(
                     "Joker · ${HomeLogic.clock(app.jokerLeftMs)}", style = tnumStyle(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
@@ -512,67 +528,28 @@ private fun TimeLeftRow(app: AppRow, reveal: Reveal) {
                 // Format unique des durées (durationLabel) ; mise en page sur le texte FINAL (le « / seuil » ne bouge pas) ; TalkBack lit la valeur FINALE.
                 val numberStyle = tnumStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = PbColors.TextPrimary).toSpanStyle()
                 fun minutesText(n: Int) = androidx.compose.ui.text.AnnotatedString(HomeLogic.durationLabel(n * 60_000L), numberStyle)
-                StableText(minutesText(shown.number.roundToInt()), minutesText(remaining))
+                StableText(minutesText((growth?.number ?: shown.number).roundToInt()), minutesText(remaining))
                 Text(
                     " / ${HomeLogic.durationLabel(app.thresholdMs / 60_000L * 60_000L)}", style = tnumStyle(), fontSize = 14.sp, color = PbColors.TextSecondary,
                     maxLines = 1, softWrap = false,
                 )
             }
         }
-        if (app.jokerActive) PbProgressBar(shown.fraction, PbColors.AccentBlue, Modifier.padding(top = 6.dp))
-        else if (!app.blocked) PbProgressBar(shown.fraction, usageColor(app.level), Modifier.padding(top = 6.dp))
+        when {
+            app.jokerActive -> PbProgressBar(shown.fraction, PbColors.AccentBlue, Modifier.padding(top = 6.dp))
+            app.blocked -> Unit
+            // Arrivée du supplément (§17.6) : base qui se resserre, part gagnée teal puis grise.
+            growth != null -> PbProgressBar(growth.fill, usageColor(app.level), Modifier.padding(top = 6.dp), gainedFrom = growth.base, gained = growth.gained)
+            else -> PbProgressBar(shown.fraction, usageColor(app.level), Modifier.padding(top = 6.dp))
+        }
     }
 }
 
 /**
- * Ligne d'une appli qui a un supplément du jour (§17.6, maquette du 19/11) : nom, pastille teal « +20 min » juste après, et « 35 min / 40 min » (restant / limite
- * du jour) à droite ; si les trois ne tiennent pas sur une ligne (grandes polices), la valeur passe sur une deuxième ligne, à droite. Barre : [growth] pendant
- * l'arrivée du supplément (base qui se resserre, part gagnée teal puis grise), sinon barre normale sur la limite du jour.
+ * La pastille, passagère, ne compte pas dans la hauteur de la ligne (hauteur 0, dessinée centrée sur sa place) : rien ne bouge verticalement quand elle
+ * apparaît ou disparaît.
  */
-@Composable
-private fun BonusTimeLeftRow(app: AppRow, remaining: Int, shownNumber: Float, shownFraction: Float, growth: com.pushblock.app.mouvement.BonusBarFrame?) {
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        val gap = 8.dp
-        androidx.compose.ui.layout.Layout(
-            content = {
-                Text(app.label, style = PbText.Label, color = PbColors.TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                BonusPill(HomeLogic.bonusLabel(app.bonusMs), HomeLogic.bonusSpoken(app.bonusMs), PbText.Label.fontSize)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (app.blocked) {
-                        PbBadge("Bloquée — défi requis", BadgeKind.ERROR)
-                    } else {
-                        val numberStyle = tnumStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = PbColors.TextPrimary).toSpanStyle()
-                        fun minutesText(n: Int) = androidx.compose.ui.text.AnnotatedString(HomeLogic.durationLabel(n * 60_000L), numberStyle)
-                        StableText(minutesText(shownNumber.roundToInt()), minutesText(remaining))
-                        Text(
-                            " / ${HomeLogic.durationLabel(app.thresholdMs / 60_000L * 60_000L)}", style = tnumStyle(), fontSize = 14.sp, color = PbColors.TextSecondary,
-                            maxLines = 1, softWrap = false,
-                        )
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth().testTag("time_left_row_bonus"),
-        ) { measurables, constraints ->
-            val w = constraints.maxWidth
-            val gapPx = gap.roundToPx()
-            val free = constraints.copy(minWidth = 0, minHeight = 0)
-            val value = measurables[2].measure(free)
-            val pill = measurables[1].measure(free)
-            val oneLine = measurables[0].maxIntrinsicWidth(Int.MAX_VALUE / 2) + gapPx + pill.width + gapPx + value.width <= w
-            val nameMax = (if (oneLine) w - value.width - gapPx else w) - pill.width - gapPx
-            val name = measurables[0].measure(free.copy(maxWidth = nameMax.coerceAtLeast(0)))
-            val firstH = maxOf(name.height, pill.height, if (oneLine) value.height else 0)
-            val lineGap = 4.dp.roundToPx()
-            val height = if (oneLine) firstH else firstH + lineGap + value.height
-            layout(w, height) {
-                name.placeRelative(0, (firstH - name.height) / 2)
-                pill.placeRelative(name.width + gapPx, (firstH - pill.height) / 2)
-                if (oneLine) value.placeRelative(w - value.width, (firstH - value.height) / 2) else value.placeRelative(w - value.width, firstH + lineGap)
-            }
-        }
-        if (!app.blocked) {
-            if (growth != null) PbProgressBar(growth.fill, usageColor(app.level), Modifier.padding(top = 6.dp), gainedFrom = growth.base, gained = growth.gained)
-            else PbProgressBar(shownFraction, usageColor(app.level), Modifier.padding(top = 6.dp))
-        }
-    }
+private val BonusPillNoHeight = Modifier.layout { measurable, constraints ->
+    val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(p.width, 0) { p.placeRelative(0, -p.height / 2) }
 }

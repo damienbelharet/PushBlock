@@ -59,6 +59,20 @@ class Phase5bPurTest {
         assertEquals(PbMotion.GaugeFill + PbMotion.BonusHold + PbMotion.BonusFade, growth.totalMs)
     }
 
+    /** 5b bis (décision du 09/12) : la pastille suit la part teal (pleine dès le départ, même fondu BonusFade, absente à la fin). */
+    @Test fun pastille_pleine_puis_meme_fondu_que_le_teal() {
+        val fadeStart = 1_000L + PbMotion.GaugeFill + PbMotion.BonusHold
+        assertEquals("départ", 1f, growth.at(1_000L).pill, 0f)
+        assertEquals("fin de la croissance", 1f, growth.at(1_000L + PbMotion.GaugeFill).pill, 0f)
+        assertEquals("début du fondu", 1f, growth.at(fadeStart).pill, 0f)
+        for (k in 1..9) {
+            val t = fadeStart + PbMotion.BonusFade * k / 10
+            val q = PbMotion.progress(t, fadeStart, PbMotion.BonusFade, PbMotion.Standard)
+            assertEquals("même fondu que le teal à ${k * 10} %", 1f - q, growth.at(t).pill, 1e-6f)
+        }
+        assertEquals("fin : plus de pastille", 0f, growth.at(1_000L + growth.totalMs).pill, 0f)
+    }
+
     @Test fun meme_instant_meme_image() {
         for (t in listOf(0L, 1_000L, 1_400L, 2_100L, 2_500L, 9_999L)) assertEquals(growth.at(t), growth.at(t))
     }

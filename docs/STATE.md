@@ -1,6 +1,6 @@
 # PushBlock — état d'aujourd'hui (09/12/2026)
 
-- **09/12/2026 — Claude Code** : second agent Antigravity mis en place (`GEMINI.md` : relecteur sans écriture, codeur limité à l'interface). `CLAUDE.md` : `git status` propre au démarrage, commit en français en fin de phase validée (jamais de push). Docs seulement, aucun code. Le chantier horloge + série (5b en attente de validation) est inchangé.
+- **09/12/2026 — Claude Code** : phase **5b bis** codée (décisions de Damien et relecture Antigravity du 09/12), EN ATTENTE DE VALIDATION. Voir « Chantier en cours ». `.claude/settings.json` sans signature d'agent ; `CLAUDE.md` : commit à chaque ARRÊT (« en attente de validation ») et à la validation, aucune ligne Co-Authored-By.
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
@@ -58,7 +58,13 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - **Hors périmètre, demandé par Damien** : course de `XpRepository.flush` (`toList()` → `ArrayIndexOutOfBoundsException` si une écriture se termine pendant la copie ; vue dans la suite de référence de `447aa67`) corrigée par `ArrayList(writes)` ; `horloge/XpFlushCourseTest.kt` rouge sur le code de `447aa67`, vert après.
   - Tests : `horloge/Phase5bPurTest.kt`, `Phase5bAccueilTest.kt` (horloge figée : départ, teal, fondu, fin grise, retenue, pas rejouée, cascade, animations coupées, TalkBack, usage nul), `Phase5bCaptureTest.kt` (4 échelles, 0 texte coupé ou chevauchant), `XpFlushCourseTest.kt` ; 4 sabotages détectés. `ResultScreenTest.spokenSentenceUsesFinalValues` changé de sens (nouvelle ligne).
   - Téléphone 21/11 : 2 défis libres. Essai 1 : chiffre qui sautait une image à la valeur finale (« 20 → 25 → 20 → 23 ») → corrigé (départ capté à la composition), test vu rouge ; essai 2 : conforme. Délai écran de fin 150 / 151 ms. `docs/ref/horloge/phase5b/` (captures, `mesures_5b.txt`, `telephone/`).
-- **Prochaine étape : validation de la 5b par Damien, puis phase 6 (téléphone).**
+- **Phase 5b bis codée le 09/12 par Claude Code, EN ATTENTE DE VALIDATION** (références `docs/ref/horloge/phase5b_bis/`, `mesures_5b_bis.txt`) :
+  - Décisions de Damien : ligne bloquée = badge seul, aucune animation ; pastille SEULEMENT pendant l'animation de la barre (carte et tuile, même fondu que la part teal, `BonusBarFrame.pill`, `BonusPills` partagé par `ProvideAppearance`), sans hauteur dans la ligne ; sans animation, pas de pastille ; TalkBack suit. `BonusTimeLeftRow` supprimé (une seule ligne). DESIGN.md à jour (dont Q44 au lieu de « l'appli la plus utilisée reçoit le temps »).
+  - Relecture : supplément lu une fois sur la tuile ; `key(app.pkg)` et clés de `rememberBonusGrowth` ; supplément noté vu même animations coupées (`LocalBonusMemory`) ; `XpRepository.writes` `@VisibleForTesting internal var` (plus d'`Unsafe`), `io` en LAZY ; waiter annulé dans `XpFlushCourseTest`.
+  - **Feuilles capturées à ×1,0 aux 4 échelles (bloquant)** : la fenêtre Dialog ignorait `LocalDensity`. `typographie/DialogFontScale` (configuration de l'activité transmise aux fenêtres de dialogue) dans `TypographieCaptureTest` et `Phase5bCaptureTest` ; empreintes contrôlées. Le vrai ×2,0 a montré « Où mettre ton temps ? » écrasée : « N min restantes » passe sous la colonne quand elles ne tiennent pas côte à côte (≥ 12 dp sinon), nom en points de suspension. 6 séries `docs/ref/typographie/apres` (+ planches) remplacées.
+  - Tests vus rouges avant correction (7, bonne assertion) : `Phase5bAccueilTest` (pastille pendant seulement, sans animation, animations coupées, ligne bloquée, TalkBack une fois, pas de rejeu) et `XpFlushCourseTest.une_ecriture_est_suivie_avant_de_s_executer` (LAZY).
+  - **À valider** : (1) à ×1,3 « N min restantes » passe déjà sous l'aperçu « Limite du jour : 40 min → 1 h » ; (2) les fenêtres de dialogue sont capturées avec l'échelle NON linéaire d'Android (comme le Pixel : ×1,14 sur un titre de 22 sp à ×1,3), les écrans principaux des tests restent linéaires ; (3) aux grandes polices, le nom peut prendre des points de suspension pendant que la pastille est là.
+- **Prochaine étape : validation de la 5b (et 5b bis) par Damien, puis phase 6 (téléphone).**
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -67,8 +73,8 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Rappel : les barres et chiffres d'XP partent de la dernière valeur vue (persistée) ; tout le reste part de 0 (Accueil : seulement à la première apparition de la session).
 
 ## Branche et tests
-- Branche `ui-5c`. Pas de commit par Claude.
-- Dernière suite complète : **1 324 tests, 0 échec, 0 ignoré** (21/11/2026, phase 5b, 5 min 32 s ; mémoire disponible minimale 1 936 Mo, pic du processus de test 1 971 Mo ; Firefox et Discord fermés : avec eux, le garde-fou a coupé un premier lancement sous 1 000 Mo). Toujours via `/suite-tests`, avec `--rerun` (sinon Gradle reprend les résultats en cache sans produire de capture). Captures comparées au pixel à une suite de `447aa67` (lancée dans le dépôt avant toute modification) : 778 identiques sur 894, 116 différences toutes attendues (écran de fin 107, feuille du défi libre 5, `reglages_info` 4 connues) ; rapport `docs/ref/horloge/phase5b/mesures_5b.txt`. `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
+- Branche `ui-5c`. Commit en français par l'agent à chaque ARRÊT et à la validation, jamais de push.
+- Dernière suite complète : **1 331 tests, 0 échec, 0 ignoré** (09/12/2026, phase 5b bis, 9 min 16 s compilation comprise ; mémoire disponible minimale 2 044 Mo, pic du processus de test 1 782 Mo). Toujours via `/suite-tests`, avec `--rerun`. Captures comparées au pixel à une suite de `eca520e` (worktree) : 830 identiques, 39 différences toutes attendues (`mesures_5b_bis.txt`). `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
 
