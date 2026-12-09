@@ -5,6 +5,10 @@
     "pr": ""
   },
   "permissions": {
+    "allow": [
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ],
     "deny": [
       "Bash(sed -i:*)",
       "Bash(perl -i:*)",
