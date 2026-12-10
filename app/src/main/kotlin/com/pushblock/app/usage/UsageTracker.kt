@@ -438,7 +438,7 @@ object UsageTracker {
 
     fun onKeyguardChanged(locked: Boolean) = mutate { timer.onKeyguardChanged(locked, it) }
 
-    /** Relit l'état réel de l'écran et du keyguard (jamais figé : appelé à chaque événement, SCREEN_ON, USER_PRESENT et tick). */
+    /** Relit l'état réel de l'écran et du keyguard (jamais figé : appelé à chaque événement, SCREEN_ON, USER_PRESENT). */
     fun onSystemState(interactive: Boolean, locked: Boolean) = mutate { timer.onSystemState(interactive, locked, it) }
 
     /**
@@ -447,11 +447,6 @@ object UsageTracker {
      */
     fun serviceTick(interactive: Boolean, locked: Boolean) = mutate {
         timer.onSystemState(interactive, locked, it)
-        timer.onTick(it)?.let { v -> record(timer.state().foregroundPackage, null, v) }
-    }
-
-    /** Tick d'une seconde envoyé par le service tant que [UsageState.counting] est vrai. */
-    fun tick() = mutate {
         timer.onTick(it)?.let { v -> record(timer.state().foregroundPackage, null, v) }
     }
 

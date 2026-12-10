@@ -425,6 +425,8 @@ object XpRepository {
     /** Tests : vide le journal Room du test en cours (hors du fil principal : Room l'interdit). */
     @androidx.annotation.VisibleForTesting
     internal suspend fun clearLedgerForTest(ctx: Context) {
+        // Pas de fichier, rien à vider : inutile d'ouvrir (et de créer) une base.
+        if (!ctx.getDatabasePath(DB_NAME).exists()) return
         val db = database(ctx)
         kotlinx.coroutines.withContext(Dispatchers.IO) { db.clearAllTables() }
     }
