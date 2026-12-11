@@ -87,7 +87,13 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - **Écart** : 11/12, 2 356 ms hors surveillance au lieu de 0 : processus DEV tué par Android à 02:18:05 (exit-info SIGNALED, status 9 ; `profileInstalled` écrit à la même minute : optimisation de nuit probable, non prouvée). ≤ 15 min, jour non raté.
   - Non vérifiable : heure de la confirmation et heure de clôture du 10/12 (tampon logcat écrasé). Un seul défi libre dans les données, aucun le 11/12.
   - **12/12 — Claude Code, compléments** : clôture du 10/12 non horodatée dans les données (jour raté : ni `day_valid` ni `day_goal`), mais aucun temps d'après minuit sur le 10/12 (somme horaire = total) ; moment de la confirmation absent (`confirmed_from` écrit seulement en fin de jour provisoire, ancre sans historique) ; série 2 = règle `DayVerdict.counts` (aujourd'hui compris, Q7), pas un écart ; XP : maximum publié 1 385 = 1 315 + 70 ; DEV exemptée de Doze (l'arrêt de 02:18 n'en vient pas) ; commit laissé à Damien (refusé par la vérification automatique).
-- **Prochaine étape : partie B (après « go B » de Damien)** : `installDebug` de `b201400`, puis mesure Q31 `ClockProbe` (≥ 2 résumés de 300 lectures) comparée à `mesures_6a.txt`.
+- **Mesure Q31 sur le téléphone FAITE le 12/12 (Claude Code), EN ATTENTE DE VALIDATION** (`docs/ref/horloge/phase6/mesures_q31.txt`) :
+  - installation de `b201400` à 00:16:57, service lié ; 2 lots de 300 `read()` pendant l'usage d'Instagram.
+  - Tick : 1 `read()` au lieu de 2, 99ᵉ centile 2,017 ms (3,405 en 6a, −41 % ; seuil de 2 ms dépassé de 0,017 ms).
+  - `read()` : 99ᵉ centile 1,812 ms (1,558 en 6a) ; max 20,553 ms dans le lot qui suit l'installation ; lot 2 : 0,879 / 1,514 ms.
+  - `read()`/s : ticks ≈ 0,8 /s (≈ 2 avant), total 1,31 /s avec 170 événements.
+  - Écart avec le texte du §18.3 : un changement de fenêtre fait 2 `read()` (relecture d'état + changement d'appli au premier plan), conforme au code.
+- **Prochaine étape : partie C (après validation de la mesure par Damien)** : chantier horloge + série TERMINÉ, déplacé dans « Chantiers terminés ».
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -121,7 +127,6 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Blocage optionnel de la page de réglages d'accessibilité (empêcher de désactiver le service).
 - Exercices SQUAT et GAINAGE (prévus dans `journey/Exercise.kt`, non implémentés).
 - Chantier « grandes polices » (×1,5 / ×2,0) : défauts relevés et pistes dans `docs/AUDIT_grandes_polices.md` (nuit du 09/12).
-- Horloge (Q31) : mesurer sur le téléphone l'effet de l'optimisation de la nuit du 09/12 (après la fin de la 6b (b), avec le panneau « Horloge » / `ClockProbe`).
 
 ## Procédure de release (résumé)
 1. Clé : `keytool -genkeypair -v -keystore ~/pushblock-release.jks -alias pushblock -keyalg RSA -keysize 2048 -validity 10000` (une seule fois, à sauvegarder hors du dépôt : sans elle, plus de mise à jour par-dessus).

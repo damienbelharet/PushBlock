@@ -1,0 +1,42 @@
+Mesure Q31 après l'optimisation de la nuit du 09/12 (BOOT_COUNT lu une fois par processus, un seul read() par tick,
+UsageTracker.serviceTick). Pixel 8 Pro, Android 17, police ×1,3 lue (font_scale 1.3), 120 Hz = 8,33 ms par image.
+12/12/2026, Claude Code. Code installé : b201400 (installDebug à 00:16:57, HEAD d13b99c = b201400 + docs seulement).
+Service lié 10 s après l'installation et à la fin (« Bound services », « Crashed services » vide).
+Source : telephone/logcat_q31_apres.txt (adb logcat -s PushBlockHorloge, processus 30292), 2 lots de 300 read() :
+lot 1 00:16:58 → 00:20:36, lot 2 00:20:36 → 00:24:35. Damien utilise Instagram (comptage) et ferme des applis.
+Référence : mesures_6a.txt (09/12, avant l'optimisation, 1 lot de 300 read()).
+
+| Mesure                     | 6a (référence) | Q31 lot 1 | Q31 lot 2 | Q31 cumul 600 | Écart cumul / 6a  | Seuil Q31 |
+|----------------------------|----------------|-----------|-----------|---------------|-------------------|-----------|
+| read() médiane             | 0,326 ms       | 0,203     | 0,175     | 0,195 ms      | −40 %             | —         |
+| read() 99e centile         | 1,558 ms       | 2,064     | 0,879     | 1,812 ms      | +16 %             | ≤ 1 ms : DÉPASSÉ |
+| read() maximum             | 14,318 ms      | 20,553    | 1,514     | 20,553 ms     | +44 % (≈ 2,5 images) | —      |
+| tick : read() par tick     | 2              | ≤ 1       | ≤ 1       | ≤ 1           | −50 %             | —         |
+| tick médiane               | 0,779 ms       | 0,281     | —         | 0,271 ms      | −65 %             | —         |
+| tick 99e centile           | 3,405 ms       | 2,852     | —         | 2,017 ms      | −41 %             | ≤ 2 ms : DÉPASSÉ de 0,017 ms (+0,9 %) |
+| tick maximum               | 14,875 ms      | 20,553    | —         | 20,553 ms     | +38 %             | —         |
+| événement méd. / 99e / max | 0,252 / 1,267 / 1,267 ms | 0,134 / 2,162 / 2,162 | — | 0,124 / 1,274 / 2,162 ms | 99e +0,6 % | — |
+| événement : read() par événement | 1      | ≤ 2       | —         | ≤ 2           | voir constat 3    | —         |
+| read() par seconde (lot)   | 0,85 /s (≈ 2 /s pendant le comptage) | 1,37 /s | 1,25 /s | 1,31 /s | voir constat 2 | — |
+| thread principal           | 298 / 300      | 298 / 300 | 300 / 300 | 598 / 600     | —                 | —         |
+| nombre de ticks / événements | 114 / 47     | 178 / 86  | —         | 352 / 170     | —                 | —         |
+(Le résumé par groupe n'est écrit qu'en cumul : les colonnes « lot 1 » des groupes sont le cumul après 300 lectures.)
+
+Constats :
+1. Tick : un seul read() par tick (≤ 1 read() sur 352 ticks, attendu). Le tick coûte 41 % de moins au 99e centile et 65 % de moins
+   en médiane. Le seuil de 2 ms est encore dépassé de 0,017 ms.
+2. read() par seconde : 352 ticks en 457 s, soit 0,77 tick/s, donc ≈ 0,8 read()/s pour les ticks au lieu de ≈ 2 avant (2 par tick).
+   Au total 1,31 read()/s : les 170 événements ajoutent 248 read() (0,54 /s). L'usage de cette séance déclenche beaucoup plus
+   d'événements qu'en 6a (170 au lieu de 47 : changements d'appli demandés), donc le total par seconde ne se compare pas directement.
+   « ≈ 1 au lieu de ≈ 2 » : vrai pour les ticks, pas pour le total de la séance.
+3. Événements : jusqu'à 2 read() par événement (« ≤ 2 » du résumé = maximum d'un groupe, ReadCost.kt:26), 248 read() pour
+   170 événements. Le code le fait (PushBlockAccessibilityService.kt:114-128) :
+   - un TYPE_WINDOW_STATE_CHANGED fait 2 read() : refreshSystemState(), puis UsageTracker.onForegroundChanged ;
+   - un TYPE_WINDOWS_CHANGED en fait 1 (sortie après le filtre) ;
+   - ici, 78 événements à 2 read() et 92 à 1.
+   ÉCART avec le TEXTE du §18.3, qui ne comptait qu'un read() par événement (la relecture d'état). Conforme au code, et hors du
+   périmètre de l'optimisation Q31 (le tick seulement). Aucun code changé.
+4. Coût d'un read() : l'optimisation réduit le NOMBRE de lectures, pas le coût de chacune. 99e centile toujours au-dessus de 1 ms
+   (1,812 ms en cumul ; 0,879 ms sur le lot 2) ; maximum 20,553 ms dans le lot 1, qui commence juste après l'installation
+   (démarrage du processus, chargement). Le lot 2, en régime établi, reste sous 1 ms au 99e centile et à 1,5 ms au maximum.
+   Q31 a été acceptée par Damien le 09/12 malgré le seuil dépassé.
