@@ -1,0 +1,50 @@
+Phase 6b (b) — lecture des deux jours d'usage normal, Pixel 8 Pro (Android 17, police ×1,3 lue), 12/12/2026 00:03, Claude Code.
+Lecture seule par run-as (copie des DataStore usage / stats / journey / day_limits / settings / home et de xp.db + WAL),
+dumpsys activity exit-info, ps. Aucune installation, aucun tap, aucun réglage touché.
+Faits (Damien) : redémarrage le 10/12 vers 10 h 05 ; défis libres le 10/12 ; usage normal ; téléphone allumé aux minuits 10→11 et 11→12.
+Jours : 20796 = 09/12, 20797 = 10/12, 20798 = 11/12, 20799 = 12/12. Lecture faite 3 min après le minuit 11→12.
+
+Logcat : le tampon (256 Kio) commence le 12/12 à 00:01:22 ; aucun repère PushBlockHorloge (ni redémarrage, ni confirmation,
+ni changement de jour). Tout ce qui suit vient des données.
+
+| Point vérifié | Attendu | Lu | Conforme ? |
+|---|---|---|---|
+| Redémarrage du 10/12 reconnu | BOOT_COUNT nouveau, ancre sur ce démarrage | settings boot_count = 100 (99 pendant la séance a) ; ancre bootCount = 100 ; ancre wall − elapsed = démarrage le 10/12 à 10:05:50 ; watch = 100:… | oui |
+| Confirmation de l'heure après le redémarrage | quand et par quoi (réseau ou ±2 min) | ancre : unconfirmed = 0, networkConfirmed = 1 (confirmée par le réseau dans ce démarrage) ; HEURE de la confirmation NON LISIBLE : repère logcat écrasé | partiel : « par quoi » oui, « quand » non vérifiable |
+| Aucun jour provisoire restant | ni provisional_days ni provisional_limits ; ancre provisional = 0 | stats : seulement days, gaps_known_from = 20777, crossed = 20785-20785:non ; ancre provisional = 0 | oui |
+| Correction cohérente | aucune CORRECTION (pas de jour provisoire) | ni correction_done ni confirmed_from dans stats ; aucune entrée correction: / repair: dans xp.db | oui |
+| Aucun jour sauté, un jour à la fois | crossed inchangé ; lignes 10/12, 11/12, 12/12 | crossed inchangé depuis le 28/11 ; lignes 20797, 20798, 20799 présentes | oui |
+| 10/12 clos avec SES limites | frozen = limites du 10/12 | frozen 10800000|50|0|Instagram=1200000 (3 h d'écran, objectif 50, Instagram 20 min) = réglages | oui |
+| 10/12 clos au vrai minuit | changement de jour à 00:00 | non horodaté (jour raté : pas d'entrée day_valid ; logcat écrasé) ; ligne 11/12 commence à 8 h, rien d'anormal | non vérifiable |
+| 10/12 verdict | cohérent avec l'usage | validated = 0 (RATÉ) : Instagram 1 206 645 ms ≤ limite du jour 1 500 000 (20 min + 5 min), mais 2 jokers et 1 défi de blocage (bloqué vers 8 h, Instagram@8 = 1 200 590 ms) | oui |
+| 11/12 clos avec SES limites | frozen = limites du 11/12 | frozen 10800000|50|1|Instagram=1200000 | oui |
+| 11/12 clos au vrai minuit | day_valid au minuit 11→12 | xp.db day_valid:2026-12-11 à 12/12 00:00:04 | oui |
+| 11/12 verdict | cohérent avec l'usage | validated = 1 (VALIDÉ) : Instagram 937 995 ms < 1 200 000, 0 joker, 0 défi de blocage | oui |
+| Série | +1 par jour validé, remise à 0 sur un raté | 09/12 raté, 10/12 raté, 11/12 validé → série 1 + aujourd'hui en cours = 2 (Q7) ; journey streak_seen = 2 ; record 5 (home best_streak) | oui |
+| Défis libres | ceux faits par Damien | 10/12 : 1 défi libre (1,10,5 : 10 pompes, 5 min), à 22:37:58, après le défi de blocage de 22:37:24 (appli débloquée, Q43 a) ; 11/12 : aucun défi libre | oui (1 seul défi libre, aucun le 11/12) |
+| freeBonus | supplément sur l'appli choisie, = freeMinutes | 10/12 : freeBonus Instagram = 300 000 ms (5 min) = freeMinutes 5 ; 11/12 : aucun | oui |
+| free_pending | vide | clé absente de stats | oui |
+| Plafond (temps gagné du jour) | ≤ 30 min ; remis à 0 au minuit | 10/12 : 5 min gagnées ; 12/12 : usage.free_credit_ms = 0 | oui |
+| Remise à 0 au minuit 11→12 | cumuls, jokers, défis, plafond | usage (12/12 00:03) : day_epoch 20799, Instagram 0, emergency_left 2/2, challenges_today 0, free_credit_ms 0 ; day_limits.day 20799 | oui |
+| xp.db = défis faits | 1 entrée par défi le bon jour | pushups:1796938644648 jour 20797 pushups_block 20 XP (10 pompes) ; pushups:1796938678170 jour 20797 pushups_free 20 XP (10 pompes) ; day_valid:2026-12-11 jour 20798 30 XP ; rien d'autre depuis la séance a | oui |
+| XP jamais en baisse | xp_published_max = somme du journal, ≥ valeur de la séance a | journal 52 entrées, somme 1 385 ; xp_published_max = 1 385 ; séance a : 49 entrées, 1 315 ; aucune entrée négative | oui |
+| Redémarrage : pas compté comme coupure (Q4, Q41, §18.3) | unmonitoredMs du 10/12 = 0 | ligne 20797 : 14e champ vide (0 ms) | oui |
+| Nuits téléphone allumé : unmonitoredMs | 0 ms (§18.3) | 11/12 : 2 356 ms. Cause : processus PushBlock DEV tué par Android le 11/12 à 02:18:05 (exit-info : SIGNALED, status 9, sans description ; nouveau processus 12165 lancé à 02:18:03, fichier profileInstalled écrit à 02:18) ; la release com.pushblock.app relancée aussi à 02:33 | ÉCART (2,4 s au lieu de 0 ; ≤ 15 min, jour non raté) |
+| Jokers / limites reprises au 12/12 | limites des réglages | day_limits.start Instagram = 1 200 000 ; usage.apps_threshold_ms Instagram = 1 200 000 | oui |
+
+Ancre lue (12/12 00:03:20) : 1|1797030200330|136650150|100|Europe/Paris|20799|136650150|1797030200330|288|||0|0|1
+  (heure murale 12/12 00:03:20, elapsed 136 650 150, démarrage 100, Europe/Paris, jour 20799, dérive 288, ni avance ni
+  stagnation, unconfirmed 0, provisional 0, networkConfirmed 1). Heure du téléphone au même instant : 12/12 00:03:26.
+
+Lignes de stats (champs utiles ; temps d'écran par appli omis) :
+  20796 (09/12) usage 1 200 571 ; défis 0 ; pompes 0 ; jokers 1 ; frozen 10800000|50|0|Instagram=1200000 ; hors surveillance 1 275 ms
+  20797 (10/12) usage 1 206 645 ; défis 1 ; pompes 20 ; jokers 2 ; libres 1,10,5 ; journal 22:37:24 ×10, 22:37:58 ×10 ;
+                frozen 10800000|50|0|Instagram=1200000 ; hors surveillance 0 ; freeBonus Instagram=300000
+  20798 (11/12) usage 937 995 ; défis 0 ; pompes 0 ; jokers 0 ; frozen 10800000|50|1|Instagram=1200000 ; hors surveillance 2 356 ms
+  20799 (12/12) 0;0;0;0 (jour ouvert au minuit, non clos)
+
+Limites de la lecture :
+- Heure de la confirmation après le redémarrage et heure exacte de la clôture du 10/12 : non vérifiables (tampon logcat de 256 Kio,
+  comme prévu au §18.2 ; seul le minuit 11→12 est horodaté par l'entrée day_valid).
+- Damien parle de « défis libres » le 10/12 : les données n'en montrent qu'UN (et un défi de blocage 34 s avant).
+- Cause précise de l'arrêt de 02:18 (optimisation de nuit d'Android probable, profileInstalled écrit à la même minute) : non prouvée.
