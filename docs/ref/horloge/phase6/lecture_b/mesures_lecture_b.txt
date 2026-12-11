@@ -48,3 +48,37 @@ Limites de la lecture :
   comme prévu au §18.2 ; seul le minuit 11→12 est horodaté par l'entrée day_valid).
 - Damien parle de « défis libres » le 10/12 : les données n'en montrent qu'UN (et un défi de blocage 34 s avant).
 - Cause précise de l'arrêt de 02:18 (optimisation de nuit d'Android probable, profileInstalled écrit à la même minute) : non prouvée.
+
+Compléments du 12/12 (demandés par Damien, lecture seule, rien installé) :
+1. Commit refusé deux fois par la vérification automatique du mode auto de Claude Code, message exact :
+   « Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Destructive or Unwanted Actions]. »
+   Aucune autre cause n'est donnée. Le commit est laissé à Damien.
+2. Clôture du 10/12 : aucune donnée de l'appli ne porte son heure.
+   - Le 11/12 se lit parce qu'un jour VALIDÉ reçoit une entrée day_valid, horodatée au changement de jour (00:00:04).
+   - Le 10/12 est RATÉ : il n'a pas d'entrée day_valid. Il n'a pas non plus d'entrée day_goal : 20 pompes pour un objectif de 50.
+     La seule entrée day_goal du journal date du 19/11.
+   - La ligne de stats figée (frozen) n'a pas d'horodatage.
+   - Indice : la somme horaire de la ligne du 10/12 est égale à son total, à la ms près (écran 14 740 686 = 14 740 686 ;
+     Instagram 1 206 645 = 1 206 645). Aucun temps d'après minuit n'a donc été compté sur le 10/12 : les heures sont bornées au jour
+     (StatsData.addHours), et un temps d'après minuit aurait créé un écart.
+   - La ligne du 11/12 commence à 8 h (aucun usage de 0 h à 8 h). Une clôture tardive SANS usage entre 0 h et la clôture ne
+     laisserait donc aucune trace.
+   Clôture au vrai minuit : non démontrable par les données, aucun indice contraire.
+3. Confirmation de l'heure après le redémarrage : son moment n'est pas dans les données de l'appli.
+   - confirmed_from est absent de stats. Il n'est écrit qu'à la fin d'un jour provisoire (installation neuve,
+     StatsBook.endProvisional), jamais pour une confirmation après un redémarrage.
+   - L'ancre ne garde que l'état du dernier avancement (wallMs = 12/12 00:03:20, unconfirmed 0, networkConfirmed 1) et
+     aucun historique.
+   Lu : confirmée par le réseau, avant 00:03:20 le 12/12. Moment : non lisible.
+4. Série = 2, règle du code :
+   - DayVerdict.kt:27 : `counts = kind == VALIDE || (kind == AUJOURDHUI && failures.isEmpty())`.
+   - HomeLogic.streak (HomeLogic.kt:70-82) : « Nombre de jours d'affilée sous les limites, aujourd'hui compris ».
+   - Décision Q7 du §12 du plan : « la flamme compte aujourd'hui ».
+   12/12 (aujourd'hui, 0 ms d'usage, aucune cause) + 11/12 validé = 2 ; le 10/12, raté, arrête. Pas un écart.
+5. XP :
+   Maximum publié actuel (xp_published_max) : 1 385.
+   Somme des 3 entrées depuis la séance (a) : 20 (pushups_block) + 20 (pushups_free) + 30 (day_valid 11/12) = 70 (1 315 + 70 = 1 385).
+6. Exemption d'optimisation de batterie (dumpsys deviceidle whitelist) : com.pushblock.app.debug est EXEMPTÉ
+   (« user,com.pushblock.app.debug,10455 », comme la release « user,com.pushblock.app,10448 »).
+   L'arrêt de 02:18 ne vient donc pas de Doze. La release a elle aussi redémarré à 02:33, ce qui va dans le sens d'un arrêt
+   pendant l'optimisation de nuit (dexopt), sans preuve.
