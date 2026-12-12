@@ -127,6 +127,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
 - Blocage optionnel de la page de réglages d'accessibilité (empêcher de désactiver le service).
 - Exercices SQUAT et GAINAGE (prévus dans `journey/Exercise.kt`, non implémentés).
 - Chantier « grandes polices » (×1,5 / ×2,0) : défauts relevés et pistes dans `docs/AUDIT_grandes_polices.md` (nuit du 09/12).
+- Horloge (Q31) : mesure sur le téléphone de l'optimisation de la nuit du 09/12 — **faite le 12/12, EN ATTENTE DE VALIDATION** (`docs/ref/horloge/phase6/mesures_q31.txt`).
 
 ## Procédure de release (résumé)
 1. Clé : `keytool -genkeypair -v -keystore ~/pushblock-release.jks -alias pushblock -keyalg RSA -keysize 2048 -validity 10000` (une seule fois, à sauvegarder hors du dépôt : sans elle, plus de mise à jour par-dessus).

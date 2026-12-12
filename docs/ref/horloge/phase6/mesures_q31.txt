@@ -40,3 +40,15 @@ Constats :
    (1,812 ms en cumul ; 0,879 ms sur le lot 2) ; maximum 20,553 ms dans le lot 1, qui commence juste après l'installation
    (démarrage du processus, chargement). Le lot 2, en régime établi, reste sous 1 ms au 99e centile et à 1,5 ms au maximum.
    Q31 a été acceptée par Damien le 09/12 malgré le seuil dépassé.
+
+Écart avec le plan (§18.3), noté le 12/12 (Claude Code), rien corrigé :
+- Mesuré : un changement de fenêtre (TYPE_WINDOW_STATE_CHANGED) fait 2 read() : refreshSystemState() puis
+  UsageTracker.onForegroundChanged (PushBlockAccessibilityService.kt:114-128) ; 78 événements à 2 read(), 92 à 1.
+- Plan : le §18.3 ne compte que le tick (« durée totale par tick (deux read()) ») ; le nombre d'un read() par événement
+  « quel que soit son type » est écrit au §18.1 (PLAN_horloge_serie.md:1043), pas au §18.3 (le constat 3 cite le §18.3).
+- Conséquence : le « ≈ 2 read()/s » du §18.3 ne compte pas les événements ; ils ajoutent 0,54 read()/s dans cette séance.
+
+Compléments du 12/12 (Claude Code) :
+- Tick par lot : le journal n'écrit les groupes (tick, événement) qu'en cumul (ReadCost.kt:52-53). Lot 1 (178 ticks) :
+  99e centile 2,852 ms, maximum 20,553 ms. Lot 2 seul (174 ticks) : non mesuré, et non déductible du cumul pour le
+  99e centile ni pour le maximum (le cumul 2,017 / 20,553 ms mélange les deux lots).
