@@ -6,10 +6,10 @@
   },
   "permissions": {
     "allow": [
-      "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git add:*)"
     ],
     "deny": [
+      "Bash(git commit:*)",
       "Bash(sed -i:*)",
       "Bash(perl -i:*)",
       "Bash(python3 -c:*)",

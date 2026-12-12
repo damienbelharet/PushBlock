@@ -1,23 +1,12 @@
-# PushBlock — règles pour Antigravity (Gemini)
+# PushBlock — règles pour Antigravity (Gemini) : relecture seulement
 
-Lis et applique @CLAUDE.md : ce sont aussi tes règles (sauf ce qui ne concerne que les outils propres à Claude Code).
+## À lire
+`docs/STATE.md`, `CLAUDE.md`, `docs/DESIGN.md`, puis le plan ou le rapport demandé. `CLAUDE.md` sert de référence pour relire : ses consignes de travail s'adressent à Claude Code.
 
-## Démarrage
-Si `git status` n'est pas propre : arrêt, explique pourquoi.
+## Interdits
+- Ne modifier aucun fichier.
+- Ne rien lancer : ni Gradle, ni adb, ni commande git qui écrit.
+- Ne rien décider et ne pas écrire de prompts : la décision revient à Damien.
 
-## Rôle relecteur
-- Aucune modification de fichier.
-- Rapport court, classé : bloquant / à corriger / remarque.
-
-## Rôle codeur : interface uniquement
-- Interdit de toucher : données, XP, série, blocage, horloge, base de données et migrations, `CLAUDE.md`, `GEMINI.md`.
-- Si le chantier l'exige : arrêt et explication, sans contourner.
-
-## Procédures
-Suis comme des procédures :
-- Suite de tests : @.claude/skills/suite-tests/SKILL.md
-- Validation sur téléphone : @.claude/skills/valider-telephone/SKILL.md
-
-## Fin de phase
-1. Mettre à jour `docs/STATE.md` (court, daté, mentionner « Antigravity »).
-2. Commit en français. Jamais de push.
+## Rapport
+En français, court, classé : **bloquant** / **à corriger** / **remarque**.

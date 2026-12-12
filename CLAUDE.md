@@ -20,10 +20,10 @@ Deux applis sur le téléphone : `com.pushblock.app.debug` (« PushBlock DEV »,
 - Fin de tâche : mettre à jour `docs/STATE.md` en REMPLAÇANT ce qui est périmé (jamais empiler ; rester sous 150 lignes) et ajouter UNE ligne datée au journal de `docs/HISTORIQUE.md`. Mettre à jour `docs/DESIGN.md` si une règle de design a changé.
 - Toute modification après la dernière suite de tests oblige à recompiler les tests (compileDebugUnitTestKotlin --max-workers=1) avant d'annoncer une phase terminée.
 - Démarrage : si `git status` n'est pas propre, arrêt.
-- Commit en français à chaque ARRÊT (message terminé par "en attente de validation") et à la validation. Jamais de push.
+- Jamais de commit ni de push : Damien commite et pousse lui-même. À chaque ARRÊT, liste les fichiers modifiés.
 - Aucune ligne Co-Authored-By ni signature d'agent dans les commits.
-- `GEMINI.md` existe pour Antigravity (second agent) ; ne le modifie que sur demande.
-- Les entrées de `docs/STATE.md` mentionnent l'agent (Claude Code ou Antigravity).
+- Antigravity ne fait que relire (GEMINI.md) ; il ne modifie aucun fichier. Seul Claude Code écrit dans le dépôt.
+- Validation sur le téléphone allégée : seulement ce qui arrive vraiment aux utilisateurs (séance guidée courte + usage normal) ; les cas rares, la triche et les cas limites se testent en JVM.
 
 ## Modifier des fichiers
 - Code et docs : outils d'édition (Edit/Write) UNIQUEMENT. Jamais `sed -i`, `perl -i`, `python3 -c` ni script qui réécrit un fichier, même pour un remplacement mécanique. Si l'outil d'édition ne convient pas : s'arrêter et demander.

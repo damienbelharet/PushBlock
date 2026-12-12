@@ -1,6 +1,7 @@
 # PushBlock — état d'aujourd'hui (12/12/2026)
 
-- **12/12/2026 — Claude Code** : chantier horloge + série **TERMINÉ** (6b (b) et mesure Q31 validées par Damien le 12/12), rangé dans « Chantiers terminés ». **Aucun chantier en cours** : le prochain est à choisir par Damien.
+- **12/12/2026 — Claude Code** : chantier horloge + série **TERMINÉ** (6b (b) et mesure Q31 validées par Damien le 12/12), rangé dans « Chantiers terminés ». Chantier en cours : **glissement d'onglets**, plan en attente de validation.
+- **12/12/2026 — Claude Code** : règles nettoyées (décisions de Damien) : plus de commit ni de push par l'agent, Antigravity en relecture seule, validation téléphone allégée.
 
 ## Travail de nuit du 09 au 10/12 (Claude Code)
 - **Chantiers 1 à 3 VALIDÉS par Damien (10/12)** : tests indépendants de l'ordre ; audit grandes polices (`docs/AUDIT_grandes_polices.md`, 10 défauts, aucune correction) ; étude du glissement entre onglets (`docs/ETUDE_glissement_onglets.md`, glissement bloqué tant que le brouillon des Réglages est modifié).
@@ -34,7 +35,7 @@ Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.m
   - Limites acceptées : démarrage plus lent (lot 1 : `read()` 99ᵉ 2,064 ms, max 20,553 ms) ; 2 `read()` par changement de fenêtre (écart avec le §18.1, code inchangé) ; moment de la confirmation après un redémarrage non enregistré ; arrêt du processus la nuit par Android compté en coupure (2,4 s le 11/12) ; cas non testables sur le téléphone : §18.5 (JVM seule).
 
 ## Chantier en cours
-Aucun (12/12/2026). Prochain chantier à choisir par Damien (pistes : « À faire plus tard », `docs/AUDIT_grandes_polices.md`).
+**Glissement d'onglets** (Claude Code, 12/12/2026) : `docs/PLAN_glissement_onglets.md` **en attente de validation**, aucun code écrit.
 
 ## Notes de travail
 - Tests : les classes qui remplissent des singletons de processus (`LevelUpController`, `LevelSeenRepository`, `XpRepository`, DataStore « journey ») les nettoient APRÈS la destruction de la composition (`LevelUpHostTest` : `RuleChain`), sinon la retenue LEVEL UP des écrans suivants reste vraie.
@@ -43,7 +44,7 @@ Aucun (12/12/2026). Prochain chantier à choisir par Damien (pistes : « À fair
 - Rappel : les barres et chiffres d'XP partent de la dernière valeur vue (persistée) ; tout le reste part de 0 (Accueil : seulement à la première apparition de la session).
 
 ## Branche et tests
-- Branche `ui-5c`. Commit en français par l'agent à chaque ARRÊT et à la validation, jamais de push.
+- Branche `ui-5c`. Damien commite et pousse lui-même ; l'agent liste les fichiers modifiés à chaque ARRÊT.
 - Dernière suite complète : **1 412 tests, 0 échec, 0 ignoré** (10/12/2026 vers minuit, après Q31 ; 5 min 42 s ; mémoire disponible minimale 2 330 Mo). Toujours via `/suite-tests`, avec `--rerun`. `Phase5bAvantApresTest` écrit dans `avant/` ou `apres/` selon `build/tmp/phase5b_phase.txt` (absent d'un build neuf).
 - Réglages mémoire (PC de 7 Go) : `app/build.gradle.kts` `maxParallelForks = 1`, `maxHeapSize = "1g"`, `forkEvery = 40`, `-XX:+UseSerialGC` ; `gradle.properties` `kotlin.daemon.jvmargs=-Xmx1g`, `org.gradle.jvmargs=-Xmx2g`, `org.gradle.workers.max=2` (toujours passer `--max-workers=1`).
 - Une `FontFamily` ne se crée jamais dans un composable ni un test ; pas de captures plein cadre en boucle.
