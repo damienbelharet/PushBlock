@@ -6,7 +6,7 @@
 - **Chantiers 1 à 3 VALIDÉS par Damien (10/12)** : tests indépendants de l'ordre ; audit grandes polices (`docs/AUDIT_grandes_polices.md`, 10 défauts, aucune correction) ; étude du glissement entre onglets (`docs/ETUDE_glissement_onglets.md`, glissement bloqué tant que le brouillon des Réglages est modifié).
 - **Q31 : code VALIDÉ le 10/12** (`BOOT_COUNT` lu une fois par processus ; `UsageTracker.serviceTick`, un seul `read()` par tick) ; mesure sur le téléphone validée le 12/12 (voir « Chantiers terminés »).
 - Questions de nuit closes (captures `panneau_developpeur` remplacées).
-- **Retouches de relecture (10/12, Claude Code), en attente de validation** : `Q31LecturesTest` renforcé (secondes exactes, verrouillage puis reprise, correction du premier plan au tick) ; `ReinitTablesDePolice` relève les clés d'origine au premier appel ; `clearLedgerForTest` sort si `xp.db` n'existe pas ; `UsageTracker.tick()` supprimé. Suite complète : 1 414 tests, 0 échec.
+- **Retouches de relecture (10/12, Claude Code), VALIDÉES par Damien (commit `b201400`)** : `Q31LecturesTest` renforcé (secondes exactes, verrouillage puis reprise, correction du premier plan au tick) ; `ReinitTablesDePolice` relève les clés d'origine au premier appel ; `clearLedgerForTest` sort si `xp.db` n'existe pas ; `UsageTracker.tick()` supprimé. Suite complète : 1 414 tests, 0 échec.
 
 Vérité du moment. Détail et journal des étapes passées : `docs/HISTORIQUE.md` (à fouiller avec grep, pas à lire). Règles de design : `docs/DESIGN.md`. Règles de travail : `CLAUDE.md`.
 
