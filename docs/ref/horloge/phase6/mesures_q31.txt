@@ -34,21 +34,29 @@ Constats :
    - un TYPE_WINDOW_STATE_CHANGED fait 2 read() : refreshSystemState(), puis UsageTracker.onForegroundChanged ;
    - un TYPE_WINDOWS_CHANGED en fait 1 (sortie après le filtre) ;
    - ici, 78 événements à 2 read() et 92 à 1.
-   ÉCART avec le TEXTE du §18.3, qui ne comptait qu'un read() par événement (la relecture d'état). Conforme au code, et hors du
+   ÉCART avec le TEXTE du §18.1, qui ne comptait qu'un read() par événement (la relecture d'état). Conforme au code, et hors du
    périmètre de l'optimisation Q31 (le tick seulement). Aucun code changé.
 4. Coût d'un read() : l'optimisation réduit le NOMBRE de lectures, pas le coût de chacune. 99e centile toujours au-dessus de 1 ms
    (1,812 ms en cumul ; 0,879 ms sur le lot 2) ; maximum 20,553 ms dans le lot 1, qui commence juste après l'installation
    (démarrage du processus, chargement). Le lot 2, en régime établi, reste sous 1 ms au 99e centile et à 1,5 ms au maximum.
    Q31 a été acceptée par Damien le 09/12 malgré le seuil dépassé.
 
-Écart avec le plan (§18.3), noté le 12/12 (Claude Code), rien corrigé :
+Écart avec le plan (§18.1), noté le 12/12 (Claude Code), rien corrigé :
 - Mesuré : un changement de fenêtre (TYPE_WINDOW_STATE_CHANGED) fait 2 read() : refreshSystemState() puis
   UsageTracker.onForegroundChanged (PushBlockAccessibilityService.kt:114-128) ; 78 événements à 2 read(), 92 à 1.
-- Plan : le §18.3 ne compte que le tick (« durée totale par tick (deux read()) ») ; le nombre d'un read() par événement
-  « quel que soit son type » est écrit au §18.1 (PLAN_horloge_serie.md:1043), pas au §18.3 (le constat 3 cite le §18.3).
+- Plan : un read() par événement « quel que soit son type » est écrit au §18.1 (PLAN_horloge_serie.md:1043). Le §18.3
+  ne compte que le tick (« durée totale par tick (deux read()) »).
 - Conséquence : le « ≈ 2 read()/s » du §18.3 ne compte pas les événements ; ils ajoutent 0,54 read()/s dans cette séance.
 
 Compléments du 12/12 (Claude Code) :
 - Tick par lot : le journal n'écrit les groupes (tick, événement) qu'en cumul (ReadCost.kt:52-53). Lot 1 (178 ticks) :
-  99e centile 2,852 ms, maximum 20,553 ms. Lot 2 seul (174 ticks) : non mesuré, et non déductible du cumul pour le
-  99e centile ni pour le maximum (le cumul 2,017 / 20,553 ms mélange les deux lots).
+  99e centile 2,852 ms, maximum 20,553 ms. Lot 2 seul (174 ticks) : 99e centile ≤ 2,017 ms, déduit du cumul (rang le plus
+  proche, ReadCost.rank) : au plus 3 des 352 ticks dépassent 2,017 ms (rang 349) ; le lot 1 en a déjà 2 (2,852 et 20,553 ms,
+  rangs 177 et 178 sur 178), donc au plus 1 dans le lot 2, dont le 99e centile est le rang 173 sur 174. Maximum du lot 2 :
+  non déductible. (Corrige la première version de ce complément, qui disait le 99e centile non déductible.)
+
+VALIDATION (Damien, 12/12/2026) : Q31 VALIDÉE sur ces bases :
+- 1 read() par tick ;
+- tick au 99e centile 3,405 → 2,852 ms à conditions égales (lot qui contient l'installation, comme la 6a) ;
+- lot stabilisé (lot 2) : read() 99e centile 0,879 ms (< 1 ms), tick 99e centile ≤ 2,017 ms (déduit du cumul) ;
+- limite : démarrage plus lent (lot 1 : read() 99e 2,064 ms et max 20,553 ms, contre 1,558 / 14,318 ms en 6a).

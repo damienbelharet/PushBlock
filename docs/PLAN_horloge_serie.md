@@ -1,5 +1,7 @@
 # Plan — Horloge + série (audit du 15/11/2026)
 
+**Chantier TERMINÉ, validé par Damien le 12/12/2026** (phases 0 à 6 ; mesure Q31 : `docs/ref/horloge/phase6/mesures_q31.txt`).
+
 **Plan validé par Damien le 15/11/2026** avec les décisions du §12 (elles priment sur le reste du texte). Remplace la version du 11/11/2026 de ce fichier. `docs/AUDIT_xp_serie.md` (11/11, F1 à F14) a été supprimé le 15/11 (Q11) : ses constats sont repris ici avec les numéros de ligne du commit `a29531a` ; l'historique git le garde.
 
 Audit **statique** : lecture du code, aucun test lancé, aucun téléphone. Chaque scénario est déduit du code et reste à reproduire par un test JVM (phase 0). Chemins relatifs à `app/src/main/kotlin/com/pushblock/app/`. J = jour réel, J−1 la veille, J+1 le lendemain.
